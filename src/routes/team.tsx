@@ -53,9 +53,9 @@ function Team() {
                     <td className="px-3 py-1.5">{p}</td>
                     {ROLES.map((r, i) => (
                       <td key={r} className="px-3 py-1.5 text-center">
-                        <button onClick={() => setM((s) => ({ ...s, [p]: s[p].map((v, j) => (j === i ? !v : v)) }))}
-                          className={cn("mx-auto grid size-5 place-items-center rounded border", m[p][i] ? "border-success/50 bg-success/15 text-success" : "border-border text-muted-foreground/50")}>
-                          {m[p][i] ? <Check className="size-3" /> : <Minus className="size-3" />}
+                        <button onClick={() => setM((s) => ({ ...s, [p]: s[p]!.map((v, j) => (j === i ? !v : v)) }))}
+                          className={cn("mx-auto grid size-5 place-items-center rounded border", m[p]![i] ? "border-success/50 bg-success/15 text-success" : "border-border text-muted-foreground/50")}>
+                          {m[p]![i] ? <Check className="size-3" /> : <Minus className="size-3" />}
                         </button>
                       </td>
                     ))}
