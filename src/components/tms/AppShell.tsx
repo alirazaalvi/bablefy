@@ -22,7 +22,7 @@ const ENVS = ["Production", "Staging", "Dev"] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [tenant, setTenant] = useState(TENANTS[0]);
+  const [tenant, setTenant] = useState(TENANTS[0]!);
   const [env, setEnv] = useState<(typeof ENVS)[number]>("Production");
   const path = useRouterState({ select: (s) => s.location.pathname });
 
