@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/tms/status";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/workflows")({
   head: () => ({
@@ -41,7 +42,7 @@ function Workflows() {
       <PageHeader title="AI Workflows" subtitle="Automation pipelines & MT engines" actions={
         <>
           <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={active} onCheckedChange={setActive} />{active ? "Active" : "Paused"}</label>
-          <button onClick={run} className="flex items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"><Play className="size-3.5" /> Test run</button>
+          <Button variant="ghost" size="sm" onClick={run} className="flex items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"><Play className="size-3.5" /> Test run</Button>
         </>
       } />
       <div className="p-5 lg:p-8">

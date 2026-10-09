@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LANGS, LANG_NAMES, STRINGS, type Lang, type Status, type StringKey } from "@/lib/tms-data";
 import { PageHeader, Pill, STATUS_META, StatusBadge, Tokenized } from "@/components/tms/status";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/strings")({
   head: () => ({
@@ -57,9 +58,9 @@ function StringsPage() {
     <div className="flex h-full flex-col">
       <PageHeader title="Strings" subtitle="mobile-app-v3 · 2,418 keys · branch main" actions={
         <>
-          <button className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent">Export XLIFF</button>
-          <button onClick={() => { setRows((rs) => rs.map((r) => ({ ...r, langs: Object.fromEntries(LANGS.map((l) => [l, r.langs[l].status === "untranslated" ? { status: "ai", pct: 100, value: `[${l}] ${r.source}` } : r.langs[l]])) as StringKey["langs"] }))); toast.success("AI translated all untranslated strings"); }}
-            className="flex items-center gap-1 rounded border border-ai/40 bg-ai/15 px-2.5 py-1 text-xs text-ai hover:bg-ai/25"><Sparkles className="size-3.5" /> Bulk AI Translate</button>
+          <Button variant="ghost" size="sm" className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent">Export XLIFF</Button>
+          <Button variant="ghost" size="sm" onClick={() => { setRows((rs) => rs.map((r) => ({ ...r, langs: Object.fromEntries(LANGS.map((l) => [l, r.langs[l].status === "untranslated" ? { status: "ai", pct: 100, value: `[${l}] ${r.source}` } : r.langs[l]])) as StringKey["langs"] }))); toast.success("AI translated all untranslated strings"); }}
+            className="flex items-center gap-1 rounded border border-ai/40 bg-ai/15 px-2.5 py-1 text-xs text-ai hover:bg-ai/25"><Sparkles className="size-3.5" /> Bulk AI Translate</Button>
         </>
       } />
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-4 lg:px-8">
@@ -70,21 +71,21 @@ function StringsPage() {
         <div className="flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs">
           <span className="rounded bg-secondary px-1.5 py-0.5 font-mono">EN-US</span><span className="text-muted-foreground">➔</span>
           {LANGS.map((l) => (
-            <button key={l} onClick={() => setTargets((t) => t.includes(l) ? (t.length > 1 ? t.filter((x) => x !== l) : t) : [...t, l])}
-              className={cn("rounded px-1.5 py-0.5 font-mono uppercase", targets.includes(l) ? "bg-primary/15 text-primary" : "text-muted-foreground line-through")}>{l}</button>
+            <Button variant="ghost" size="sm" key={l} onClick={() => setTargets((t) => t.includes(l) ? (t.length > 1 ? t.filter((x) => x !== l) : t) : [...t, l])}
+              className={cn("rounded px-1.5 py-0.5 font-mono uppercase", targets.includes(l) ? "bg-primary/15 text-primary" : "text-muted-foreground line-through")}>{l}</Button>
           ))}
         </div>
         <div className="h-4 w-px bg-border" />
         {FILTERS.map((f) => (
-          <button key={f.id} onClick={() => setFilter(f.id)}
+          <Button variant="ghost" size="sm" key={f.id} onClick={() => setFilter(f.id)}
             className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs", filter === f.id ? (f.id === "all" ? "border-primary/50 bg-primary/15 text-primary" : cn(STATUS_META[f.id].bg, STATUS_META[f.id].text)) : "border-border text-muted-foreground hover:text-foreground")}>
             {f.label}<span className="opacity-70">{counts[f.id]}</span>
-          </button>
+          </Button>
         ))}
         <div className="h-4 w-px bg-border" />
         {TAGS.map((t) => (
-          <button key={t} onClick={() => setTags((s) => s.includes(t) ? s.filter((x) => x !== t) : [...s, t])}
-            className={cn("rounded border px-2 py-0.5 text-xs", tags.includes(t) ? "border-foreground/40 bg-accent text-foreground" : "border-dashed border-border text-muted-foreground hover:text-foreground")}># {t}</button>
+          <Button variant="ghost" size="sm" key={t} onClick={() => setTags((s) => s.includes(t) ? s.filter((x) => x !== t) : [...s, t])}
+            className={cn("rounded border px-2 py-0.5 text-xs", tags.includes(t) ? "border-foreground/40 bg-accent text-foreground" : "border-dashed border-border text-muted-foreground hover:text-foreground")}># {t}</Button>
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
@@ -101,7 +102,7 @@ function StringsPage() {
                 <td className="px-5 py-4 align-top">
                   <div className="flex items-center gap-1.5">
                     <code className="font-mono text-xs text-foreground">{r.key}</code>
-                    <button onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(r.key); toast("Key copied"); }} className="text-muted-foreground hover:text-foreground"><Copy className="size-3" /></button>
+                    <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(r.key); toast("Key copied"); }} className="text-muted-foreground hover:text-foreground"><Copy className="size-3" /></Button>
                     {r.screenshot && <span className="flex items-center gap-0.5 rounded bg-secondary px-1 text-xs text-muted-foreground"><ImageIcon className="size-2.5" />1</span>}
                   </div>
                 </td>
@@ -147,7 +148,7 @@ function StringsPage() {
 }
 
 function IconBtn({ children, label, onClick, className }: { children: React.ReactNode; label: string; onClick: () => void; className?: string }) {
-  return <button onClick={onClick} className={cn("flex items-center gap-1 rounded border border-border bg-card px-2 py-2 text-xs hover:bg-accent", className)}>{children}{label}</button>;
+  return <Button variant="ghost" size="sm" onClick={onClick} className={cn("flex items-center gap-1 rounded border border-border bg-card px-2 py-2 text-xs hover:bg-accent", className)}>{children}{label}</Button>;
 }
 
 function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () => void; onApprove: (l: Lang) => void }) {
@@ -178,7 +179,7 @@ function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () =>
           <div className="mt-1.5 h-1.5 w-20 rounded bg-secondary" /><div className="mt-1 h-1.5 w-14 rounded bg-secondary" />
           <span className="absolute bottom-1 right-1 rounded bg-background/80 px-1 text-[8px] text-muted-foreground">screen.png</span>
         </div>
-        <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent"><X className="size-4" /></button>
+        <Button variant="ghost" size="sm" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent"><X className="size-4" /></Button>
       </div>
 
       <Tabs value={lang} onValueChange={(x) => setLang(x as Lang)} className="border-b border-border p-4">
@@ -200,8 +201,8 @@ function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () =>
               </label>
             ))}
             <div className="flex justify-end gap-2">
-              <button className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent" onClick={() => toast("Draft saved")}>Save draft</button>
-              <button className="flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-primary-foreground" onClick={() => onApprove(l)}><Check className="size-3.5" /> Approve</button>
+              <Button variant="ghost" size="sm" className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent" onClick={() => toast("Draft saved")}>Save draft</Button>
+              <Button variant="ghost" size="sm" className="flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-primary-foreground" onClick={() => onApprove(l)}><Check className="size-3.5" /> Approve</Button>
             </div>
           </TabsContent>
         ))}
@@ -227,7 +228,7 @@ function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () =>
             <div key={m.src} className="panel flex items-center gap-3 p-2.5">
               <div className={cn("grid size-10 shrink-0 place-items-center rounded font-mono text-xs font-semibold", m.pct > 90 ? "bg-success/15 text-success" : "bg-warning/15 text-warning")}>{m.pct}%</div>
               <div className="min-w-0 flex-1"><div className="truncate text-sm"><Tokenized text={m.text} /></div><div className="text-xs text-muted-foreground">match from {m.src}</div></div>
-              <button onClick={() => apply(m.text)} className="rounded border border-border px-2 py-1 text-xs hover:bg-accent">Use</button>
+              <Button variant="ghost" size="sm" onClick={() => apply(m.text)} className="rounded border border-border px-2 py-1 text-xs hover:bg-accent">Use</Button>
             </div>
           ))}
         </TabsContent>
@@ -236,7 +237,7 @@ function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () =>
             <div key={m.eng} className="panel p-2.5">
               <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center gap-1 font-medium text-ai"><Sparkles className="size-3" />{m.eng}</span><span className="text-muted-foreground">{m.conf}</span></div>
               <div className="text-sm"><Tokenized text={m.text.trim()} /></div>
-              <div className="mt-2 flex justify-end"><button onClick={() => apply(m.text.trim())} className="rounded bg-ai/20 px-2 py-1 text-xs font-medium text-ai hover:bg-ai/30">1-Click Apply</button></div>
+              <div className="mt-2 flex justify-end"><Button variant="ghost" size="sm" onClick={() => apply(m.text.trim())} className="rounded bg-ai/20 px-2 py-1 text-xs font-medium text-ai hover:bg-ai/30">1-Click Apply</Button></div>
             </div>
           ))}
         </TabsContent>
