@@ -1,9 +1,8 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  Bell, BookOpen, Bot, Box, Check, ChevronDown, ChevronsLeft, ChevronsRight, Globe2, LayoutDashboard, Plus, Search, Settings, Type, Users,
-} from "lucide-react";
+import { Bell, BookOpen, Bot, Box, Check, ChevronDown, ChevronsLeft, ChevronsRight, Globe2, LayoutDashboard, Plus, Search, Settings, Type, Users } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { TENANTS } from "@/lib/tms-data";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -17,96 +16,71 @@ const NAV = [
   { to: "/team", label: "Team & RBAC", icon: Users },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
-
 const ENVS = ["Production", "Staging", "Dev"] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
-  const [tenant, setTenant] = useState(TENANTS[0]!);
+  const [tenant, setTenant] = useState(TENANTS[0]);
   const [env, setEnv] = useState<(typeof ENVS)[number]>("Production");
   const path = useRouterState({ select: (s) => s.location.pathname });
-
+  if (!tenant) return null;
   return (
-    <div className="flex h-screen w-full flex-col bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-sidebar px-3">
-        <div className="flex items-center gap-2 pr-2">
-          <div className="grid size-6 place-items-center rounded bg-primary text-primary-foreground"><Globe2 className="size-3.5" /></div>
-          <span className="text-sm font-semibold tracking-tight">Lokalize<span className="text-muted-foreground font-normal"> Enterprise</span></span>
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger className="flex items-center gap-2 rounded border border-border bg-card px-2 py-1 text-xs hover:bg-accent">
-            <span className="grid size-4 place-items-center rounded-sm bg-secondary text-[9px] font-bold">{tenant.name[0]}</span>
-            <span className="font-medium">{tenant.name}</span>
-            <span className="rounded bg-primary/15 px-1 text-[10px] font-medium text-primary">{tenant.region}</span>
-            <ChevronDown className="size-3 text-muted-foreground" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64">
-            <DropdownMenuLabel className="text-[11px] uppercase tracking-wider text-muted-foreground">Client workspaces</DropdownMenuLabel>
-            {TENANTS.map((t) => (
-              <DropdownMenuItem key={t.name} onClick={() => { setTenant(t); toast.success(`Switched to ${t.name}`); }} className="text-xs">
-                <span className="grid size-5 place-items-center rounded-sm bg-secondary text-[10px] font-bold">{t.name[0]}</span>
-                <div className="flex-1"><div className="font-medium">{t.name}</div><div className="text-[10px] text-muted-foreground">{t.region} · {t.plan}</div></div>
-                {t.name === tenant.name && <Check className="size-3.5 text-primary" />}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-xs"><Plus className="size-3.5" /> New workspace</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <div className="flex rounded border border-border bg-card p-0.5 text-[11px]">
-          {ENVS.map((e) => (
-            <button key={e} onClick={() => setEnv(e)}
-              className={cn("rounded-sm px-2 py-0.5 transition-colors", env === e ? (e === "Production" ? "bg-success/15 text-success" : e === "Staging" ? "bg-warning/15 text-warning" : "bg-ai/15 text-ai") : "text-muted-foreground hover:text-foreground")}>
-              {e}
-            </button>
-          ))}
-        </div>
-        <div className="mx-auto flex w-full max-w-md items-center gap-2 rounded border border-border bg-card px-2.5 py-1.5 text-xs text-muted-foreground">
-          <Search className="size-3.5" />
-          <input placeholder="Search keys, strings, or projects..." className="flex-1 bg-transparent outline-none placeholder:text-muted-foreground" />
-          <kbd className="rounded border border-border bg-secondary px-1 font-mono text-[10px]">⌘K</kbd>
-        </div>
-        <button onClick={() => toast("New key draft created")} className="flex items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:opacity-90">
-          <Plus className="size-3.5" /> Add Key
-        </button>
-        <button className="relative rounded p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground">
-          <Bell className="size-4" /><span className="absolute right-1 top-1 size-1.5 rounded-full bg-danger" />
-        </button>
-        <div className="flex items-center gap-2 border-l border-border pl-3">
-          <div className="grid size-7 place-items-center rounded-full bg-ai/25 text-[11px] font-semibold text-ai">JD</div>
-          <div className="leading-tight">
-            <div className="text-xs font-medium">Jordan Diaz</div>
-            <div className="text-[10px] text-primary">Tenant Admin</div>
-          </div>
-        </div>
-      </header>
-      <div className="flex min-h-0 flex-1">
-        <aside className={cn("flex shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200", collapsed ? "w-12" : "w-52")}>
-          <nav className="flex flex-1 flex-col gap-0.5 p-2">
-            {NAV.map((n) => {
-              const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
-              return (
-                <Link key={n.to} to={n.to} title={n.label}
-                  className={cn("flex items-center gap-2.5 rounded px-2 py-1.5 text-xs transition-colors",
-                    active ? "bg-sidebar-accent text-foreground shadow-[inset_2px_0_0_var(--primary)]" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-foreground")}>
-                  <n.icon className={cn("size-4 shrink-0", active && "text-primary")} />
-                  {!collapsed && <span className="truncate">{n.label}</span>}
-                </Link>
-              );
-            })}
-          </nav>
-          {!collapsed && (
-            <div className="m-2 rounded border border-border bg-card p-2.5 text-[11px]">
-              <div className="mb-1 flex justify-between text-muted-foreground"><span>MT credits</span><span>72%</span></div>
-              <div className="h-1 rounded bg-secondary"><div className="h-1 w-[72%] rounded bg-ai" /></div>
-              <div className="mt-1 text-muted-foreground">1.44M / 2M chars</div>
+    <div className="workspace flex h-dvh w-full overflow-hidden bg-background text-foreground">
+      <aside className={cn("flex shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200 motion-reduce:transition-none", collapsed ? "w-16" : "w-16 lg:w-60")}>
+        <Link to="/" className="flex h-20 shrink-0 items-center gap-2.5 px-4 lg:px-5" title="Lokalize Enterprise">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"><Globe2 className="size-5" /></span>
+          {!collapsed && <span className="hidden text-sm font-semibold lg:block">Lokalize <span className="block text-xs font-normal text-muted-foreground">Enterprise</span></span>}
+        </Link>
+        <nav className="flex flex-1 flex-col gap-1 px-2 pt-3 lg:px-3">
+          {NAV.map((n, i) => {
+            const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
+            return <div key={n.to}>
+              {i === 5 && !collapsed && <div className="hidden px-3 pb-2 pt-6 text-xs font-semibold uppercase text-muted-foreground lg:block">Admin</div>}
+              <Link to={n.to} title={n.label} className={cn("flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors", active ? "bg-sidebar-accent text-primary" : "text-sidebar-foreground hover:bg-card hover:text-foreground")}>
+                <n.icon className="size-[18px] shrink-0" />{!collapsed && <span className="hidden lg:block">{n.label}</span>}
+              </Link>
+            </div>;
+          })}
+        </nav>
+        {!collapsed && <div className="mx-4 mb-3 hidden rounded-lg border border-border bg-card p-4 lg:block">
+          <div className="mb-2 flex justify-between text-xs font-medium text-muted-foreground"><span>MT credits</span><span className="text-primary">72%</span></div>
+          <div className="h-1.5 rounded-full bg-secondary"><div className="h-1.5 w-[72%] rounded-full bg-primary" /></div>
+          <div className="mt-2 text-xs text-muted-foreground">1.44M / 2M chars</div>
+        </div>}
+        <Button variant="ghost" onClick={() => setCollapsed(!collapsed)} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} className="mx-2 mb-4 text-muted-foreground">
+          {collapsed ? <ChevronsRight /> : <><ChevronsLeft /><span className="hidden lg:inline">Collapse</span></>}
+        </Button>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col bg-card">
+        <header className="flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 xl:px-8">
+          <div className="flex items-center gap-3">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" className="gap-2 bg-background shadow-none">
+                <span className="grid size-5 place-items-center rounded bg-primary/10 text-xs text-primary">{tenant.name[0]}</span><span>{tenant.name}</span>
+                <span className="hidden text-xs text-muted-foreground xl:inline">{tenant.region}</span><ChevronDown className="size-3.5" />
+              </Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuLabel>Client workspaces</DropdownMenuLabel>
+                {TENANTS.map((t) => <DropdownMenuItem key={t.name} onClick={() => { setTenant(t); toast.success(`Switched to ${t.name}`); }}>
+                  <div className="flex-1"><div>{t.name}</div><div className="text-xs text-muted-foreground">{t.region} · {t.plan}</div></div>{t.name === tenant.name && <Check className="size-4 text-primary" />}
+                </DropdownMenuItem>)}
+                <DropdownMenuSeparator /><DropdownMenuItem><Plus className="size-4" /> New workspace</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <div className="hidden items-center rounded-md bg-secondary p-1 md:flex" aria-label="Environment">
+              {ENVS.map((e) => <Button key={e} variant="ghost" size="sm" aria-pressed={env === e} onClick={() => setEnv(e)} className={cn("h-7 px-2.5 text-xs", env === e ? "bg-card text-primary" : "text-muted-foreground")}>{e}</Button>)}
             </div>
-          )}
-          <button onClick={() => setCollapsed(!collapsed)} className="m-2 flex items-center justify-center gap-2 rounded p-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground">
-            {collapsed ? <ChevronsRight className="size-4" /> : <><ChevronsLeft className="size-4" /> Collapse</>}
-          </button>
-        </aside>
-        <main className="min-w-0 flex-1 overflow-auto">{children}</main>
+          </div>
+          <div className="flex items-center gap-2 xl:gap-3">
+            <div className="hidden h-9 w-44 items-center gap-2 rounded-md bg-secondary px-3 xl:flex">
+              <Search className="size-4 shrink-0 text-muted-foreground" /><input aria-label="Search keys, strings or projects" placeholder="Search keys..." className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+            </div>
+            <Button onClick={() => toast("New key draft created")} className="shadow-none"><Plus /> <span className="hidden sm:inline">Add Key</span></Button>
+            <Button variant="ghost" size="icon" aria-label="Notifications" title="Notifications" className="relative text-muted-foreground"><Bell /><span className="absolute right-2 top-2 size-1.5 rounded-full bg-danger" /></Button>
+            <div title="Jordan Diaz · Tenant Admin" className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-muted-foreground">JD</div>
+          </div>
+        </header>
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
       </div>
     </div>
   );

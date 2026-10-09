@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/strings")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Strings Matrix · Lokalize Enterprise" },
       { name: "description", content: "Translation grid with per-language status, AI translate and approvals." },
       { property: "og:title", content: "Strings Matrix · Lokalize Enterprise" },
@@ -60,12 +62,12 @@ function StringsPage() {
             className="flex items-center gap-1 rounded border border-ai/40 bg-ai/15 px-2.5 py-1 text-xs text-ai hover:bg-ai/25"><Sparkles className="size-3.5" /> Bulk AI Translate</button>
         </>
       } />
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-4 lg:px-8">
         <div className="flex w-64 items-center gap-2 rounded border border-border bg-card px-2 py-1">
           <Search className="size-3.5 text-muted-foreground" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter keys or values" className="flex-1 bg-transparent text-xs outline-none" />
         </div>
-        <div className="flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-[11px]">
+        <div className="flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs">
           <span className="rounded bg-secondary px-1.5 py-0.5 font-mono">EN-US</span><span className="text-muted-foreground">➔</span>
           {LANGS.map((l) => (
             <button key={l} onClick={() => setTargets((t) => t.includes(l) ? (t.length > 1 ? t.filter((x) => x !== l) : t) : [...t, l])}
@@ -75,53 +77,53 @@ function StringsPage() {
         <div className="h-4 w-px bg-border" />
         {FILTERS.map((f) => (
           <button key={f.id} onClick={() => setFilter(f.id)}
-            className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px]", filter === f.id ? (f.id === "all" ? "border-primary/50 bg-primary/15 text-primary" : cn(STATUS_META[f.id].bg, STATUS_META[f.id].text)) : "border-border text-muted-foreground hover:text-foreground")}>
+            className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs", filter === f.id ? (f.id === "all" ? "border-primary/50 bg-primary/15 text-primary" : cn(STATUS_META[f.id].bg, STATUS_META[f.id].text)) : "border-border text-muted-foreground hover:text-foreground")}>
             {f.label}<span className="opacity-70">{counts[f.id]}</span>
           </button>
         ))}
         <div className="h-4 w-px bg-border" />
         {TAGS.map((t) => (
           <button key={t} onClick={() => setTags((s) => s.includes(t) ? s.filter((x) => x !== t) : [...s, t])}
-            className={cn("rounded border px-2 py-0.5 text-[11px]", tags.includes(t) ? "border-foreground/40 bg-accent text-foreground" : "border-dashed border-border text-muted-foreground hover:text-foreground")}># {t}</button>
+            className={cn("rounded border px-2 py-0.5 text-xs", tags.includes(t) ? "border-foreground/40 bg-accent text-foreground" : "border-dashed border-border text-muted-foreground hover:text-foreground")}># {t}</button>
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full border-collapse text-xs">
-          <thead className="sticky top-0 z-10 bg-background text-left text-[10px] uppercase tracking-wider text-muted-foreground">
+        <table className="w-full min-w-[1150px] border-collapse text-sm">
+          <thead className="sticky top-0 z-10 bg-background text-left text-xs uppercase  text-muted-foreground">
             <tr className="border-b border-border">
-              <th className="px-5 py-2 font-medium">Key</th><th className="px-3 py-2 font-medium">Source · en-US</th>
-              <th className="px-3 py-2 font-medium">Targets</th><th className="px-3 py-2 font-medium">Modified / Tags</th><th className="px-5 py-2 text-right font-medium">Actions</th>
+              <th className="px-5 py-4 font-medium">Key</th><th className="px-4 py-4 font-medium">Source · en-US</th>
+              <th className="px-4 py-4 font-medium">Targets</th><th className="px-4 py-4 font-medium">Modified / Tags</th><th className="px-5 py-4 text-right font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((r) => (
               <tr key={r.key} onClick={() => setOpen(r)} className={cn("cursor-pointer border-b border-border/70 hover:bg-card", open?.key === r.key && "bg-card")}>
-                <td className="px-5 py-2 align-top">
+                <td className="px-5 py-4 align-top">
                   <div className="flex items-center gap-1.5">
-                    <code className="font-mono text-[11.5px] text-foreground">{r.key}</code>
+                    <code className="font-mono text-xs text-foreground">{r.key}</code>
                     <button onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(r.key); toast("Key copied"); }} className="text-muted-foreground hover:text-foreground"><Copy className="size-3" /></button>
-                    {r.screenshot && <span className="flex items-center gap-0.5 rounded bg-secondary px-1 text-[10px] text-muted-foreground"><ImageIcon className="size-2.5" />1</span>}
+                    {r.screenshot && <span className="flex items-center gap-0.5 rounded bg-secondary px-1 text-xs text-muted-foreground"><ImageIcon className="size-2.5" />1</span>}
                   </div>
                 </td>
-                <td className="max-w-xs px-3 py-2 align-top text-foreground/90"><Tokenized text={r.source} /></td>
-                <td className="px-3 py-2 align-top">
+                <td className="max-w-xs px-4 py-4 align-top text-foreground/90"><Tokenized text={r.source} /></td>
+                <td className="px-4 py-4 align-top">
                   <div className="flex gap-2">
                     {targets.map((l) => {
                       const s = r.langs[l]; const m = STATUS_META[s.status];
                       return (
                         <div key={l} title={`${LANG_NAMES[l]}: ${m.label}`} className={cn("w-12 transition-opacity", filter !== "all" && s.status !== filter && "opacity-30")}>
-                          <div className="flex justify-between font-mono text-[10px]"><span className="uppercase text-muted-foreground">{l}</span><span className={m.text}>{s.pct}</span></div>
+                          <div className="flex justify-between font-mono text-xs"><span className="uppercase text-muted-foreground">{l}</span><span className={m.text}>{s.pct}</span></div>
                           <div className="mt-0.5 h-1 rounded bg-secondary"><div className={cn("h-1 rounded", m.bar)} style={{ width: `${Math.max(s.pct, 6)}%` }} /></div>
                         </div>
                       );
                     })}
                   </div>
                 </td>
-                <td className="px-3 py-2 align-top">
-                  <div className="text-[11px] text-muted-foreground">{r.modified} · {r.author}</div>
+                <td className="px-4 py-4 align-top">
+                  <div className="text-xs text-muted-foreground">{r.modified} · {r.author}</div>
                   <div className="mt-1 flex gap-1">{r.tags.map((t) => <Pill key={t}>{t}</Pill>)}</div>
                 </td>
-                <td className="px-5 py-2 align-top">
+                <td className="px-5 py-4 align-top">
                   <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                     <IconBtn label="Edit" onClick={() => setOpen(r)}><Pencil className="size-3" /></IconBtn>
                     <IconBtn label="AI" className="text-ai" onClick={() => { setAll(r.key, "ai"); toast.success(`AI translated ${r.key}`); }}><Wand2 className="size-3" /></IconBtn>
@@ -145,7 +147,7 @@ function StringsPage() {
 }
 
 function IconBtn({ children, label, onClick, className }: { children: React.ReactNode; label: string; onClick: () => void; className?: string }) {
-  return <button onClick={onClick} className={cn("flex items-center gap-1 rounded border border-border bg-card px-1.5 py-1 text-[11px] hover:bg-accent", className)}>{children}{label}</button>;
+  return <button onClick={onClick} className={cn("flex items-center gap-1 rounded border border-border bg-card px-2 py-2 text-xs hover:bg-accent", className)}>{children}{label}</button>;
 }
 
 function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () => void; onApprove: (l: Lang) => void }) {
@@ -189,17 +191,17 @@ function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () =>
         </TabsList>
         {LANGS.map((l) => (
           <TabsContent key={l} value={l} className="mt-3 space-y-2">
-            <div className="flex items-center justify-between"><StatusBadge status={row.langs[l].status} /><span className="font-mono text-[10px] text-muted-foreground">{l}-{l.toUpperCase()}</span></div>
+            <div className="flex items-center justify-between"><StatusBadge status={row.langs[l].status} /><span className="font-mono text-xs text-muted-foreground">{l}-{l.toUpperCase()}</span></div>
             {forms.map((f) => (
               <label key={f} className="block">
-                <span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{row.plural ? `plural · ${f}` : "translation"}</span>
+                <span className="mb-1 block font-mono text-xs uppercase  text-muted-foreground">{row.plural ? `plural · ${f}` : "translation"}</span>
                 <textarea rows={2} value={v(l, f)} onChange={(e) => setVals((s) => ({ ...s, [`${l}.${f}`]: e.target.value }))}
-                  className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-[13px] outline-none focus:border-primary" placeholder={`Enter ${f} form…`} />
+                  className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary" placeholder={`Enter ${f} form…`} />
               </label>
             ))}
             <div className="flex justify-end gap-2">
               <button className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent" onClick={() => toast("Draft saved")}>Save draft</button>
-              <button className="flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-background" onClick={() => onApprove(l)}><Check className="size-3.5" /> Approve</button>
+              <button className="flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-primary-foreground" onClick={() => onApprove(l)}><Check className="size-3.5" /> Approve</button>
             </div>
           </TabsContent>
         ))}
@@ -224,17 +226,17 @@ function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () =>
           {[{ pct: 94, src: "project-v1", text: row.langs[lang].value || row.source }, { pct: 78, src: "web-dashboard", text: (row.langs[lang].value || row.source).split(" ").slice(0, -1).join(" ") }].map((m) => (
             <div key={m.src} className="panel flex items-center gap-3 p-2.5">
               <div className={cn("grid size-10 shrink-0 place-items-center rounded font-mono text-xs font-semibold", m.pct > 90 ? "bg-success/15 text-success" : "bg-warning/15 text-warning")}>{m.pct}%</div>
-              <div className="min-w-0 flex-1"><div className="truncate text-[13px]"><Tokenized text={m.text} /></div><div className="text-[10px] text-muted-foreground">match from {m.src}</div></div>
-              <button onClick={() => apply(m.text)} className="rounded border border-border px-2 py-1 text-[11px] hover:bg-accent">Use</button>
+              <div className="min-w-0 flex-1"><div className="truncate text-sm"><Tokenized text={m.text} /></div><div className="text-xs text-muted-foreground">match from {m.src}</div></div>
+              <button onClick={() => apply(m.text)} className="rounded border border-border px-2 py-1 text-xs hover:bg-accent">Use</button>
             </div>
           ))}
         </TabsContent>
         <TabsContent value="mt" className="mt-3 space-y-2">
           {[{ eng: "DeepL", conf: "High", text: row.langs[lang].value || `${row.source}` }, { eng: "OpenAI GPT", conf: "Glossary-aware", text: (row.langs[lang].value || row.source) + (lang === "ja" ? "" : " ") }].map((m) => (
             <div key={m.eng} className="panel p-2.5">
-              <div className="mb-1 flex items-center justify-between text-[11px]"><span className="flex items-center gap-1 font-medium text-ai"><Sparkles className="size-3" />{m.eng}</span><span className="text-muted-foreground">{m.conf}</span></div>
-              <div className="text-[13px]"><Tokenized text={m.text.trim()} /></div>
-              <div className="mt-2 flex justify-end"><button onClick={() => apply(m.text.trim())} className="rounded bg-ai/20 px-2 py-1 text-[11px] font-medium text-ai hover:bg-ai/30">1-Click Apply</button></div>
+              <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center gap-1 font-medium text-ai"><Sparkles className="size-3" />{m.eng}</span><span className="text-muted-foreground">{m.conf}</span></div>
+              <div className="text-sm"><Tokenized text={m.text.trim()} /></div>
+              <div className="mt-2 flex justify-end"><button onClick={() => apply(m.text.trim())} className="rounded bg-ai/20 px-2 py-1 text-xs font-medium text-ai hover:bg-ai/30">1-Click Apply</button></div>
             </div>
           ))}
         </TabsContent>
