@@ -11,7 +11,7 @@ export const STATUS_META: Record<Status, { label: string; text: string; bg: stri
 export function StatusBadge({ status, className }: { status: Status; className?: string }) {
   const m = STATUS_META[status];
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px] font-medium", m.bg, m.text, className)}>
+    <span className={cn("inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium", m.bg, m.text, className)}>
       <span className={cn("size-1.5 rounded-full", m.dot)} />
       {m.label}
     </span>
@@ -19,7 +19,7 @@ export function StatusBadge({ status, className }: { status: Status; className?:
 }
 
 export function Pill({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <span className={cn("inline-flex items-center rounded border border-border bg-secondary px-1.5 py-px text-[11px] text-muted-foreground", className)}>{children}</span>;
+  return <span className={cn("inline-flex items-center rounded border border-border bg-secondary px-2 py-1 text-xs text-muted-foreground", className)}>{children}</span>;
 }
 
 export function Tokenized({ text }: { text: string }) {
@@ -33,10 +33,10 @@ export function Tokenized({ text }: { text: string }) {
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
-    <div className="flex items-end justify-between gap-4 border-b border-border px-5 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-4 px-5 pb-2 pt-8 lg:px-8">
       <div>
-        <h1 className="text-base font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        {subtitle && <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       <div className="flex items-center gap-2">{actions}</div>
     </div>

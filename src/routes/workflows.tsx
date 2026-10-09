@@ -5,10 +5,13 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/tms/status";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/workflows")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "AI Workflows · Lokalize Enterprise" },
       { name: "description", content: "Automation pipelines connecting commits, extraction, machine translation and review." },
       { property: "og:title", content: "AI Workflows · Lokalize Enterprise" },
@@ -39,30 +42,30 @@ function Workflows() {
       <PageHeader title="AI Workflows" subtitle="Automation pipelines & MT engines" actions={
         <>
           <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={active} onCheckedChange={setActive} />{active ? "Active" : "Paused"}</label>
-          <button onClick={run} className="flex items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"><Play className="size-3.5" /> Test run</button>
+          <Button variant="ghost" size="sm" onClick={run} className="flex items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"><Play className="size-3.5" /> Test run</Button>
         </>
       } />
-      <div className="p-5">
-        <div className="panel bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-[length:18px_18px] p-8">
-          <div className="mb-6 flex items-center gap-2 text-xs"><span className="font-medium">Continuous Localization · main</span><span className="rounded bg-success/15 px-1.5 text-[10px] text-success">v12 deployed</span></div>
-          <div className="flex items-center">
+      <div className="p-5 lg:p-8">
+        <div className="bg-background p-5 lg:p-8">
+          <div className="mb-6 flex items-center gap-2 text-xs"><span className="font-medium">Continuous Localization · main</span><span className="rounded bg-success/15 px-1.5 text-xs text-success">v12 deployed</span></div>
+          <div className="flex flex-col gap-4 2xl:flex-row 2xl:gap-0">
             {FLOW.map((f, i) => (
-              <div key={f.title} className="flex flex-1 items-center">
-                <div className={cn("panel w-full p-3 transition-all", running === i && "ring-2 ring-primary", !active && "opacity-50")}>
-                  <div className="flex items-center justify-between"><span className="text-[10px] uppercase tracking-wider text-muted-foreground">{f.kind} {i + 1}</span><span className={cn("grid size-6 place-items-center rounded border", TONE[f.tone])}><f.icon className="size-3.5" /></span></div>
-                  <div className="mt-2 text-[13px] font-medium leading-snug">{f.title}</div>
-                  <div className="mt-1 text-[11px] text-muted-foreground">{f.meta}</div>
-                  <div className="mt-3 border-t border-border pt-2 font-mono text-[10px] text-muted-foreground">{f.stat}</div>
+              <div key={f.title} className="flex w-full min-w-0 flex-1 items-center">
+                <div className={cn("panel w-full p-5 transition-all", running === i && "ring-2 ring-primary", !active && "opacity-50")}>
+                  <div className="flex items-center justify-between"><span className="text-xs uppercase  text-muted-foreground">{f.kind} {i + 1}</span><span className={cn("grid size-6 place-items-center rounded border", TONE[f.tone])}><f.icon className="size-3.5" /></span></div>
+                  <div className="mt-2 text-sm font-medium leading-snug">{f.title}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">{f.meta}</div>
+                  <div className="mt-3 border-t border-border pt-2 font-mono text-xs text-muted-foreground">{f.stat}</div>
                 </div>
-                {i < FLOW.length - 1 && <div className={cn("h-px w-8 shrink-0 bg-border", running > i && "bg-primary")} />}
+                {i < FLOW.length - 1 && <div className={cn("hidden h-px w-6 shrink-0 2xl:block bg-border", running > i && "bg-primary")} />}
               </div>
             ))}
           </div>
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-3">
+        <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
           {[{ n: "OpenAI GPT", u: "812k chars / mo", q: "Glossary-aware" }, { n: "DeepL Pro", u: "524k chars / mo", q: "Formal tone (DE, FR)" }, { n: "Google Translate", u: "Fallback only", q: "Disabled for JA" }].map((e) => (
-            <div key={e.n} className="panel flex items-center justify-between p-3 text-xs">
-              <div><div className="font-medium">{e.n}</div><div className="text-[11px] text-muted-foreground">{e.u} · {e.q}</div></div><Switch defaultChecked={e.n !== "Google Translate"} />
+            <div key={e.n} className="panel flex items-center justify-between gap-4 p-5 text-xs">
+              <div><div className="font-medium">{e.n}</div><div className="text-xs text-muted-foreground">{e.u} · {e.q}</div></div><Switch defaultChecked={e.n !== "Google Translate"} />
             </div>
           ))}
         </div>

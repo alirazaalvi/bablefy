@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/tms/status";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Settings · Lokalize Enterprise" },
       { name: "description", content: "Tenant preferences, data residency and security controls." },
       { property: "og:title", content: "Settings · Lokalize Enterprise" },
@@ -26,10 +28,10 @@ function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" subtitle="Tenant preferences · Acme Corp" />
-      <div className="max-w-3xl p-5">
+      <div className="max-w-4xl p-5 lg:p-8">
         <div className="panel divide-y divide-border">
           {ROWS.map((r) => (
-            <div key={r.t} className="flex items-center justify-between px-4 py-3"><div><div className="text-xs font-medium">{r.t}</div><div className="text-[11px] text-muted-foreground">{r.d}</div></div><Switch defaultChecked={r.on} /></div>
+            <div key={r.t} className="flex items-center justify-between gap-6 px-5 py-5"><div><div className="text-xs font-medium">{r.t}</div><div className="text-xs text-muted-foreground">{r.d}</div></div><Switch aria-label={r.t} defaultChecked={r.on} /></div>
           ))}
         </div>
       </div>

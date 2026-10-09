@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       { title: "Dashboard · Lokalize Enterprise" },
       { name: "description", content: "Localization overview: completion by language, QA health and AI throughput." },
       { property: "og:title", content: "Dashboard · Lokalize Enterprise" },
@@ -41,24 +43,24 @@ function Dashboard() {
   return (
     <div>
       <PageHeader title="Dashboard" subtitle="Acme Corp · 12 projects · 18 target locales" actions={<Link to="/strings" className="flex items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground">Open Strings <ArrowUpRight className="size-3.5" /></Link>} />
-      <div className="grid gap-3 p-5">
-        <div className="grid grid-cols-4 gap-3">
+      <div className="grid gap-6 p-5 lg:p-8">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {KPIS.map((k) => (
-            <div key={k.label} className="panel p-3">
-              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{k.label}</div>
+            <div key={k.label} className="panel p-5">
+              <div className="text-xs uppercase  text-muted-foreground">{k.label}</div>
               <div className={cn("mt-1 font-mono text-2xl font-medium", k.tone)}>{k.value}</div>
-              <div className="text-[11px] text-muted-foreground">{k.delta}</div>
+              <div className="text-xs text-muted-foreground">{k.delta}</div>
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          <div className="panel col-span-2 p-3">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          <div className="col-span-1 xl:col-span-2 py-4">
             <div className="mb-3 text-xs font-medium">Completion by language</div>
-            <div className="grid grid-cols-6 gap-2">
+            <div className="grid grid-cols-3 gap-4 2xl:grid-cols-6">
               {LANGS.map((l) => (
-                <div key={l.code} className="flex flex-col items-center gap-1 rounded border border-border/60 py-3">
+                <div key={l.code} className="flex flex-col items-center gap-1 py-4">
                   <div className="relative"><Gauge pct={l.pct} className={l.s} /><span className="absolute inset-0 grid place-items-center font-mono text-xs">{l.pct}%</span></div>
-                  <div className="text-xs font-medium">{l.code}</div><div className="text-[10px] text-muted-foreground">{l.name}</div>
+                  <div className="text-xs font-medium">{l.code}</div><div className="text-xs text-muted-foreground">{l.name}</div>
                 </div>
               ))}
             </div>
@@ -70,11 +72,11 @@ function Dashboard() {
                 </div>
               ))}
             </div>
-            <div className="mt-2 flex gap-3 text-[10px] text-muted-foreground"><span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-ai/70" />AI translated</span><span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-success/70" />Human approved</span></div>
+            <div className="mt-2 flex gap-3 text-xs text-muted-foreground"><span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-ai/70" />AI translated</span><span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-success/70" />Human approved</span></div>
           </div>
-          <div className="panel p-3">
+          <div className="panel p-5">
             <div className="mb-2 text-xs font-medium">Activity</div>
-            <ul className="space-y-2.5 text-xs">
+            <ul className="space-y-5 text-xs">
               {[
                 { i: GitCommit, t: "142 keys extracted from main@4f2a9c", s: "untranslated" as const, w: "4m" },
                 { i: Sparkles, t: "OpenAI translated 138 strings → DE, JA", s: "ai" as const, w: "6m" },
@@ -84,7 +86,7 @@ function Dashboard() {
               ].map((a, i) => (
                 <li key={i} className="flex gap-2">
                   <a.i className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                  <div className="flex-1"><div>{a.t}</div><div className="mt-0.5 flex items-center gap-2"><StatusBadge status={a.s} /><span className="text-[10px] text-muted-foreground">{a.w} ago</span></div></div>
+                  <div className="flex-1"><div>{a.t}</div><div className="mt-0.5 flex items-center gap-2"><StatusBadge status={a.s} /><span className="text-xs text-muted-foreground">{a.w} ago</span></div></div>
                 </li>
               ))}
             </ul>
