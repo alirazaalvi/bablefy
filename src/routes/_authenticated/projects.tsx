@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { GitBranch } from "lucide-react";
 import { PageHeader, Pill } from "@/components/tms/status";
 
-export const Route = createFileRoute("/projects")({
+export const Route = createFileRoute("/_authenticated/projects")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },

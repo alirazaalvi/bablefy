@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader, Pill } from "@/components/tms/status";
 
-export const Route = createFileRoute("/glossaries")({
+export const Route = createFileRoute("/_authenticated/glossaries")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },

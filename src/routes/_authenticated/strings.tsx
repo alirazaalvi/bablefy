@@ -9,7 +9,7 @@ import { PageHeader, Pill, STATUS_META, StatusBadge, Tokenized } from "@/compone
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/strings")({
+export const Route = createFileRoute("/_authenticated/strings")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
