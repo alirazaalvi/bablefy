@@ -3,7 +3,7 @@ import { ArrowUpRight, GitCommit, Sparkles } from "lucide-react";
 import { PageHeader, StatusBadge } from "@/components/tms/status";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },

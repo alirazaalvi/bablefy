@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/tms/status";
 
-export const Route = createFileRoute("/settings")({
+export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
