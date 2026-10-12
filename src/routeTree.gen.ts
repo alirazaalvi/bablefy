@@ -9,180 +9,180 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as GlossariesRouteImport } from './routes/glossaries'
-import { Route as ProjectsRouteImport } from './routes/projects'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as StringsRouteImport } from './routes/strings'
-import { Route as TeamRouteImport } from './routes/team'
-import { Route as WorkflowsRouteImport } from './routes/workflows'
+import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedGlossariesRouteImport } from './routes/_authenticated/glossaries'
+import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedStringsRouteImport } from './routes/_authenticated/strings'
+import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
+import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
+  id: '/_authenticated/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GlossariesRoute = GlossariesRouteImport.update({
-  id: '/glossaries',
+const AuthenticatedGlossariesRoute = AuthenticatedGlossariesRouteImport.update({
+  id: '/_authenticated/glossaries',
   path: '/glossaries',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProjectsRoute = ProjectsRouteImport.update({
-  id: '/projects',
+const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
+  id: '/_authenticated/projects',
   path: '/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/_authenticated/settings',
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StringsRoute = StringsRouteImport.update({
-  id: '/strings',
+const AuthenticatedStringsRoute = AuthenticatedStringsRouteImport.update({
+  id: '/_authenticated/strings',
   path: '/strings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TeamRoute = TeamRouteImport.update({
-  id: '/team',
+const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
+  id: '/_authenticated/team',
   path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkflowsRoute = WorkflowsRouteImport.update({
-  id: '/workflows',
+const AuthenticatedWorkflowsRoute = AuthenticatedWorkflowsRouteImport.update({
+  id: '/_authenticated/workflows',
   path: '/workflows',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/glossaries': typeof GlossariesRoute
-  '/projects': typeof ProjectsRoute
-  '/settings': typeof SettingsRoute
-  '/strings': typeof StringsRoute
-  '/team': typeof TeamRoute
-  '/workflows': typeof WorkflowsRoute
+  '/glossaries': typeof AuthenticatedGlossariesRoute
+  '/projects': typeof AuthenticatedProjectsRoute
+  '/settings': typeof AuthenticatedSettingsRoute
+  '/strings': typeof AuthenticatedStringsRoute
+  '/team': typeof AuthenticatedTeamRoute
+  '/workflows': typeof AuthenticatedWorkflowsRoute
+  '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/glossaries': typeof GlossariesRoute
-  '/projects': typeof ProjectsRoute
-  '/settings': typeof SettingsRoute
-  '/strings': typeof StringsRoute
-  '/team': typeof TeamRoute
-  '/workflows': typeof WorkflowsRoute
+  '/glossaries': typeof AuthenticatedGlossariesRoute
+  '/projects': typeof AuthenticatedProjectsRoute
+  '/settings': typeof AuthenticatedSettingsRoute
+  '/strings': typeof AuthenticatedStringsRoute
+  '/team': typeof AuthenticatedTeamRoute
+  '/workflows': typeof AuthenticatedWorkflowsRoute
+  '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/glossaries': typeof GlossariesRoute
-  '/projects': typeof ProjectsRoute
-  '/settings': typeof SettingsRoute
-  '/strings': typeof StringsRoute
-  '/team': typeof TeamRoute
-  '/workflows': typeof WorkflowsRoute
+  '/_authenticated/glossaries': typeof AuthenticatedGlossariesRoute
+  '/_authenticated/projects': typeof AuthenticatedProjectsRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/strings': typeof AuthenticatedStringsRoute
+  '/_authenticated/team': typeof AuthenticatedTeamRoute
+  '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
+  '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
     | '/glossaries'
     | '/projects'
     | '/settings'
     | '/strings'
     | '/team'
     | '/workflows'
+    | '/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/glossaries'
     | '/projects'
     | '/settings'
     | '/strings'
     | '/team'
     | '/workflows'
+    | '/'
   id:
     | '__root__'
-    | '/'
-    | '/glossaries'
-    | '/projects'
-    | '/settings'
-    | '/strings'
-    | '/team'
-    | '/workflows'
+    | '/_authenticated/glossaries'
+    | '/_authenticated/projects'
+    | '/_authenticated/settings'
+    | '/_authenticated/strings'
+    | '/_authenticated/team'
+    | '/_authenticated/workflows'
+    | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  GlossariesRoute: typeof GlossariesRoute
-  ProjectsRoute: typeof ProjectsRoute
-  SettingsRoute: typeof SettingsRoute
-  StringsRoute: typeof StringsRoute
-  TeamRoute: typeof TeamRoute
-  WorkflowsRoute: typeof WorkflowsRoute
+  AuthenticatedGlossariesRoute: typeof AuthenticatedGlossariesRoute
+  AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedStringsRoute: typeof AuthenticatedStringsRoute
+  AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
+  AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
+  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_authenticated/': {
+      id: '/_authenticated/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/glossaries': {
-      id: '/glossaries'
+    '/_authenticated/glossaries': {
+      id: '/_authenticated/glossaries'
       path: '/glossaries'
       fullPath: '/glossaries'
-      preLoaderRoute: typeof GlossariesRouteImport
+      preLoaderRoute: typeof AuthenticatedGlossariesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/projects': {
-      id: '/projects'
+    '/_authenticated/projects': {
+      id: '/_authenticated/projects'
       path: '/projects'
       fullPath: '/projects'
-      preLoaderRoute: typeof ProjectsRouteImport
+      preLoaderRoute: typeof AuthenticatedProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
       path: '/settings'
       fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/strings': {
-      id: '/strings'
+    '/_authenticated/strings': {
+      id: '/_authenticated/strings'
       path: '/strings'
       fullPath: '/strings'
-      preLoaderRoute: typeof StringsRouteImport
+      preLoaderRoute: typeof AuthenticatedStringsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/team': {
-      id: '/team'
+    '/_authenticated/team': {
+      id: '/_authenticated/team'
       path: '/team'
       fullPath: '/team'
-      preLoaderRoute: typeof TeamRouteImport
+      preLoaderRoute: typeof AuthenticatedTeamRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workflows': {
-      id: '/workflows'
+    '/_authenticated/workflows': {
+      id: '/_authenticated/workflows'
       path: '/workflows'
       fullPath: '/workflows'
-      preLoaderRoute: typeof WorkflowsRouteImport
+      preLoaderRoute: typeof AuthenticatedWorkflowsRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  GlossariesRoute: GlossariesRoute,
-  ProjectsRoute: ProjectsRoute,
-  SettingsRoute: SettingsRoute,
-  StringsRoute: StringsRoute,
-  TeamRoute: TeamRoute,
-  WorkflowsRoute: WorkflowsRoute,
+  AuthenticatedGlossariesRoute: AuthenticatedGlossariesRoute,
+  AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedStringsRoute: AuthenticatedStringsRoute,
+  AuthenticatedTeamRoute: AuthenticatedTeamRoute,
+  AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
+  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
