@@ -21,6 +21,7 @@ import { Route as AuthenticatedStringsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects.$projectId'
+import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
 import { Route as ApiPublicV1ProjectsRouteImport } from './routes/api/public/v1/projects'
 import { Route as ApiPublicWebhooksDeliverRouteImport } from './routes/api/public/webhooks.deliver'
@@ -85,6 +86,11 @@ const AuthenticatedProjectsProjectIdRoute =
     path: '/$projectId',
     getParentRoute: () => AuthenticatedProjectsRoute,
   } as any)
+const ApiAiTranslateRoute = ApiAiTranslateRouteImport.update({
+  id: '/api/ai/translate',
+  path: '/api/ai/translate',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsKindRoute = ApiPublicJobsKindRouteImport.update({
   id: '/api/public/jobs/$kind',
   path: '/api/public/jobs/$kind',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/': typeof AuthenticatedIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/workflows'
     | '/projects/$projectId'
+    | '/api/ai/translate'
     | '/api/public/jobs/$kind'
     | '/api/public/v1/projects'
     | '/api/public/webhooks/deliver'
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/'
     | '/projects/$projectId'
+    | '/api/ai/translate'
     | '/api/public/jobs/$kind'
     | '/api/public/v1/projects'
     | '/api/public/webhooks/deliver'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workflows'
     | '/_authenticated/'
     | '/_authenticated/projects/$projectId'
+    | '/api/ai/translate'
     | '/api/public/jobs/$kind'
     | '/api/public/v1/projects'
     | '/api/public/webhooks/deliver'
@@ -209,6 +221,7 @@ export interface RootRouteChildren {
   AcceptInviteRoute: typeof AcceptInviteRoute
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiAiTranslateRoute: typeof ApiAiTranslateRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
   ApiPublicV1ProjectsRoute: typeof ApiPublicV1ProjectsRoute
   ApiPublicWebhooksDeliverRoute: typeof ApiPublicWebhooksDeliverRoute
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedProjectsRoute
     }
+    '/api/ai/translate': {
+      id: '/api/ai/translate'
+      path: '/api/ai/translate'
+      fullPath: '/api/ai/translate'
+      preLoaderRoute: typeof ApiAiTranslateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/$kind': {
       id: '/api/public/jobs/$kind'
       path: '/api/public/jobs/$kind'
@@ -365,6 +385,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInviteRoute: AcceptInviteRoute,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiAiTranslateRoute: ApiAiTranslateRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,
   ApiPublicV1ProjectsRoute: ApiPublicV1ProjectsRoute,
   ApiPublicWebhooksDeliverRoute: ApiPublicWebhooksDeliverRoute,

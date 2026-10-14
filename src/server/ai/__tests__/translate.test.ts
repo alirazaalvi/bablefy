@@ -1,0 +1,175 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { supabaseMock } from "@/test/helpers/supabase-mock";
+import { ForbiddenError, QuotaExceededError, translateItems, type TranslateDeps } from "@/server/ai/translate";
+import { missingPlaceholders } from "@/server/ai/placeholders";
+import { createTranslator, buildSystemPrompt, ProviderCallError, type TranslateArgs } from "@/server/ai/providers";
+
+// Covers AIW-2 (TM first, glossary, placeholders, overwrite rule, permissions, per-item errors) and AIW-8 (charging).
+const project = { id: "p1", org_id: "org1", source_locale: "en-US", archived_at: null };
+const key = (id: string, text: string, extra: Record<string, unknown> = {}) => ({ id, name: id, source_text: text, max_length: null, context: "", ...extra });
+const tr = (keyId: string, locale = "es", value = "", status = "untranslated") => ({ key_id: keyId, locale, value, status });
+
+let calls: TranslateArgs[];
+function deps(over: Partial<TranslateDeps> & { reply?: (a: TranslateArgs, n: number) => string | Promise<string> } = {}): TranslateDeps {
+  const { reply, ...rest } = over;
+  let n = 0;
+  return {
+    admin: supabaseMock.client as never,
+    userId: "u1",
+    can: async () => true,
+    translator: { translate: async (a) => { calls.push(a); return (reply ?? ((x) => `ES(${x.text})`))(a, n++); } },
+    decrypt: async (c) => `dec(${c})`,
+    platformKey: "platform-key",
+    ...rest,
+  };
+}
+const req = (items: { keyId: string; locale: string }[], overwrite = false) => ({ projectId: "p1", environment: "production", items, overwrite });
+const stored = () => supabaseMock.rpcCalls.filter((c) => c.name === "system_set_translation").map((c) => c.args);
+const usage = () => supabaseMock.rpcCalls.filter((c) => c.name === "record_mt_usage").map((c) => c.args);
+
+beforeEach(() => {
+  supabaseMock.reset();
+  calls = [];
+  supabaseMock.onTable("projects", () => ({ ...project }));
+  supabaseMock.onTable("keys", () => [key("k1", "Welcome back, {name}!"), key("k2", "Save")]);
+  supabaseMock.onTable("translations", () => [tr("k1"), tr("k2")]);
+  supabaseMock.onTable("translation_memory", () => null);
+  supabaseMock.onRpc("resolve_provider", () => ({ source: "platform", provider: "platform", model: "claude-sonnet-5-5" }));
+  supabaseMock.onRpc("glossary_terms_for", () => []);
+  supabaseMock.onRpc("assert_quota", () => null);
+  supabaseMock.onRpc("system_set_translation", () => null);
+  supabaseMock.onRpc("record_mt_usage", () => 1);
+});
+
+describe("placeholder checks", () => {
+  it("detects missing named, ICU and printf placeholders by count", () => {
+    expect(missingPlaceholders("Hi {name}, you have %d items", "Hola {name}")).toEqual(["%d"]);
+    expect(missingPlaceholders("{count, plural, one {# item} other {# items}}", "{count, plural, one {# artículo} other {# artículos}}")).toEqual([]);
+    expect(missingPlaceholders("%s and %s", "%s")).toEqual(["%s"]);
+    expect(missingPlaceholders("Hello", "Hola")).toEqual([]);
+  });
+});
+
+describe("translateItems", () => {
+  it("translates with the model, keeps placeholders, stores the result as ai and charges the platform", async () => {
+    const out = await translateItems(deps({ reply: (a) => (a.text.includes("{name}") ? "¡Bienvenido de nuevo, {name}!" : "Guardar") }), req([{ keyId: "k1", locale: "es" }, { keyId: "k2", locale: "es" }]));
+    expect(out.map((r) => [r.status, r.via])).toEqual([["ai", "model"], ["ai", "model"]]);
+    expect(stored()[0]).toMatchObject({ _key: "k1", _locale: "es", _value: "¡Bienvenido de nuevo, {name}!", _status: "ai", _source: "ai", _actor: "u1", _low_confidence: false });
+    expect(usage()).toEqual([
+      { _org: "org1", _project: "p1", _chars: "Welcome back, {name}!".length, _source: "platform", _run: null },
+      { _org: "org1", _project: "p1", _chars: 4, _source: "platform", _run: null },
+    ]);
+    expect(supabaseMock.rpcCalls.find((c) => c.name === "assert_quota")?.args).toEqual({ _org: "org1", _needed: 1, _source: "platform" });
+    expect(calls[0]).toMatchObject({ provider: "anthropic", apiKey: "platform-key", model: "claude-sonnet-5-5", sourceLocale: "en-US", targetLocale: "es" });
+  });
+
+  it("injects matching glossary terms into the prompt", async () => {
+    supabaseMock.onRpc("glossary_terms_for", () => [{ term: "cart", translation: "carrito", do_not_translate: false }]);
+    await translateItems(deps({ reply: () => "{name}" }), req([{ keyId: "k1", locale: "es" }]));
+    expect(calls[0]!.glossaryBlock).toContain('Translate "cart" as "carrito".');
+    expect(buildSystemPrompt(calls[0]!)).toContain("Glossary (mandatory)");
+  });
+
+  it("uses an exact translation-memory match without calling the model or consuming credits", async () => {
+    supabaseMock.onTable("translation_memory", () => ({ target_text: "Guardar" }));
+    supabaseMock.onTable("keys", () => [key("k2", "Save")]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    const out = await translateItems(deps(), req([{ keyId: "k2", locale: "es" }]));
+    expect(out[0]).toMatchObject({ status: "ai", value: "Guardar", via: "tm" });
+    expect(calls).toEqual([]);
+    expect(usage()).toEqual([]);
+    expect(supabaseMock.rpcCalls.some((c) => c.name === "assert_quota")).toBe(false);
+    expect(stored()[0]).toMatchObject({ _value: "Guardar", _status: "ai" });
+  });
+
+  it("retries once when a placeholder is lost, then stores a low-confidence draft", async () => {
+    const out = await translateItems(deps({ reply: () => "Bienvenido de nuevo" }), req([{ keyId: "k1", locale: "es" }]));
+    expect(calls).toHaveLength(2);
+    expect(out[0]).toMatchObject({ status: "draft", value: "Bienvenido de nuevo" });
+    expect(stored()[0]).toMatchObject({ _status: "draft", _low_confidence: true });
+  });
+
+  it("recovers when the retry restores the placeholder", async () => {
+    const out = await translateItems(deps({ reply: (_a, n) => (n === 0 ? "Bienvenido" : "Bienvenido, {name}") }), req([{ keyId: "k1", locale: "es" }]));
+    expect(calls).toHaveLength(2);
+    expect(out[0]).toMatchObject({ status: "ai", value: "Bienvenido, {name}" });
+  });
+
+  it("never overwrites existing text unless asked, and overwriting needs manager rights", async () => {
+    supabaseMock.onTable("translations", () => [tr("k1", "es", "Hola", "approved"), tr("k2")]);
+    const out = await translateItems(deps({ reply: () => "{name}" }), req([{ keyId: "k1", locale: "es" }, { keyId: "k2", locale: "es" }]));
+    expect(out.map((r) => r.status)).toEqual(["skipped", "ai"]);
+    expect(calls).toHaveLength(1);
+    const over = await translateItems(deps({ reply: () => "{name}" }), req([{ keyId: "k1", locale: "es" }], true));
+    expect(over[0]?.status).toBe("ai");
+    await expect(translateItems(deps({ can: async (_o, p) => p === "translations.ai" }), req([{ keyId: "k1", locale: "es" }], true))).rejects.toThrow(ForbiddenError);
+  });
+
+  it("requires translations.ai and an active project", async () => {
+    await expect(translateItems(deps({ can: async () => false }), req([{ keyId: "k1", locale: "es" }]))).rejects.toThrow(/permission/);
+    supabaseMock.onTable("projects", () => ({ ...project, archived_at: "2026-01-01" }));
+    await expect(translateItems(deps(), req([{ keyId: "k1", locale: "es" }]))).rejects.toThrow(/archived/);
+    supabaseMock.onTable("projects", () => null);
+    await expect(translateItems(deps(), req([{ keyId: "k1", locale: "es" }]))).rejects.toThrow(/not found/);
+    expect(calls).toEqual([]);
+  });
+
+  it("rejects the whole batch when the quota is exhausted, before any model call", async () => {
+    supabaseMock.onRpc("assert_quota", () => ({ data: null, error: { message: "MT credit quota exceeded for this billing period" } }));
+    await expect(translateItems(deps(), req([{ keyId: "k1", locale: "es" }, { keyId: "k2", locale: "es" }]))).rejects.toThrow(QuotaExceededError);
+    expect(calls).toEqual([]);
+    expect(stored()).toEqual([]);
+    expect(usage()).toEqual([]);
+  });
+
+  it("isolates provider failures per item: unchanged text, no charge, other items continue", async () => {
+    const out = await translateItems(deps({ reply: (a) => { if (a.text === "Save") throw new ProviderCallError("Anthropic failed (HTTP 500)", 500); return "{name}"; } }), req([{ keyId: "k1", locale: "es" }, { keyId: "k2", locale: "es" }]));
+    expect(out.map((r) => r.status)).toEqual(["ai", "error"]);
+    expect(out[1]?.error).toMatch(/HTTP 500/);
+    expect(stored()).toHaveLength(1);
+    expect(usage()).toHaveLength(1);
+  });
+
+  it("uses the organization's own key without metering or quota checks", async () => {
+    supabaseMock.onRpc("resolve_provider", () => ({ source: "organization", provider: "openai", model: "gpt-4o" }));
+    supabaseMock.onTable("provider_configs", () => ({ secret_ciphertext: "v1.x.y" }));
+    await translateItems(deps({ platformKey: undefined, reply: () => "{name}" }), req([{ keyId: "k1", locale: "es" }]));
+    expect(calls[0]).toMatchObject({ provider: "openai", apiKey: "dec(v1.x.y)", model: "gpt-4o" });
+    expect(supabaseMock.rpcCalls.some((c) => c.name === "assert_quota")).toBe(false);
+    expect(usage()).toEqual([]);
+  });
+
+  it("reports unknown translations and the source language as item errors", async () => {
+    supabaseMock.onTable("translations", () => [tr("k1")]);
+    const out = await translateItems(deps({ reply: () => "{name}" }), req([{ keyId: "k1", locale: "en-US" }, { keyId: "k2", locale: "es" }, { keyId: "nope", locale: "es" }]));
+    expect(out.map((r) => r.error)).toEqual(["Cannot translate into the source language", "Translation not found", "Translation not found"]);
+  });
+
+  it("labels workflow results so automated sources can never approve", async () => {
+    await translateItems(deps({ source: "workflow", runId: "run1", reply: () => "{name}" }), req([{ keyId: "k1", locale: "es" }]));
+    expect(stored()[0]).toMatchObject({ _source: "workflow", _status: "ai" });
+    expect(usage()[0]).toMatchObject({ _run: "run1" });
+  });
+});
+
+describe("provider clients", () => {
+  const args = (provider: TranslateArgs["provider"]): TranslateArgs => ({ provider, apiKey: "k", model: "m", sourceLocale: "en-US", targetLocale: "es", text: "Hello", glossaryBlock: "", context: "", maxLength: 10 });
+  const ok = (body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
+
+  it.each([
+    ["anthropic", { content: [{ text: " Hola " }] }, "https://api.anthropic.com/v1/messages"],
+    ["openai", { choices: [{ message: { content: "Hola" } }] }, "https://api.openai.com/v1/chat/completions"],
+    ["deepl", { translations: [{ text: "Hola" }] }, "https://api.deepl.com/v2/translate"],
+    ["google", { data: { translations: [{ translatedText: "Hola" }] } }, "https://translation.googleapis.com/language/translate/v2?key=k"],
+  ] as const)("%s parses the response", async (p, body, url) => {
+    const f = ok(body);
+    expect(await createTranslator(f as never).translate(args(p))).toBe("Hola");
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe(url);
+  });
+
+  it("raises provider errors with the status and includes limits in the prompt", async () => {
+    await expect(createTranslator((async () => new Response("", { status: 429 })) as never).translate(args("openai"))).rejects.toMatchObject({ status: 429 });
+    expect(buildSystemPrompt(args("anthropic"))).toContain("at most 10 characters");
+  });
+});

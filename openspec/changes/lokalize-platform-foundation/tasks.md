@@ -329,11 +329,11 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 4 (Projects and repository sync), task group 5 (Glossary and translation memory), task group 7 (Localization content)
 
-- [ ] 9.1 AI translate service and `POST /api/ai/translate`: TM-first, glossary injection, placeholder validation with one retry, overwrite rule, per-item errors
+- [x] 9.1 AI translate service and `POST /api/ai/translate`: TM-first, glossary injection, placeholder validation with one retry, overwrite rule, per-item errors
   - Requirements: AIW-2, GLS-3
   - Owner: backend-developer, tester
   - Verification: `bun run test src/server/ai/__tests__/translate.test.ts`
-- [ ] 9.2 Usage metering for platform-managed calls (credits per started 1,000 characters) and pre-flight quota block; organization-key calls bypass
+- [x] 9.2 Usage metering for platform-managed calls (credits per started 1,000 characters) and pre-flight quota block; organization-key calls bypass
   - Requirements: AIW-8
   - Owner: backend-developer
   - Verification: `bun run test src/server/ai/__tests__/quota.test.ts`
