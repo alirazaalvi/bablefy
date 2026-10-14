@@ -23,7 +23,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: TEN-1, TEN-2, TEN-3, TEN-4, TEN-7, TEN-8, TEN-9
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/tenancy.test.ts`
-- [ ] 1.2 Team migration: `invitations`, `accept_invitation`, `language_assignments`, `can_edit_locale`, role-change/removal/last-owner guards, `transfer_ownership`, `last_active_at`
+- [x] 1.2 Team migration: `invitations`, `accept_invitation`, `language_assignments`, `can_edit_locale`, role-change/removal/last-owner guards, `transfer_ownership`, `last_active_at`
   - Requirements: TEAM-1, TEAM-2, TEAM-3, TEAM-4, TEAM-5, TEAM-6, TEAM-7, TEAM-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/team.test.ts`
