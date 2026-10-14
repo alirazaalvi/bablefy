@@ -1879,6 +1879,14 @@ export type Database = {
       };
       has_permission: { Args: { _org: string; _perm: string; _user: string }; Returns: boolean };
       hash_token: { Args: { _token: string }; Returns: string };
+      import_glossary_terms: {
+        Args: { _org: string; _project: string; _rows: Json };
+        Returns: Json;
+      };
+      import_tm_segments: {
+        Args: { _org: string; _project: string; _segments: Json };
+        Returns: Json;
+      };
       is_org_member: { Args: { _org: string; _user: string }; Returns: boolean };
       is_public_https_url: { Args: { _url: string }; Returns: boolean };
       is_service_call: { Args: Record<PropertyKey, never>; Returns: boolean };
