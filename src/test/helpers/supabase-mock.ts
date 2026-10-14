@@ -8,9 +8,9 @@ import { vi } from "vitest";
 export interface QueryCall {
   table: string;
   op: "select" | "insert" | "update" | "delete" | "upsert";
-  columns?: string;
+  columns?: string | undefined;
   filters: [string, string, unknown][];
-  payload?: unknown;
+  payload?: unknown | undefined;
   order?: { column: string; ascending: boolean }[];
   limit?: number;
   single?: boolean;
@@ -45,7 +45,7 @@ function createMock() {
     for (const f of ["eq", "neq", "gt", "gte", "lt", "lte", "in", "is", "ilike", "like", "contains", "or", "not"]) {
       b[f] = (col: string, val?: unknown) => ((call.filters.push([f, col, val]), b));
     }
-    b["select"] = (cols?: string) => ((call.columns = cols ?? call.columns, b));
+    b["select"] = (cols?: string) => ((call.columns = cols ?? call.columns ?? undefined, b));
     b["order"] = (column: string, o?: { ascending?: boolean }) => ((call.order ??= []).push({ column, ascending: o?.ascending ?? true }), b);
     b["limit"] = (n: number) => ((call.limit = n), b);
     b["range"] = () => b;

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Pill } from "@/components/tms/status";
+import { saveRepoTokenFn, testRepoConnectionFn } from "@/lib/projects/repo-sync.functions";
 import { DataState } from "@/components/tms/DataState";
 import { tenantKey, useTenant } from "@/lib/tenant";
 import { errorMessage } from "@/lib/errors";
@@ -144,6 +145,17 @@ export function RepoSyncPanel({ project }: { project: ProjectRow }) {
     onSuccess: () => toast.success("Sync queued"),
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const [token, setToken] = useState("");
+  const saveToken = useMutation({
+    mutationFn: () => saveRepoTokenFn({ data: { projectId: project.id, token } }),
+    onSuccess: async () => { setToken(""); await qc.invalidateQueries({ queryKey: key }); toast.success("Access token saved"); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const test = useMutation({
+    mutationFn: () => testRepoConnectionFn({ data: { projectId: project.id } }),
+    onSuccess: async (r) => { await qc.invalidateQueries({ queryKey: key }); if (r.status === "connected") toast.success("Connected"); else toast.error(r.error ?? "Connection failed"); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const select = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
   return (
     <Section title="Repository sync" description="Pull source strings from, and open pull requests with approved translations to, your repository.">
@@ -157,6 +169,14 @@ export function RepoSyncPanel({ project }: { project: ProjectRow }) {
         <div className="space-y-1.5"><Label htmlFor="rs-dir">Direction</Label>
           <select id="rs-dir" disabled={!editable} className={select} value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value as "pull" | "push" | "both" })}><option value="both">Pull and push</option><option value="pull">Pull only</option><option value="push">Push only</option></select></div>
         {problem && <p role="alert" className="text-xs text-danger md:col-span-2">{problem}</p>}
+        {editable && data && <div className="space-y-1.5 md:col-span-2">
+          <Label htmlFor="rs-token">Access token</Label>
+          <div className="flex gap-2">
+            <Input id="rs-token" type="password" autoComplete="off" placeholder="Paste a token with repository access (write-only)" value={token} onChange={(e) => setToken(e.target.value)} />
+            <Button type="button" variant="outline" disabled={!token.trim() || saveToken.isPending} onClick={() => saveToken.mutate()}>Save token</Button>
+            <Button type="button" variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>Test connection</Button>
+          </div>
+        </div>}
         {editable && <div className="flex gap-2 md:col-span-2">
           <Button type="submit" disabled={save.isPending}>Save repository settings</Button>
           {data && <><Button type="button" variant="outline" disabled={sync.isPending} onClick={() => sync.mutate("pull")}>Pull now</Button>

@@ -12,6 +12,9 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
 }));
 vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
+const saveRepoTokenFn = vi.fn(async (_: unknown) => ({ ok: true }));
+const testRepoConnectionFn = vi.fn(async (_: unknown) => ({ status: "connected", error: null }));
+vi.mock("@/lib/projects/repo-sync.functions", () => ({ saveRepoTokenFn: (a: unknown) => saveRepoTokenFn(a), testRepoConnectionFn: (a: unknown) => testRepoConnectionFn(a) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/tenant", async (orig) => ({
   ...(await orig<typeof import("@/lib/tenant")>()),
@@ -117,6 +120,20 @@ describe("project detail", () => {
     expect(supabaseMock.calls.find((c) => c.op === "upsert")?.payload).toMatchObject({ org_id: "org1", project_id: "p1", path_pattern: "i18n/{locale}.json" });
     fireEvent.click(screen.getByRole("button", { name: "Pull now" }));
     await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "enqueue_job", args: { _org: "org1", _project: "p1", _kind: "repo_sync", _payload: { direction: "pull" } } }));
+  });
+
+  it("stores the repository token write-only through the server and can test the connection", async () => {
+    supabaseMock.onTable("repo_sync_configs", (c) => (c.op === "select" ? { project_id: "p1", provider: "github", repo: "acme/mobile", branch: "main", path_pattern: "i18n/{locale}.json", direction: "both", status: "disconnected", last_error: null, last_synced_at: null } : null));
+    renderPage();
+    const input = await screen.findByLabelText("Access token");
+    expect(input).toHaveAttribute("type", "password");
+    expect(screen.getByRole("button", { name: "Save token" })).toBeDisabled();
+    fireEvent.change(input, { target: { value: "ghp_secretvalue" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save token" }));
+    await waitFor(() => expect(saveRepoTokenFn).toHaveBeenCalledWith({ data: { projectId: "p1", token: "ghp_secretvalue" } }));
+    await waitFor(() => expect(screen.getByLabelText("Access token")).toHaveValue(""));
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    await waitFor(() => expect(testRepoConnectionFn).toHaveBeenCalledWith({ data: { projectId: "p1" } }));
   });
 
   it("deletes only archived projects, only after typing the exact name", async () => {

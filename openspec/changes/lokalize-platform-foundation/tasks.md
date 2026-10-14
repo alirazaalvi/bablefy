@@ -139,7 +139,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 2 (Design system and shared states)
 
-- [ ] 4.1 Job runner: enqueue, bounded-batch processing endpoint authenticated with cron-auth, resumable cursors, status updates
+- [x] 4.1 Job runner: enqueue, bounded-batch processing endpoint authenticated with cron-auth, resumable cursors, status updates
   - Requirements: PRJ-8
   - Owner: backend-developer
   - Verification: `bun run test src/server/jobs/__tests__/runner.test.ts`
@@ -159,7 +159,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: PRJ-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/projects/__tests__/environment.test.tsx`
-- [ ] 4.6 Repo sync settings form and provider clients (GitHub, GitLab) for pull, PR push and connection test
+- [x] 4.6 Repo sync settings form and provider clients (GitHub, GitLab) for pull, PR push and connection test
   - Requirements: PRJ-7, PRJ-8
   - Owner: backend-developer, frontend-developer
   - Verification: `bun run test src/server/repo-sync/__tests__/sync.test.ts`
