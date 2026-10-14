@@ -47,6 +47,13 @@ describe("auth page", () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/strings?q=cart", replace: true }));
   });
 
+  it("prefills the email and opens sign-up when arriving from an invitation", async () => {
+    search = { redirect: "/accept-invite?token=abc", email: "invited@x.com", mode: "up" };
+    render(<AuthPage />);
+    expect(screen.getByLabelText("Work email")).toHaveValue("invited@x.com");
+    expect(screen.getByRole("heading", { name: "Create account" })).toBeInTheDocument();
+  });
+
   it("ignores off-site redirect targets", async () => {
     search = { redirect: "https://evil.com" };
     render(<AuthPage />);

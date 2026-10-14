@@ -11,7 +11,11 @@ import { errorMessage } from "@/lib/errors";
 import { lookupSso, requestPasswordReset, resendConfirmation, safeRedirect, signInWithPassword, signUpWithPassword, startSso } from "@/lib/auth/flows";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => (typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {}),
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; email?: string; mode?: "up" } => ({
+    ...(typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {}),
+    ...(typeof search["email"] === "string" ? { email: search["email"] } : {}),
+    ...(search["mode"] === "up" ? { mode: "up" as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Sign in · Lokalize Enterprise" },
@@ -29,10 +33,10 @@ type Mode = "in" | "up" | "forgot";
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { redirect } = Route.useSearch();
+  const { redirect, email: prefill, mode: initialMode } = Route.useSearch();
   const target = safeRedirect(redirect);
-  const [mode, setMode] = useState<Mode>("in");
-  const [email, setEmail] = useState("");
+  const [mode, setMode] = useState<Mode>(initialMode === "up" ? "up" : "in");
+  const [email, setEmail] = useState(prefill ?? "");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);

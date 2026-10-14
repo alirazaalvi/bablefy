@@ -209,27 +209,27 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 3 (Tenancy and authentication client)
 
-- [ ] 6.1 Member directory with role and last-active
+- [x] 6.1 Member directory with role and last-active
   - Requirements: TEAM-1
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/team/__tests__/directory.test.tsx`
-- [ ] 6.2 Invite dialog, pending list, resend, revoke, and invitation email sender
+- [x] 6.2 Invite dialog, pending list, resend, revoke, and invitation email sender
   - Requirements: TEAM-2, TEAM-4
   - Owner: frontend-developer, backend-developer
   - Verification: `bun run test src/lib/team/__tests__/invitations.test.tsx`
-- [ ] 6.3 Accept-invite route handling signed-in, new-user, mismatch, expired
+- [x] 6.3 Accept-invite route handling signed-in, new-user, mismatch, expired
   - Requirements: TEAM-3
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/team/__tests__/accept.test.tsx`
-- [ ] 6.4 Role change, remove/leave, ownership transfer with guard messaging
+- [x] 6.4 Role change, remove/leave, ownership transfer with guard messaging
   - Requirements: TEAM-5, TEAM-6, TEAM-7
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/team/__tests__/members.test.tsx`
-- [ ] 6.5 Persisted permission matrix with Owner row locked
+- [x] 6.5 Persisted permission matrix with Owner row locked
   - Requirements: TEN-4
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/team/__tests__/matrix.test.tsx`
-- [ ] 6.6 Language-assignment editor and restriction toggle
+- [x] 6.6 Language-assignment editor and restriction toggle
   - Requirements: TEAM-8
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/team/__tests__/assignments.test.tsx`
