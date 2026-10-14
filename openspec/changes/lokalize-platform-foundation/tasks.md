@@ -35,7 +35,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: CNT-1, CNT-2, CNT-3, CNT-4, CNT-5, CNT-6, CNT-7, CNT-8, CNT-9, CNT-13, CNT-14, TEAM-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/content.test.ts`
-- [ ] 1.5 Glossary/TM migration: `glossary_terms`, `glossary_term_translations`, `translation_memory`, approval-capture trigger, `tm_lookup` (pg_trgm), stats function, clear RPC
+- [x] 1.5 Glossary/TM migration: `glossary_terms`, `glossary_term_translations`, `translation_memory`, approval-capture trigger, `tm_lookup` (pg_trgm), stats function, clear RPC
   - Requirements: GLS-1, TM-1, TM-2, TM-4
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/glossary-tm.test.ts`
