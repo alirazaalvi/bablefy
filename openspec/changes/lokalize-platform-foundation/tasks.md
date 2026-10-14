@@ -31,7 +31,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: PRJ-1, PRJ-2, PRJ-3, PRJ-4, PRJ-5, PRJ-6, PRJ-7, PRJ-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/projects.test.ts`
-- [ ] 1.4 Content migration: `keys`, `translations`, `translation_history`, `comments`, `key_assets`, transition and version triggers, self-approval rule with `self_approved` flag, source-change invalidation, QA function, `list_keys` RPC, trigram/keyset indexes, storage policies
+- [x] 1.4 Content migration: `keys`, `translations`, `translation_history`, `comments`, `key_assets`, transition and version triggers, self-approval rule with `self_approved` flag, source-change invalidation, QA function, `list_keys` RPC, trigram/keyset indexes, storage policies
   - Requirements: CNT-1, CNT-2, CNT-3, CNT-4, CNT-5, CNT-6, CNT-7, CNT-8, CNT-9, CNT-13, CNT-14, TEAM-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/content.test.ts`
