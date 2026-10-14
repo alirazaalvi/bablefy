@@ -337,7 +337,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: AIW-8
   - Owner: backend-developer
   - Verification: `bun run test src/server/ai/__tests__/quota.test.ts`
-- [ ] 9.3 Workflow definition editor: step order validation, per-step config, enable/disable
+- [x] 9.3 Workflow definition editor: step order validation, per-step config, enable/disable
   - Requirements: AIW-3
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/workflows/__tests__/definition.test.tsx`
@@ -349,7 +349,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: AIW-7
   - Owner: backend-developer
   - Verification: `bun run test src/server/workflows/__tests__/triggers.test.ts`
-- [ ] 9.6 Run page with live progress, history list and run detail
+- [x] 9.6 Run page with live progress, history list and run detail
   - Requirements: AIW-6, AIW-4
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/workflows/__tests__/runs.test.tsx`
