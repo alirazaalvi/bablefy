@@ -1879,6 +1879,16 @@ export type Database = {
       };
       has_permission: { Args: { _org: string; _perm: string; _user: string }; Returns: boolean };
       hash_token: { Args: { _token: string }; Returns: string };
+      import_entries: {
+        Args: {
+          _entries: Json;
+          _env: Database["public"]["Enums"]["environment"];
+          _locale: string;
+          _project: string;
+          _strategy?: string;
+        };
+        Returns: Json;
+      };
       import_glossary_terms: {
         Args: { _org: string; _project: string; _rows: Json };
         Returns: Json;
@@ -1892,6 +1902,12 @@ export type Database = {
       is_service_call: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_system_change: { Args: Record<PropertyKey, never>; Returns: boolean };
       jsonb_diff: { Args: { _a: Json; _b: Json }; Returns: Json };
+      key_tags: {
+        Args: { _env: Database["public"]["Enums"]["environment"]; _project: string };
+        Returns: {
+          tag: string;
+        }[];
+      };
       leave_organization: { Args: { _org: string }; Returns: undefined };
       list_keys: {
         Args: {
@@ -2114,6 +2130,17 @@ export type Database = {
       };
       sso_provision: { Args: { _user: string }; Returns: string };
       start_workflow_run: { Args: { _trigger?: string; _workflow: string }; Returns: string };
+      status_counts: {
+        Args: {
+          _env: Database["public"]["Enums"]["environment"];
+          _locales?: string[];
+          _project: string;
+        };
+        Returns: {
+          n: number;
+          status: Database["public"]["Enums"]["translation_status"];
+        }[];
+      };
       step_rank: { Args: { _kind: string }; Returns: number };
       strip_secrets: { Args: { _j: Json }; Returns: Json };
       system_set_translation: {
