@@ -174,27 +174,27 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 2 (Design system and shared states)
 
-- [ ] 5.1 Glossary table with create/edit/delete, do-not-translate, per-locale translations, project scope
+- [x] 5.1 Glossary table with create/edit/delete, do-not-translate, per-locale translations, project scope
   - Requirements: GLS-1
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/glossary/__tests__/crud.test.tsx`
-- [ ] 5.2 CSV and TBX import/export with per-row error report
+- [x] 5.2 CSV and TBX import/export with per-row error report
   - Requirements: GLS-2
   - Owner: backend-developer
   - Verification: `bun run test src/server/glossary/__tests__/io.test.ts`
-- [ ] 5.3 `getTermsFor(projectId, locale, sourceText)` helper used by QA display and AI prompt injection
+- [x] 5.3 `getTermsFor(projectId, locale, sourceText)` helper used by QA display and AI prompt injection
   - Requirements: GLS-3, CNT-8
   - Owner: backend-developer
   - Verification: `bun run test src/server/glossary/__tests__/terms-for.test.ts`
-- [ ] 5.4 TM lookup hook and Apply action (saves as draft), tenant-bounded
+- [x] 5.4 TM lookup hook and Apply action (saves as draft), tenant-bounded
   - Requirements: TM-1, TM-2
   - Owner: frontend-developer, backend-developer
   - Verification: `bun run test src/lib/glossary/__tests__/tm-lookup.test.tsx`
-- [ ] 5.5 TMX 1.4 import/export with duplicate skipping
+- [x] 5.5 TMX 1.4 import/export with duplicate skipping
   - Requirements: TM-3
   - Owner: backend-developer
   - Verification: `bun run test src/server/tm/__tests__/tmx.test.ts`
-- [ ] 5.6 Memory stats panel and admin clear with audit
+- [x] 5.6 Memory stats panel and admin clear with audit
   - Requirements: TM-4
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/glossary/__tests__/tm-stats.test.tsx`
