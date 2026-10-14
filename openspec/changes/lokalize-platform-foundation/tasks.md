@@ -19,7 +19,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** none
 
-- [ ] 1.1 Core tenancy migration: `role_permissions` + seed defaults, `has_permission`, region immutability and plan guard triggers, permission catalog, `delete_organization` RPC with name confirmation, rename rules
+- [x] 1.1 Core tenancy migration: `role_permissions` + seed defaults, `has_permission`, region immutability and plan guard triggers, permission catalog, `delete_organization` RPC with name confirmation, rename rules
   - Requirements: TEN-1, TEN-2, TEN-3, TEN-4, TEN-7, TEN-8, TEN-9
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/tenancy.test.ts`

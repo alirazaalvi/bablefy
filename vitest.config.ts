@@ -8,6 +8,9 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    globalSetup: ["./src/test/db/global-setup.ts"],
+    testTimeout: 20000,
+    hookTimeout: 60000,
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
   },
   resolve: {
