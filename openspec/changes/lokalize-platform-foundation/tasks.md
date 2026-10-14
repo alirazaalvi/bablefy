@@ -289,31 +289,31 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 3 (Tenancy and authentication client), task group 4 (Projects and repository sync)
 
-- [ ] 8.1 Organization section: read-only region, rename, owner-only delete with typed confirmation
+- [x] 8.1 Organization section: read-only region, rename, owner-only delete with typed confirmation
   - Requirements: TEN-7, TEN-8
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/settings/__tests__/org.test.tsx`
-- [ ] 8.2 SSO configuration (SAML/OIDC, domains, require SSO) with plan gate
+- [x] 8.2 SSO configuration (SAML/OIDC, domains, require SSO) with plan gate
   - Requirements: AUTH-7
   - Owner: frontend-developer, backend-developer
   - Verification: `bun run test src/lib/settings/__tests__/sso.test.tsx`
-- [ ] 8.3 MT provider settings: default model, Enterprise-only organization key with server-side encryption and masked reads
+- [x] 8.3 MT provider settings: default model, Enterprise-only organization key with server-side encryption and masked reads
   - Requirements: AIW-1
   - Owner: backend-developer, frontend-developer
   - Verification: `bun run test src/server/secrets/__tests__/providers.test.ts`
-- [ ] 8.4 API keys: create-once secret, hash storage, scopes, revoke, last-used, request authentication
+- [x] 8.4 API keys: create-once secret, hash storage, scopes, revoke, last-used, request authentication
   - Requirements: OPS-4
   - Owner: backend-developer
   - Verification: `bun run test src/server/api-keys/__tests__/keys.test.ts`
-- [ ] 8.5 Outgoing webhooks: HTTPS/private-address validation, HMAC signing, retry with backoff via job runner
+- [x] 8.5 Outgoing webhooks: HTTPS/private-address validation, HMAC signing, retry with backoff via job runner
   - Requirements: OPS-5
   - Owner: backend-developer
   - Verification: `bun run test src/server/webhooks/__tests__/delivery.test.ts`
-- [ ] 8.6 Integrations tab persistence and plan/usage view with limit errors
+- [x] 8.6 Integrations tab persistence and plan/usage view with limit errors
   - Requirements: OPS-6, OPS-7
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/settings/__tests__/integrations-plan.test.tsx`
-- [ ] 8.7 Audit log viewer for Owner/Admin with filters and CSV export
+- [x] 8.7 Audit log viewer for Owner/Admin with filters and CSV export
   - Requirements: OPS-3
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/settings/__tests__/audit.test.tsx`
