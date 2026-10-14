@@ -1,13 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { AlertTriangle, Check, Copy, Image as ImageIcon, Pencil, Search, Sparkles, Wand2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, Download, Image as ImageIcon, Pencil, Plus, Search, Sparkles, Upload, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LANGS, LANG_NAMES, STRINGS, type Lang, type Status, type StringKey } from "@/lib/tms-data";
-import { PageHeader, Pill, STATUS_META, StatusBadge, Tokenized } from "@/components/tms/status";
-import { cn } from "@/lib/utils";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { DataState } from "@/components/tms/DataState";
+import { PageHeader, Pill, STATUS_META, Tokenized, type Status } from "@/components/tms/status";
+import { AddKeyDialog } from "@/components/tms/editor/AddKeyDialog";
+import { KeyEditor } from "@/components/tms/editor/KeyEditor";
+import { BulkDialog, ExportDialog, ImportDialog } from "@/components/tms/editor/FileDialogs";
+import { tenantKey, useTenant } from "@/lib/tenant";
+import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { fetchLocales, fetchProjects, type FileFormat } from "@/lib/projects/api";
+import { useEnvironment } from "@/lib/projects/environment";
+import { STATUS_PROGRESS, bulkReview, bulkSubmit, keyTags, listKeys, statusCounts, summarizeBulk, type KeyRow } from "@/lib/content/api";
+import { aiTranslate, summarizeAi, type AiItem } from "@/lib/content/ai-translate-port";
 
 export const Route = createFileRoute("/_authenticated/strings")({
   head: () => ({
@@ -23,225 +32,228 @@ export const Route = createFileRoute("/_authenticated/strings")({
   component: StringsPage,
 });
 
+const PAGE = 50;
 const FILTERS: { id: "all" | Status; label: string }[] = [
-  { id: "all", label: "All" }, { id: "untranslated", label: "Untranslated" }, { id: "review", label: "In Review" }, { id: "approved", label: "Approved" }, { id: "ai", label: "AI Translated" },
+  { id: "all", label: "All" }, { id: "untranslated", label: "Untranslated" }, { id: "draft", label: "Draft" }, { id: "ai", label: "AI Translated" },
+  { id: "review", label: "In Review" }, { id: "approved", label: "Approved" }, { id: "rejected", label: "Rejected" },
 ];
-const TAGS = ["Mobile App", "Checkout", "Landing Page"];
+
+function useDebounced<T>(value: T, ms = 250): T {
+  const [v, setV] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
+  return v;
+}
+
+const storedProject = (orgId: string) => { try { return localStorage.getItem(`lokalize.project.${orgId}`); } catch { return null; } };
 
 function StringsPage() {
-  const [rows, setRows] = useState<StringKey[]>(STRINGS);
+  const { current, hasPermission } = useTenant();
+  const { env } = useEnvironment();
+  const qc = useQueryClient();
+  const orgId = current!.id;
+  const [projectId, setProjectId] = useState<string | null>(() => storedProject(orgId));
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | Status>("all");
-  const [tags, setTags] = useState<string[]>([]);
-  const [targets, setTargets] = useState<Lang[]>([...LANGS]);
-  const [open, setOpen] = useState<StringKey | null>(null);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [tag, setTag] = useState<string | null>(null);
+  const [open, setOpen] = useState<{ id: string; locale?: string } | null>(null);
+  const [dialog, setDialog] = useState<null | "add" | "import" | "export" | "ai" | "submit" | "approve">(null);
+  const [bulk, setBulk] = useState<{ count: number | null; items: AiItem[]; ids: string[]; busy: boolean; progress: { done: number; total: number } | null }>({ count: null, items: [], ids: [], busy: false, progress: null });
+  const search = useDebounced(q.trim());
 
-  const visible = useMemo(() => rows.filter((r) => {
-    if (q && !(r.key.includes(q.toLowerCase()) || r.source.toLowerCase().includes(q.toLowerCase()))) return false;
-    if (tags.length && !tags.some((t) => r.tags.includes(t))) return false;
-    if (filter !== "all" && !targets.some((l) => r.langs[l].status === filter)) return false;
-    return true;
-  }), [rows, q, filter, tags, targets]);
+  const projects = useQuery({ queryKey: tenantKey("projects", orgId, "active"), queryFn: () => fetchProjects(orgId) });
+  const project = projects.data?.find((p) => p.id === projectId) ?? projects.data?.[0];
+  const pid = project?.id;
+  const locales = useQuery({ queryKey: tenantKey("project-locales", orgId, pid), enabled: !!pid, queryFn: () => fetchLocales(pid!) });
+  const allTargets = useMemo(() => (locales.data ?? []).filter((l) => !l.is_source).map((l) => l.locale), [locales.data]);
+  const targets = allTargets.filter((l) => !hidden.includes(l));
+  const oneLocale = targets.length === 1 ? targets[0]! : null;
+  const sourceLocale = project?.source_locale ?? "en-US";
 
-  const setAll = (key: string, s: Status) => setRows((rs) => rs.map((r) => r.key !== key ? r : {
-    ...r, modified: "just now",
-    langs: Object.fromEntries(LANGS.map((l) => [l, s === "ai" && r.langs[l].status !== "untranslated" ? r.langs[l] : { ...r.langs[l], status: s, pct: 100, value: r.langs[l].value || `[${l}] ${r.source}` }])) as StringKey["langs"],
-  }));
+  const keysKey = tenantKey("keys", orgId, pid, env, filter, oneLocale, tag, search);
+  const keys = useInfiniteQuery({
+    queryKey: keysKey,
+    enabled: !!pid,
+    initialPageParam: null as { name: string; id: string } | null,
+    queryFn: ({ pageParam }) => listKeys({ projectId: pid!, env, status: filter === "all" ? null : filter, locale: oneLocale, tag, q: search, after: pageParam, limit: PAGE }),
+    getNextPageParam: (last) => (last.length === PAGE ? { name: last[last.length - 1]!.name, id: last[last.length - 1]!.key_id } : undefined),
+  });
+  const counts = useQuery({ queryKey: tenantKey("key-counts", orgId, pid, env, targets.join(",")), enabled: !!pid, queryFn: () => statusCounts(pid!, env, targets.length === allTargets.length ? null : targets) });
+  const tags = useQuery({ queryKey: tenantKey("key-tags", orgId, pid, env), enabled: !!pid, queryFn: () => keyTags(pid!, env) });
+  const rows = keys.data?.pages.flat() ?? [];
+  const editing = open ? rows.find((r) => r.key_id === open.id) : undefined;
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["keys", orgId] }), qc.invalidateQueries({ queryKey: ["key-counts", orgId] }), qc.invalidateQueries({ queryKey: ["key-tags", orgId] }), qc.invalidateQueries({ queryKey: ["projects", orgId] })]);
+  const total = Object.values(counts.data ?? {}).reduce((a, b) => a + b, 0);
 
-  const counts = useMemo(() => {
-    const c: Record<string, number> = { all: rows.length };
-    for (const f of FILTERS.slice(1)) c[f.id] = rows.filter((r) => targets.some((l) => r.langs[l].status === f.id)).length;
-    return c;
-  }, [rows, targets]);
+  const copy = (name: string) => { navigator.clipboard?.writeText(name); toast("Key copied"); };
+  const pickProject = (id: string) => { setProjectId(id); setHidden([]); setTag(null); try { localStorage.setItem(`lokalize.project.${orgId}`, id); } catch { /* optional */ } };
 
+  // Collect every translation matching the current filters for a given status, capped at the bulk limit.
+  async function collect(status: Status): Promise<{ ids: string[]; items: AiItem[] }> {
+    const ids: string[] = [];
+    const items: AiItem[] = [];
+    let after: { name: string; id: string } | null = null;
+    for (;;) {
+      const page = await listKeys({ projectId: pid!, env, status, locale: oneLocale, tag, q: search, after, limit: 200 });
+      for (const r of page) for (const l of targets) { const c = r.translations[l]; if (c?.status === status) { ids.push(c.id); items.push({ keyId: r.key_id, locale: l }); } }
+      if (page.length < 200 || ids.length >= 1000) break;
+      after = { name: page[page.length - 1]!.name, id: page[page.length - 1]!.key_id };
+    }
+    return { ids: ids.slice(0, 1000), items: items.slice(0, 1000) };
+  }
+  async function openBulk(kind: "ai" | "submit" | "approve") {
+    setBulk({ count: null, items: [], ids: [], busy: false, progress: null });
+    setDialog(kind);
+    try {
+      const { ids, items } = await collect(kind === "ai" ? "untranslated" : kind === "submit" ? "draft" : "review");
+      setBulk({ count: ids.length, items, ids, busy: false, progress: null });
+    } catch (e) { toast.error(errorMessage(e)); setDialog(null); }
+  }
+  async function runBulk() {
+    setBulk((b) => ({ ...b, busy: true }));
+    try {
+      if (dialog === "ai") {
+        const r = summarizeAi(await aiTranslate({ projectId: pid!, env, items: bulk.items, onProgress: (done, total) => setBulk((b) => ({ ...b, progress: { done, total } })) }));
+        toast.success(`AI translated ${r.translated} strings${r.failed.length ? `, ${r.failed.length} failed` : ""}`);
+      } else {
+        const r = summarizeBulk(dialog === "submit" ? await bulkSubmit(bulk.ids) : await bulkReview(bulk.ids, "approve"));
+        toast.success(`${dialog === "submit" ? "Submitted" : "Approved"} ${r.ok} translations${r.failed.length ? `, ${r.failed.length} failed: ${r.failed[0]!.error}` : ""}`);
+      }
+      setDialog(null);
+      await refresh();
+    } catch (e) { toast.error(errorMessage(e)); } finally { setBulk((b) => ({ ...b, busy: false, progress: null })); }
+  }
+
+  async function rowAi(r: KeyRow) {
+    const items = targets.filter((l) => r.translations[l]?.status === "untranslated").map((l) => ({ keyId: r.key_id, locale: l }));
+    if (!items.length) { toast("Nothing to translate for this key"); return; }
+    try { const s = summarizeAi(await aiTranslate({ projectId: pid!, env, items })); if (s.failed.length) toast.error(s.failed[0]!.error ?? "AI translation failed"); else toast.success(`AI translated ${r.name}`); await refresh(); }
+    catch (e) { toast.error(errorMessage(e)); }
+  }
+  async function rowApprove(r: KeyRow) {
+    const ids = targets.map((l) => r.translations[l]).filter((c) => c?.status === "review").map((c) => c!.id);
+    if (!ids.length) { toast("Nothing is waiting for review on this key"); return; }
+    try { const s = summarizeBulk(await bulkReview(ids, "approve")); if (s.failed.length) toast.error(s.failed[0]!.error ?? "Approval failed"); else toast.success(`Approved ${r.name}`); await refresh(); }
+    catch (e) { toast.error(errorMessage(e)); }
+  }
+
+  const noProjects = !projects.isLoading && !projects.error && (projects.data?.length ?? 0) === 0;
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="Strings" subtitle="mobile-app-v3 · 2,418 keys · branch main" actions={
+      <PageHeader title="Strings" subtitle={project ? `${project.name} · ${env}${env === "production" ? ` · ${project.key_count.toLocaleString()} keys` : ""}` : "Choose a project"} actions={
         <>
-          <Button variant="ghost" size="sm" className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent">Export XLIFF</Button>
-          <Button variant="ghost" size="sm" onClick={() => { setRows((rs) => rs.map((r) => ({ ...r, langs: Object.fromEntries(LANGS.map((l) => [l, r.langs[l].status === "untranslated" ? { status: "ai", pct: 100, value: `[${l}] ${r.source}` } : r.langs[l]])) as StringKey["langs"] }))); toast.success("AI translated all untranslated strings"); }}
-            className="flex items-center gap-1 rounded border border-ai/40 bg-ai/15 px-2.5 py-1 text-xs text-ai hover:bg-ai/25"><Sparkles className="size-3.5" /> Bulk AI Translate</Button>
+          {hasPermission("keys.manage") && pid && <Button variant="ghost" size="sm" onClick={() => setDialog("add")} className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"><Plus className="size-3.5" /> Add Key</Button>}
+          {hasPermission("files.import") && pid && <Button variant="ghost" size="sm" onClick={() => setDialog("import")} className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"><Upload className="size-3.5" /> Import</Button>}
+          {hasPermission("files.export") && pid && <Button variant="ghost" size="sm" onClick={() => setDialog("export")} className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"><Download className="size-3.5" /> Export</Button>}
+          {hasPermission("translations.edit") && pid && <Button variant="ghost" size="sm" onClick={() => openBulk("submit")} className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent">Submit drafts</Button>}
+          {hasPermission("translations.approve") && pid && <Button variant="ghost" size="sm" onClick={() => openBulk("approve")} className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent">Approve reviewed</Button>}
+          {hasPermission("translations.ai") && pid && <Button variant="ghost" size="sm" onClick={() => openBulk("ai")} className="flex items-center gap-1 rounded border border-ai/40 bg-ai/15 px-2.5 py-1 text-xs text-ai hover:bg-ai/25"><Sparkles className="size-3.5" /> Bulk AI Translate</Button>}
         </>
       } />
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-4 lg:px-8">
-        <div className="flex w-64 items-center gap-2 rounded border border-border bg-card px-2 py-1">
-          <Search className="size-3.5 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter keys or values" className="flex-1 bg-transparent text-xs outline-none" />
-        </div>
-        <div className="flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs">
-          <span className="rounded bg-secondary px-1.5 py-0.5 font-mono">EN-US</span><span className="text-muted-foreground">➔</span>
-          {LANGS.map((l) => (
-            <Button variant="ghost" size="sm" key={l} onClick={() => setTargets((t) => t.includes(l) ? (t.length > 1 ? t.filter((x) => x !== l) : t) : [...t, l])}
-              className={cn("rounded px-1.5 py-0.5 font-mono uppercase", targets.includes(l) ? "bg-primary/15 text-primary" : "text-muted-foreground line-through")}>{l}</Button>
-          ))}
-        </div>
-        <div className="h-4 w-px bg-border" />
-        {FILTERS.map((f) => (
-          <Button variant="ghost" size="sm" key={f.id} onClick={() => setFilter(f.id)}
-            className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs", filter === f.id ? (f.id === "all" ? "border-primary/50 bg-primary/15 text-primary" : cn(STATUS_META[f.id].bg, STATUS_META[f.id].text)) : "border-border text-muted-foreground hover:text-foreground")}>
-            {f.label}<span className="opacity-70">{counts[f.id]}</span>
-          </Button>
-        ))}
-        <div className="h-4 w-px bg-border" />
-        {TAGS.map((t) => (
-          <Button variant="ghost" size="sm" key={t} onClick={() => setTags((s) => s.includes(t) ? s.filter((x) => x !== t) : [...s, t])}
-            className={cn("rounded border px-2 py-0.5 text-xs", tags.includes(t) ? "border-foreground/40 bg-accent text-foreground" : "border-dashed border-border text-muted-foreground hover:text-foreground")}># {t}</Button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[1150px] border-collapse text-sm">
-          <thead className="sticky top-0 z-10 bg-background text-left text-xs uppercase  text-muted-foreground">
-            <tr className="border-b border-border">
-              <th className="px-5 py-4 font-medium">Key</th><th className="px-4 py-4 font-medium">Source · en-US</th>
-              <th className="px-4 py-4 font-medium">Targets</th><th className="px-4 py-4 font-medium">Modified / Tags</th><th className="px-5 py-4 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((r) => (
-              <tr key={r.key} onClick={() => setOpen(r)} className={cn("cursor-pointer border-b border-border/70 hover:bg-card", open?.key === r.key && "bg-card")}>
-                <td className="px-5 py-4 align-top">
-                  <div className="flex items-center gap-1.5">
-                    <code className="font-mono text-xs text-foreground">{r.key}</code>
-                    <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(r.key); toast("Key copied"); }} className="text-muted-foreground hover:text-foreground"><Copy className="size-3" /></Button>
-                    {r.screenshot && <span className="flex items-center gap-0.5 rounded bg-secondary px-1 text-xs text-muted-foreground"><ImageIcon className="size-2.5" />1</span>}
-                  </div>
-                </td>
-                <td className="max-w-xs px-4 py-4 align-top text-foreground/90"><Tokenized text={r.source} /></td>
-                <td className="px-4 py-4 align-top">
-                  <div className="flex gap-2">
-                    {targets.map((l) => {
-                      const s = r.langs[l]; const m = STATUS_META[s.status];
-                      return (
-                        <div key={l} title={`${LANG_NAMES[l]}: ${m.label}`} className={cn("w-12 transition-opacity", filter !== "all" && s.status !== filter && "opacity-30")}>
-                          <div className="flex justify-between font-mono text-xs"><span className="uppercase text-muted-foreground">{l}</span><span className={m.text}>{s.pct}</span></div>
-                          <div className="mt-0.5 h-1 rounded bg-secondary"><div className={cn("h-1 rounded", m.bar)} style={{ width: `${Math.max(s.pct, 6)}%` }} /></div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </td>
-                <td className="px-4 py-4 align-top">
-                  <div className="text-xs text-muted-foreground">{r.modified} · {r.author}</div>
-                  <div className="mt-1 flex gap-1">{r.tags.map((t) => <Pill key={t}>{t}</Pill>)}</div>
-                </td>
-                <td className="px-5 py-4 align-top">
-                  <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                    <IconBtn label="Edit" onClick={() => setOpen(r)}><Pencil className="size-3" /></IconBtn>
-                    <IconBtn label="AI" className="text-ai" onClick={() => { setAll(r.key, "ai"); toast.success(`AI translated ${r.key}`); }}><Wand2 className="size-3" /></IconBtn>
-                    <IconBtn label="Approve" className="text-success" onClick={() => { setAll(r.key, "approved"); toast.success(`Approved ${r.key}`); }}><Check className="size-3" /></IconBtn>
-                  </div>
-                </td>
-              </tr>
+      {noProjects ? (
+        <div className="p-5 lg:p-8"><DataState isEmpty emptyTitle="No projects yet" emptyDescription="Create a project on the Projects page to start adding strings.">{null}</DataState></div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-4 lg:px-8">
+            <select aria-label="Project" value={pid ?? ""} onChange={(e) => pickProject(e.target.value)} className="h-7 rounded border border-border bg-card px-2 text-xs">
+              {(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <div className="flex w-64 items-center gap-2 rounded border border-border bg-card px-2 py-1">
+              <Search className="size-3.5 text-muted-foreground" />
+              <input aria-label="Filter keys or values" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter keys or values" className="flex-1 bg-transparent text-xs outline-none" />
+            </div>
+            <div className="flex items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-xs">
+              <span className="rounded bg-secondary px-1.5 py-0.5 font-mono uppercase">{sourceLocale}</span><span className="text-muted-foreground">➔</span>
+              {allTargets.map((l) => (
+                <Button variant="ghost" size="sm" key={l} aria-pressed={!hidden.includes(l)} onClick={() => setHidden((h) => (h.includes(l) ? h.filter((x) => x !== l) : h.length < allTargets.length - 1 ? [...h, l] : h))}
+                  className={cn("rounded px-1.5 py-0.5 font-mono uppercase", !hidden.includes(l) ? "bg-primary/15 text-primary" : "text-muted-foreground line-through")}>{l}</Button>
+              ))}
+            </div>
+            <div className="h-4 w-px bg-border" />
+            {FILTERS.map((f) => (
+              <Button variant="ghost" size="sm" key={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
+                className={cn("flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs", filter === f.id ? (f.id === "all" ? "border-primary/50 bg-primary/15 text-primary" : cn(STATUS_META[f.id].bg, STATUS_META[f.id].text)) : "border-border text-muted-foreground hover:text-foreground")}>
+                {f.label}<span className="opacity-70">{f.id === "all" ? total : counts.data?.[f.id] ?? 0}</span>
+              </Button>
             ))}
-            {!visible.length && <tr><td colSpan={5} className="py-16 text-center text-muted-foreground">No strings match these filters.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+            {(tags.data?.length ?? 0) > 0 && <div className="h-4 w-px bg-border" />}
+            {(tags.data ?? []).map((t) => (
+              <Button variant="ghost" size="sm" key={t} aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}
+                className={cn("rounded border px-2 py-0.5 text-xs", tag === t ? "border-foreground/40 bg-accent text-foreground" : "border-dashed border-border text-muted-foreground hover:text-foreground")}># {t}</Button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto">
+            <DataState isLoading={projects.isLoading || keys.isLoading} error={(projects.error ?? keys.error) as Error | null} onRetry={() => { projects.refetch(); keys.refetch(); }}>
+              <table className="w-full min-w-[1150px] border-collapse text-sm">
+                <thead className="sticky top-0 z-10 bg-background text-left text-xs uppercase text-muted-foreground">
+                  <tr className="border-b border-border">
+                    <th className="px-5 py-4 font-medium">Key</th><th className="px-4 py-4 font-medium">Source · {sourceLocale}</th>
+                    <th className="px-4 py-4 font-medium">Targets</th><th className="px-4 py-4 font-medium">Modified / Tags</th><th className="px-5 py-4 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.key_id} onClick={() => setOpen({ id: r.key_id })} className={cn("cursor-pointer border-b border-border/70 hover:bg-card", open?.id === r.key_id && "bg-card")}>
+                      <td className="px-5 py-4 align-top">
+                        <div className="flex items-center gap-1.5">
+                          <code className="font-mono text-xs text-foreground">{r.name}</code>
+                          <Button variant="ghost" size="sm" aria-label={`Copy key ${r.name}`} onClick={(e) => { e.stopPropagation(); copy(r.name); }} className="text-muted-foreground hover:text-foreground"><Copy className="size-3" /></Button>
+                          {r.context && <span title={r.context} className="flex items-center gap-0.5 rounded bg-secondary px-1 text-xs text-muted-foreground"><ImageIcon className="size-2.5" /></span>}
+                        </div>
+                      </td>
+                      <td className="max-w-xs px-4 py-4 align-top text-foreground/90"><Tokenized text={r.source_text} /></td>
+                      <td className="px-4 py-4 align-top">
+                        <div className="flex gap-2">
+                          {targets.map((l) => {
+                            const s = r.translations[l]?.status ?? "untranslated"; const m = STATUS_META[s]; const pct = STATUS_PROGRESS[s];
+                            return (
+                              <button key={l} type="button" onClick={(e) => { e.stopPropagation(); setOpen({ id: r.key_id, locale: l }); }} title={`${l}: ${m.label}`} aria-label={`${l}: ${m.label}`} className={cn("w-12 text-left transition-opacity", filter !== "all" && s !== filter && "opacity-30")}>
+                                <div className="flex justify-between font-mono text-xs"><span className="uppercase text-muted-foreground">{l}</span><span className={m.text}>{pct}</span></div>
+                                <div className="mt-0.5 h-1 rounded bg-secondary"><div className={cn("h-1 rounded", m.bar)} style={{ width: `${Math.max(pct, 6)}%` }} /></div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td className="px-4 py-4 align-top">
+                        <div className="text-xs text-muted-foreground">{new Date(r.updated_at).toLocaleDateString()}</div>
+                        <div className="mt-1 flex gap-1">{r.tags.map((t) => <Pill key={t}>{t}</Pill>)}</div>
+                      </td>
+                      <td className="px-5 py-4 align-top">
+                        <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                          <IconBtn label="Edit" onClick={() => setOpen({ id: r.key_id })}><Pencil className="size-3" /></IconBtn>
+                          {hasPermission("translations.ai") && <IconBtn label="AI" className="text-ai" onClick={() => rowAi(r)}><Wand2 className="size-3" /></IconBtn>}
+                          {hasPermission("translations.approve") && <IconBtn label="Approve" className="text-success" onClick={() => rowApprove(r)}><Check className="size-3" /></IconBtn>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {!rows.length && <tr><td colSpan={5} className="py-16 text-center text-muted-foreground">{filter !== "all" || tag || search ? "No strings match these filters." : "No keys yet. Add a key or import a file to get started."}</td></tr>}
+                </tbody>
+              </table>
+              {keys.hasNextPage && <div className="p-4 text-center"><Button variant="outline" disabled={keys.isFetchingNextPage} onClick={() => keys.fetchNextPage()}>Load more</Button></div>}
+            </DataState>
+          </div>
+        </>
+      )}
       <Sheet open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <SheetContent side="right" className="w-full gap-0 overflow-y-auto border-border bg-background p-0 sm:max-w-[620px] [&>button]:hidden">
-          {open && <CatEditor row={rows.find((r) => r.key === open.key) ?? open} onClose={() => setOpen(null)}
-            onApprove={(l) => { setRows((rs) => rs.map((r) => r.key !== open.key ? r : { ...r, langs: { ...r.langs, [l]: { ...r.langs[l], status: "approved", pct: 100 } } })); toast.success(`${LANG_NAMES[l]} approved`); }} />}
+          {editing && pid && <KeyEditor key={editing.key_id} row={editing} projectId={pid} sourceLocale={sourceLocale} locales={targets} env={env} {...(open?.locale ? { initialLocale: open.locale } : {})} onClose={() => setOpen(null)} onChanged={refresh} />}
         </SheetContent>
       </Sheet>
+      {pid && <>
+        <AddKeyDialog open={dialog === "add"} onOpenChange={(o) => !o && setDialog(null)} projectId={pid} />
+        <ImportDialog open={dialog === "import"} onOpenChange={(o) => !o && setDialog(null)} projectId={pid} env={env} locales={[sourceLocale, ...allTargets]} format={project!.format as FileFormat} onImported={refresh} />
+        <ExportDialog open={dialog === "export"} onOpenChange={(o) => !o && setDialog(null)} projectId={pid} env={env} locales={[sourceLocale, ...allTargets]} format={project!.format as FileFormat} />
+        <BulkDialog open={dialog === "ai" || dialog === "submit" || dialog === "approve"} onOpenChange={(o) => !o && !bulk.busy && setDialog(null)} busy={bulk.busy} progress={bulk.progress} count={bulk.count} onConfirm={runBulk}
+          title={dialog === "ai" ? "Translate with AI" : dialog === "submit" ? "Submit drafts for review" : "Approve reviewed translations"}
+          noun={dialog === "ai" ? "untranslated strings" : dialog === "submit" ? "drafts" : "translations in review"} action={dialog === "ai" ? "Translate" : dialog === "submit" ? "Submit" : "Approve"}
+          detail={dialog === "ai" ? "Existing translations are never overwritten. Translation memory is used first; the rest consume MT credits." : dialog === "submit" ? "They move to In Review for approval." : "Items with blocking QA errors, or that you authored, are skipped and listed."} />
+      </>}
     </div>
   );
 }
 
-function IconBtn({ children, label, onClick, className }: { children: React.ReactNode; label: string; onClick: () => void; className?: string }) {
+function IconBtn({ children, label, onClick, className }: { children: React.ReactNode; label: string; onClick: () => void; className?: string | undefined }) {
   return <Button variant="ghost" size="sm" onClick={onClick} className={cn("flex items-center gap-1 rounded border border-border bg-card px-2 py-2 text-xs hover:bg-accent", className)}>{children}{label}</Button>;
-}
-
-function CatEditor({ row, onClose, onApprove }: { row: StringKey; onClose: () => void; onApprove: (l: Lang) => void }) {
-  const [lang, setLang] = useState<Lang>("es");
-  const [vals, setVals] = useState<Record<string, string>>({});
-  const v = (l: Lang, form: string) => vals[`${l}.${form}`] ?? (form === "other" ? row.langs[l].value : form === "one" ? row.langs[l].value.replace("{count}", "1").replace(/s\b/, "") : "");
-  const forms = row.plural ? ["zero", "one", "other"] : ["other"];
-  const current = v(lang, "other");
-  const tokens = row.source.match(/\{[^}]+\}/g) ?? [];
-  const missing = tokens.filter((t) => !current.includes(t));
-  const over = current.length > row.maxLen;
-  const apply = (text: string) => { setVals((s) => ({ ...s, [`${lang}.other`]: text })); toast.success("Suggestion applied"); };
-
-  return (
-    <div className="flex flex-col">
-      <div className="flex items-start gap-3 border-b border-border p-4">
-        <div className="flex-1">
-          <SheetTitle className="font-mono text-sm">{row.key}</SheetTitle>
-          <p className="mt-1 text-sm text-foreground/90"><Tokenized text={row.source} /></p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <Pill className={over ? "border-danger/40 text-danger" : ""}>{current.length}/{row.maxLen} chars</Pill>
-            {row.tags.map((t) => <Pill key={t}>{t}</Pill>)}<Pill>{row.author}</Pill>
-          </div>
-        </div>
-        <div className="relative h-20 w-32 overflow-hidden rounded border border-border bg-card p-2">
-          <div className="h-1.5 w-12 rounded bg-secondary" />
-          <div className="mt-2 h-6 rounded border border-primary/60 bg-primary/10 px-1 text-[8px] leading-6 text-primary truncate">{row.source}</div>
-          <div className="mt-1.5 h-1.5 w-20 rounded bg-secondary" /><div className="mt-1 h-1.5 w-14 rounded bg-secondary" />
-          <span className="absolute bottom-1 right-1 rounded bg-background/80 px-1 text-[8px] text-muted-foreground">screen.png</span>
-        </div>
-        <Button variant="ghost" size="sm" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent"><X className="size-4" /></Button>
-      </div>
-
-      <Tabs value={lang} onValueChange={(x) => setLang(x as Lang)} className="border-b border-border p-4">
-        <TabsList className="h-8 bg-card">
-          {LANGS.map((l) => (
-            <TabsTrigger key={l} value={l} className="h-6 gap-1.5 text-xs">
-              <span className={cn("size-1.5 rounded-full", STATUS_META[row.langs[l].status].dot)} />{LANG_NAMES[l]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {LANGS.map((l) => (
-          <TabsContent key={l} value={l} className="mt-3 space-y-2">
-            <div className="flex items-center justify-between"><StatusBadge status={row.langs[l].status} /><span className="font-mono text-xs text-muted-foreground">{l}-{l.toUpperCase()}</span></div>
-            {forms.map((f) => (
-              <label key={f} className="block">
-                <span className="mb-1 block font-mono text-xs uppercase  text-muted-foreground">{row.plural ? `plural · ${f}` : "translation"}</span>
-                <textarea rows={2} value={v(l, f)} onChange={(e) => setVals((s) => ({ ...s, [`${l}.${f}`]: e.target.value }))}
-                  className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary" placeholder={`Enter ${f} form…`} />
-              </label>
-            ))}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent" onClick={() => toast("Draft saved")}>Save draft</Button>
-              <Button variant="ghost" size="sm" className="flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-primary-foreground" onClick={() => onApprove(l)}><Check className="size-3.5" /> Approve</Button>
-            </div>
-          </TabsContent>
-        ))}
-      </Tabs>
-
-      {(missing.length > 0 || over) && (
-        <div className="mx-4 mt-4 rounded border border-danger/40 bg-danger/10 p-3 text-xs">
-          <div className="mb-1 flex items-center gap-1.5 font-medium text-danger"><AlertTriangle className="size-3.5" /> QA Warnings</div>
-          <ul className="space-y-0.5 text-foreground/80">
-            {missing.map((t) => <li key={t}>• Missing placeholder <span className="token-chip">{t}</span></li>)}
-            {over && <li>• Exceeds max UI length ({current.length}/{row.maxLen})</li>}
-          </ul>
-        </div>
-      )}
-
-      <Tabs defaultValue="tm" className="p-4">
-        <TabsList className="h-8 bg-card">
-          <TabsTrigger value="tm" className="h-6 text-xs">Translation Memory</TabsTrigger>
-          <TabsTrigger value="mt" className="h-6 text-xs">AI / Machine Translation</TabsTrigger>
-        </TabsList>
-        <TabsContent value="tm" className="mt-3 space-y-2">
-          {[{ pct: 94, src: "project-v1", text: row.langs[lang].value || row.source }, { pct: 78, src: "web-dashboard", text: (row.langs[lang].value || row.source).split(" ").slice(0, -1).join(" ") }].map((m) => (
-            <div key={m.src} className="panel flex items-center gap-3 p-2.5">
-              <div className={cn("grid size-10 shrink-0 place-items-center rounded font-mono text-xs font-semibold", m.pct > 90 ? "bg-success/15 text-success" : "bg-warning/15 text-warning")}>{m.pct}%</div>
-              <div className="min-w-0 flex-1"><div className="truncate text-sm"><Tokenized text={m.text} /></div><div className="text-xs text-muted-foreground">match from {m.src}</div></div>
-              <Button variant="ghost" size="sm" onClick={() => apply(m.text)} className="rounded border border-border px-2 py-1 text-xs hover:bg-accent">Use</Button>
-            </div>
-          ))}
-        </TabsContent>
-        <TabsContent value="mt" className="mt-3 space-y-2">
-          {[{ eng: "DeepL", conf: "High", text: row.langs[lang].value || `${row.source}` }, { eng: "OpenAI GPT", conf: "Glossary-aware", text: (row.langs[lang].value || row.source) + (lang === "ja" ? "" : " ") }].map((m) => (
-            <div key={m.eng} className="panel p-2.5">
-              <div className="mb-1 flex items-center justify-between text-xs"><span className="flex items-center gap-1 font-medium text-ai"><Sparkles className="size-3" />{m.eng}</span><span className="text-muted-foreground">{m.conf}</span></div>
-              <div className="text-sm"><Tokenized text={m.text.trim()} /></div>
-              <div className="mt-2 flex justify-end"><Button variant="ghost" size="sm" onClick={() => apply(m.text.trim())} className="rounded bg-ai/20 px-2 py-1 text-xs font-medium text-ai hover:bg-ai/30">1-Click Apply</Button></div>
-            </div>
-          ))}
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
 }

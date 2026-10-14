@@ -253,27 +253,27 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: CNT-1
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/keys.test.tsx`
-- [ ] 7.3 Strings matrix on `list_keys`: filters, search, sort, keyset pagination, copy key
+- [x] 7.3 Strings matrix on `list_keys`: filters, search, sort, keyset pagination, copy key
   - Requirements: CNT-9, CNT-14
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/list.test.tsx`
-- [ ] 7.4 Editor drawer: save draft, submit, approve/reject (reason, self-approval flag), Reviewer read-only text, version conflict, source-change flag, assignment-aware read-only
+- [x] 7.4 Editor drawer: save draft, submit, approve/reject (reason, self-approval flag), Reviewer read-only text, version conflict, source-change flag, assignment-aware read-only
   - Requirements: CNT-2, CNT-3, CNT-4, CNT-5, TEAM-8
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/editor.test.tsx`
-- [ ] 7.5 History panel with restore, comment thread with mentions, QA findings panel
+- [x] 7.5 History panel with restore, comment thread with mentions, QA findings panel
   - Requirements: CNT-6, CNT-7, CNT-8
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/panels.test.tsx`
-- [ ] 7.6 Bulk actions with per-item results and the `ai-translate-port` client for `POST /api/ai/translate`
+- [x] 7.6 Bulk actions with per-item results and the `ai-translate-port` client for `POST /api/ai/translate`
   - Requirements: CNT-10
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/bulk.test.tsx`
-- [ ] 7.7 Import (conflict strategies, size/format checks, report) and export endpoints with UI
+- [x] 7.7 Import (conflict strategies, size/format checks, report) and export endpoints with UI
   - Requirements: CNT-11, CNT-12
   - Owner: backend-developer, frontend-developer
   - Verification: `bun run test src/server/import-export/__tests__/io.test.ts`
-- [ ] 7.8 Screenshot upload and display with type/size validation
+- [x] 7.8 Screenshot upload and display with type/size validation
   - Requirements: CNT-13
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/assets.test.tsx`
