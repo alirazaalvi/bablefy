@@ -102,7 +102,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 2 (Design system and shared states)
 
-- [ ] 3.1 TenantProvider: tenant-keyed queries, cache purge on switch, remembered and stale-id handling, permission-aware `can(permission)` backed by `role_permissions`
+- [x] 3.1 TenantProvider: tenant-keyed queries, cache purge on switch, remembered and stale-id handling, permission-aware `can(permission)` backed by `role_permissions`
   - Requirements: TEN-5
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/__tests__/tenant.test.tsx`

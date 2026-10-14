@@ -14,11 +14,22 @@ interface TenantCtx {
   isLoading: boolean;
   switchTenant: (id: string) => void;
   createTenant: (name: string, region: string) => Promise<string>;
+  /** Coarse check by role; prefer hasPermission for anything the permission matrix controls. */
   can: (roles: OrgRole[]) => boolean;
+  /** Checks the organization's permission matrix (TEN-4); owners always pass. UX only: the database is the authority. */
+  hasPermission: (permission: string) => boolean;
 }
 
 const Ctx = createContext<TenantCtx | null>(null);
 const KEY = "lokalize.currentTenant";
+
+/**
+ * Every tenant-owned query key is `[domain, tenantId, ...rest]` so switching organizations can purge
+ * the previous tenant's cache and never show another tenant's data (TEN-5).
+ */
+export function tenantKey(domain: string, tenantId: string, ...rest: unknown[]) {
+  return [domain, tenantId, ...rest] as const;
+}
 
 export function TenantProvider({ userId, email, children }: { userId: string; email: string; children: ReactNode }) {
   const qc = useQueryClient();
@@ -39,18 +50,44 @@ export function TenantProvider({ userId, email, children }: { userId: string; em
 
   const current = tenants.find((t) => t.id === currentId) ?? tenants[0] ?? null;
 
-  const value = useMemo<TenantCtx>(() => ({
-    tenants, current, userId, email, isLoading,
-    switchTenant: (id) => { localStorage.setItem(KEY, id); setCurrentId(id); },
-    createTenant: async (name, region) => {
-      const { data, error } = await supabase.rpc("create_organization", { _name: name, _region: region });
+  const { data: allowed } = useQuery({
+    queryKey: tenantKey("permissions", current?.id ?? "none", current?.role),
+    enabled: !!current,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("role_permissions")
+        .select("permission, allowed")
+        .eq("org_id", current!.id)
+        .eq("role", current!.role);
       if (error) throw error;
-      await qc.invalidateQueries({ queryKey: ["tenants", userId] });
-      localStorage.setItem(KEY, data); setCurrentId(data);
-      return data;
+      return new Set((data ?? []).filter((r) => r.allowed).map((r) => r.permission));
     },
-    can: (roles) => !!current && roles.includes(current.role),
-  }), [tenants, current, userId, email, isLoading, qc]);
+  });
+
+  const value = useMemo<TenantCtx>(() => {
+    const select = (id: string) => {
+      const previous = current?.id;
+      localStorage.setItem(KEY, id);
+      if (previous && previous !== id) {
+        void qc.cancelQueries({ predicate: (q) => q.queryKey[1] === previous });
+        qc.removeQueries({ predicate: (q) => q.queryKey[1] === previous });
+      }
+      setCurrentId(id);
+    };
+    return {
+      tenants, current, userId, email, isLoading,
+      switchTenant: select,
+      createTenant: async (name, region) => {
+        const { data, error } = await supabase.rpc("create_organization", { _name: name.trim(), _region: region });
+        if (error) throw error;
+        await qc.invalidateQueries({ queryKey: ["tenants", userId] });
+        select(data);
+        return data;
+      },
+      can: (roles) => !!current && roles.includes(current.role),
+      hasPermission: (permission) => !!current && (current.role === "owner" || !!allowed?.has(permission)),
+    };
+  }, [tenants, current, userId, email, isLoading, qc, allowed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
