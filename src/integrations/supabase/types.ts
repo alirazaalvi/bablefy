@@ -1951,6 +1951,16 @@ export type Database = {
           token: string;
         }[];
       };
+      preview_invitation: {
+        Args: { _token: string };
+        Returns: {
+          email: string;
+          expired: boolean;
+          org_name: string;
+          role: Database["public"]["Enums"]["org_role"];
+          status: string;
+        }[];
+      };
       project_org: { Args: { _project: string }; Returns: string };
       project_stats: {
         Args: { _org: string };
