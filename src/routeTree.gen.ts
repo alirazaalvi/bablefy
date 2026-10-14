@@ -22,9 +22,12 @@ import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/t
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects.$projectId'
 import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
+import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
+import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
 import { Route as ApiPublicV1ProjectsRouteImport } from './routes/api/public/v1/projects'
 import { Route as ApiPublicWebhooksDeliverRouteImport } from './routes/api/public/webhooks.deliver'
+import { Route as ApiPublicHooksWorkflowTriggerIdRouteImport } from './routes/api/public/hooks/workflow.$triggerId'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -91,6 +94,16 @@ const ApiAiTranslateRoute = ApiAiTranslateRouteImport.update({
   path: '/api/ai/translate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksRepoPushRoute = ApiPublicHooksRepoPushRouteImport.update({
+  id: '/api/public/hooks/repo-push',
+  path: '/api/public/hooks/repo-push',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHooksScheduleRoute = ApiPublicHooksScheduleRouteImport.update({
+  id: '/api/public/hooks/schedule',
+  path: '/api/public/hooks/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsKindRoute = ApiPublicJobsKindRouteImport.update({
   id: '/api/public/jobs/$kind',
   path: '/api/public/jobs/$kind',
@@ -107,6 +120,12 @@ const ApiPublicWebhooksDeliverRoute =
     path: '/api/public/webhooks/deliver',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksWorkflowTriggerIdRoute =
+  ApiPublicHooksWorkflowTriggerIdRouteImport.update({
+    id: '/api/public/hooks/workflow/$triggerId',
+    path: '/api/public/hooks/workflow/$triggerId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -121,9 +140,12 @@ export interface FileRoutesByFullPath {
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
+  '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
+  '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
+  '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
@@ -138,9 +160,12 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
+  '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
+  '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
+  '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -157,9 +182,12 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
+  '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
+  '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
   '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
+  '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -176,9 +204,12 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/projects/$projectId'
     | '/api/ai/translate'
+    | '/api/public/hooks/repo-push'
+    | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
     | '/api/public/v1/projects'
     | '/api/public/webhooks/deliver'
+    | '/api/public/hooks/workflow/$triggerId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
@@ -193,9 +224,12 @@ export interface FileRouteTypes {
     | '/'
     | '/projects/$projectId'
     | '/api/ai/translate'
+    | '/api/public/hooks/repo-push'
+    | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
     | '/api/public/v1/projects'
     | '/api/public/webhooks/deliver'
+    | '/api/public/hooks/workflow/$triggerId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -211,9 +245,12 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/projects/$projectId'
     | '/api/ai/translate'
+    | '/api/public/hooks/repo-push'
+    | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
     | '/api/public/v1/projects'
     | '/api/public/webhooks/deliver'
+    | '/api/public/hooks/workflow/$triggerId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -222,9 +259,12 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiAiTranslateRoute: typeof ApiAiTranslateRoute
+  ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
+  ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
   ApiPublicV1ProjectsRoute: typeof ApiPublicV1ProjectsRoute
   ApiPublicWebhooksDeliverRoute: typeof ApiPublicWebhooksDeliverRoute
+  ApiPublicHooksWorkflowTriggerIdRoute: typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -320,6 +360,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiTranslateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/repo-push': {
+      id: '/api/public/hooks/repo-push'
+      path: '/api/public/hooks/repo-push'
+      fullPath: '/api/public/hooks/repo-push'
+      preLoaderRoute: typeof ApiPublicHooksRepoPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/schedule': {
+      id: '/api/public/hooks/schedule'
+      path: '/api/public/hooks/schedule'
+      fullPath: '/api/public/hooks/schedule'
+      preLoaderRoute: typeof ApiPublicHooksScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/$kind': {
       id: '/api/public/jobs/$kind'
       path: '/api/public/jobs/$kind'
@@ -339,6 +393,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/webhooks/deliver'
       fullPath: '/api/public/webhooks/deliver'
       preLoaderRoute: typeof ApiPublicWebhooksDeliverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/workflow/$triggerId': {
+      id: '/api/public/hooks/workflow/$triggerId'
+      path: '/api/public/hooks/workflow/$triggerId'
+      fullPath: '/api/public/hooks/workflow/$triggerId'
+      preLoaderRoute: typeof ApiPublicHooksWorkflowTriggerIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -386,9 +447,12 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiAiTranslateRoute: ApiAiTranslateRoute,
+  ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
+  ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,
   ApiPublicV1ProjectsRoute: ApiPublicV1ProjectsRoute,
   ApiPublicWebhooksDeliverRoute: ApiPublicWebhooksDeliverRoute,
+  ApiPublicHooksWorkflowTriggerIdRoute: ApiPublicHooksWorkflowTriggerIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

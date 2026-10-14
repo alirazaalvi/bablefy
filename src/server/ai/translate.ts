@@ -35,6 +35,9 @@ export interface TranslateDeps {
   /** Workflow runs pass their id so usage can be attributed. */
   runId?: string | null;
   source?: "ai" | "workflow";
+  /** Workflow step settings: skip glossary injection, or force a specific model. */
+  useGlossary?: boolean;
+  modelOverride?: string | undefined;
 }
 
 const rows = async <T,>(q: Resp<unknown[]>, what: string): Promise<T[]> => {
@@ -106,8 +109,8 @@ export async function translateItems(deps: TranslateDeps, req: TranslateRequest)
         results.set(rid(item), { ...item, status: "ai", value: w.tm, via: "tm" });
         continue;
       }
-      const terms = ((await admin.rpc("glossary_terms_for", { _project: req.projectId, _locale: item.locale, _source: key.source_text })).data ?? []) as MatchedTerm[];
-      const args = { provider: providerId, apiKey, model: prov.model, sourceLocale: project.source_locale, targetLocale: item.locale, text: key.source_text, glossaryBlock: glossaryPromptBlock(terms), context: key.context, maxLength: key.max_length };
+      const terms: MatchedTerm[] = deps.useGlossary === false ? [] : (((await admin.rpc("glossary_terms_for", { _project: req.projectId, _locale: item.locale, _source: key.source_text })).data ?? []) as MatchedTerm[]);
+      const args = { provider: providerId, apiKey, model: deps.modelOverride || prov.model, sourceLocale: project.source_locale, targetLocale: item.locale, text: key.source_text, glossaryBlock: glossaryPromptBlock(terms), context: key.context, maxLength: key.max_length };
       let out = await deps.translator.translate(args);
       if (missingPlaceholders(key.source_text, out).length) out = await deps.translator.translate(args);
       const lost = missingPlaceholders(key.source_text, out).length > 0 || out === "";

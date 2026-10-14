@@ -341,11 +341,11 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: AIW-3
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/workflows/__tests__/definition.test.tsx`
-- [ ] 9.4 Run executor on the job runner: ordered steps, skip/failure semantics, idempotent retry, quality routing, no auto-approve
+- [x] 9.4 Run executor on the job runner: ordered steps, skip/failure semantics, idempotent retry, quality routing, no auto-approve
   - Requirements: AIW-4, AIW-5
   - Owner: backend-developer, tester
   - Verification: `bun run test src/server/workflows/__tests__/executor.test.ts`
-- [ ] 9.5 Triggers: signed inbound webhook, repo push event, cron schedule
+- [x] 9.5 Triggers: signed inbound webhook, repo push event, cron schedule
   - Requirements: AIW-7
   - Owner: backend-developer
   - Verification: `bun run test src/server/workflows/__tests__/triggers.test.ts`
