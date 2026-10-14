@@ -74,10 +74,21 @@ function createMock() {
     remove: vi.fn(async (_paths: string[]) => ({ data: [], error: null as null | { message: string } })),
   };
   const buckets: string[] = [];
+  const channelHandlers: { name: string; filter: unknown; cb: (payload: unknown) => void }[] = [];
+  const removed: string[] = [];
 
   const client = {
     auth,
     storage: { from: (bucket: string) => (buckets.push(bucket), storageApi) },
+    channel: (name: string) => {
+      const ch = {
+        on: (_type: string, filter: unknown, cb: (payload: unknown) => void) => (channelHandlers.push({ name, filter, cb }), ch),
+        subscribe: () => ch,
+        unsubscribe: () => (removed.push(name), "ok"),
+      };
+      return ch;
+    },
+    removeChannel: async (ch: { unsubscribe: () => unknown }) => ch.unsubscribe(),
     from: (table: string) => ({
       select: (cols?: string) => builder(table, "select", cols),
       insert: (payload: unknown) => builder(table, "insert", undefined, payload),
@@ -98,6 +109,9 @@ function createMock() {
     auth,
     storage: storageApi,
     buckets,
+    channelHandlers,
+    removedChannels: removed,
+    emitChange: (payload: unknown = {}) => channelHandlers.forEach((h) => h.cb(payload)),
     calls,
     rpcCalls,
     onTable: (table: string, h: Handler<QueryCall>) => void tables.set(table, h),
@@ -110,6 +124,8 @@ function createMock() {
       for (const fn of Object.values(auth)) (fn as ReturnType<typeof vi.fn>).mockClear();
       for (const fn of Object.values(storageApi)) (fn as ReturnType<typeof vi.fn>).mockClear();
       buckets.length = 0;
+      channelHandlers.length = 0;
+      removed.length = 0;
     },
   };
 }

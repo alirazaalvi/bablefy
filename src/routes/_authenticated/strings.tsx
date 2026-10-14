@@ -21,7 +21,11 @@ import { aiTranslate, summarizeAi, type AiItem } from "@/lib/content/ai-translat
 const STATUSES: Status[] = ["untranslated", "draft", "ai", "review", "approved", "rejected"];
 
 export const Route = createFileRoute("/_authenticated/strings")({
-  validateSearch: (search: Record<string, unknown>): { status?: Status } => (STATUSES.includes(search["status"] as Status) ? { status: search["status"] as Status } : {}),
+  validateSearch: (search: Record<string, unknown>): { status?: Status; q?: string; project?: string } => ({
+    ...(STATUSES.includes(search["status"] as Status) ? { status: search["status"] as Status } : {}),
+    ...(typeof search["q"] === "string" && search["q"] ? { q: search["q"] } : {}),
+    ...(typeof search["project"] === "string" && search["project"] ? { project: search["project"] } : {}),
+  }),
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -54,9 +58,9 @@ function StringsPage() {
   const { env } = useEnvironment();
   const qc = useQueryClient();
   const orgId = current!.id;
-  const [projectId, setProjectId] = useState<string | null>(() => storedProject(orgId));
-  const [q, setQ] = useState("");
   const initial = Route.useSearch();
+  const [projectId, setProjectId] = useState<string | null>(() => initial.project ?? storedProject(orgId));
+  const [q, setQ] = useState(initial.q ?? "");
   const [filter, setFilter] = useState<"all" | Status>(initial.status ?? "all");
   const [hidden, setHidden] = useState<string[]>([]);
   const [tag, setTag] = useState<string | null>(null);

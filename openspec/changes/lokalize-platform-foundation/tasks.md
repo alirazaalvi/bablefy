@@ -392,27 +392,27 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 3 (Tenancy and authentication client), task group 4 (Projects and repository sync), task group 7 (Localization content)
 
-- [ ] 11.1 Sidebar: items, active state, collapse, icon-only below 1024 px, Admin group visible only to Owner/Admin
+- [x] 11.1 Sidebar: items, active state, collapse, icon-only below 1024 px, Admin group visible only to Owner/Admin
   - Requirements: UX-4, UX-3
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/platform/__tests__/nav.test.tsx`
-- [ ] 11.2 Top bar: organization switcher content and environment toggle bound to project context
+- [x] 11.2 Top bar: organization switcher content and environment toggle bound to project context
   - Requirements: UX-5, PRJ-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/platform/__tests__/topbar.test.tsx`
-- [ ] 11.3 Global search over `search_workspace` with 2-character minimum and "/" shortcut
+- [x] 11.3 Global search over `search_workspace` with 2-character minimum and "/" shortcut
   - Requirements: OPS-1
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/platform/__tests__/search.test.tsx`
-- [ ] 11.4 Notification panel with unread indicator, mark-read, realtime subscription
+- [x] 11.4 Notification panel with unread indicator, mark-read, realtime subscription
   - Requirements: OPS-2
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/platform/__tests__/notifications.test.tsx`
-- [ ] 11.5 Add Key action (role-gated) and account menu with profile entry
+- [x] 11.5 Add Key action (role-gated) and account menu with profile entry
   - Requirements: UX-5
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/platform/__tests__/add-key.test.tsx`
-- [ ] 11.6 MT credits meter from stored usage and access-denied state for forbidden admin routes
+- [x] 11.6 MT credits meter from stored usage and access-denied state for forbidden admin routes
   - Requirements: AIW-8, UX-4
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/platform/__tests__/meter-guard.test.tsx`

@@ -28,4 +28,11 @@ Object.defineProperty(window, "matchMedia", {
       value: class { observe() {} unobserve() {} disconnect() {} },
     });
   }
+
+  // Radix menus/popovers call pointer-capture and scroll APIs jsdom lacks.
+  const proto = Element.prototype as unknown as Record<string, unknown>;
+  proto["hasPointerCapture"] ??= () => false;
+  proto["setPointerCapture"] ??= () => {};
+  proto["releasePointerCapture"] ??= () => {};
+  proto["scrollIntoView"] ??= () => {};
 }
