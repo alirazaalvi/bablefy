@@ -249,7 +249,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: CNT-11, CNT-12
   - Owner: backend-developer, tester
   - Verification: `bun run test src/server/formats/__tests__/roundtrip.test.ts`
-- [ ] 7.2 Key CRUD hooks and `AddKeyDialog`
+- [x] 7.2 Key CRUD hooks and `AddKeyDialog`
   - Requirements: CNT-1
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/keys.test.tsx`
