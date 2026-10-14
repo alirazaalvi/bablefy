@@ -106,7 +106,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: TEN-5
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/__tests__/tenant.test.tsx`
-- [ ] 3.2 First-run organization form and `NewTenantDialog` with name/region validation through `create_organization`
+- [x] 3.2 First-run organization form and `NewTenantDialog` with name/region validation through `create_organization`
   - Requirements: TEN-2, TEN-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/auth/__tests__/first-run.test.tsx`

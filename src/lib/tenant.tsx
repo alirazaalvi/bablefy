@@ -92,6 +92,14 @@ export function TenantProvider({ userId, email, children }: { userId: string; em
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/** Renders `fallback` (first-run) when the user has no organization; children otherwise (TEN-6). */
+export function TenantGate({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+  const { current, isLoading } = useTenant();
+  if (isLoading) return <div className="grid h-dvh place-items-center text-sm text-muted-foreground">Loading organizations…</div>;
+  if (!current) return <>{fallback}</>;
+  return <>{children}</>;
+}
+
 export function useTenant() {
   const c = useContext(Ctx);
   if (!c) throw new Error("useTenant must be used inside TenantProvider");

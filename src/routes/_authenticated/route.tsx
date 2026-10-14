@@ -1,13 +1,17 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { TenantProvider } from "@/lib/tenant";
+import { TenantGate, TenantProvider } from "@/lib/tenant";
+import { FirstRunOrganization } from "@/components/tms/NewTenantDialog";
+import { signOutEverywhere } from "@/lib/auth/session";
+import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/tms/AppShell";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth" });
+    if (error || !data.user) throw redirect({ to: "/auth", search: { redirect: location.pathname + (location.searchStr ?? "") } });
     return { user: { id: data.user.id, email: data.user.email ?? "" } };
   },
   component: Layout,
@@ -15,9 +19,14 @@ export const Route = createFileRoute("/_authenticated")({
 
 function Layout() {
   const { user } = Route.useRouteContext();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const signOut = async () => { await signOutEverywhere(qc); navigate({ to: "/auth", replace: true }); };
   return (
     <TenantProvider userId={user.id} email={user.email}>
-      <AppShell><Outlet /></AppShell>
+      <TenantGate fallback={<FirstRunOrganization onSignOut={signOut} />}>
+        <AppShell><Outlet /></AppShell>
+      </TenantGate>
     </TenantProvider>
   );
 }
