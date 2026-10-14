@@ -74,8 +74,8 @@ describe.skipIf(!hasDb)("projects", () => {
       const { org, u } = await setup();
       const s = await db.as(u.manager);
       const [{ id }] = (await create(s, org, "Derived")) as { id: string }[];
-      expect(await s.err("update public.projects set key_count = 99 where id = $1", [id])).toMatch(/permission denied/);
-      expect(await s.err("update public.projects set progress = 50 where id = $1", [id])).toMatch(/permission denied/);
+      expect(await s.err("update public.projects set key_count = 99 where id = $1", [id])).toMatch(/does not exist|permission denied/);
+      expect(await s.err("update public.projects set progress = 50 where id = $1", [id])).toMatch(/does not exist|permission denied/);
     });
   });
 

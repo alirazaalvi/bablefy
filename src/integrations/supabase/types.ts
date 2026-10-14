@@ -1,305 +1,2283 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.18"
-  }
+  __InternalSupabase: { PostgrestVersion: "14.18" };
+
   public: {
     Tables: {
+      api_keys: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          key_hash: string;
+          last_used_at: string | null;
+          name: string;
+          org_id: string;
+          prefix: string;
+          revoked_at: string | null;
+          scopes: string[];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_hash: string;
+          last_used_at?: string | null;
+          name: string;
+          org_id: string;
+          prefix: string;
+          revoked_at?: string | null;
+          scopes: string[];
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_hash?: string;
+          last_used_at?: string | null;
+          name?: string;
+          org_id?: string;
+          prefix?: string;
+          revoked_at?: string | null;
+          scopes?: string[];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "api_keys_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      audit_log: {
+        Row: {
+          action: string;
+          actor_id: string | null;
+          created_at: string;
+          entity_id: string | null;
+          entity_type: string;
+          id: string;
+          ip: string | null;
+          org_id: string;
+          self_approved: boolean;
+          seq: number;
+          summary: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_id?: string | null;
+          created_at?: string;
+          entity_id?: string | null;
+          entity_type: string;
+          id?: string;
+          ip?: string | null;
+          org_id: string;
+          self_approved?: boolean;
+          seq?: never;
+          summary?: NonNullable<Json>;
+        };
+        Update: {
+          action?: string;
+          actor_id?: string | null;
+          created_at?: string;
+          entity_id?: string | null;
+          entity_type?: string;
+          id?: string;
+          ip?: string | null;
+          org_id?: string;
+          self_approved?: boolean;
+          seq?: never;
+          summary?: NonNullable<Json>;
+        };
+        Relationships: [];
+      };
+      comments: {
+        Row: {
+          author_id: string;
+          body: string;
+          created_at: string;
+          edited_at: string | null;
+          id: string;
+          key_id: string;
+          locale: string | null;
+          mentions: string[];
+          org_id: string;
+          parent_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string;
+          body: string;
+          created_at?: string;
+          edited_at?: string | null;
+          id?: string;
+          key_id: string;
+          locale?: string | null;
+          mentions?: string[];
+          org_id: string;
+          parent_id?: string | null;
+        };
+        Update: {
+          author_id?: string;
+          body?: string;
+          created_at?: string;
+          edited_at?: string | null;
+          id?: string;
+          key_id?: string;
+          locale?: string | null;
+          mentions?: string[];
+          org_id?: string;
+          parent_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "comments_key_id_fkey";
+            columns: ["key_id"];
+            isOneToOne: false;
+            referencedRelation: "keys";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "comments_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "comments_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "comments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      glossary_term_translations: {
+        Row: {
+          locale: string;
+          org_id: string;
+          term_id: string;
+          translation: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          locale: string;
+          org_id: string;
+          term_id: string;
+          translation: string;
+        };
+        Update: {
+          locale?: string;
+          org_id?: string;
+          term_id?: string;
+          translation?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "glossary_term_translations_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "glossary_term_translations_term_id_fkey";
+            columns: ["term_id"];
+            isOneToOne: false;
+            referencedRelation: "glossary_terms";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      glossary_terms: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          do_not_translate: boolean;
+          id: string;
+          notes: string;
+          org_id: string;
+          part_of_speech: string;
+          project_id: string | null;
+          term: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          do_not_translate?: boolean;
+          id?: string;
+          notes?: string;
+          org_id: string;
+          part_of_speech?: string;
+          project_id?: string | null;
+          term: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          do_not_translate?: boolean;
+          id?: string;
+          notes?: string;
+          org_id?: string;
+          part_of_speech?: string;
+          project_id?: string | null;
+          term?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "glossary_terms_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "glossary_terms_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      invitations: {
+        Row: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string;
+          org_id: string;
+          role: Database["public"]["Enums"]["org_role"];
+          status: Database["public"]["Enums"]["invitation_status"];
+          token_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          created_at?: string;
+          email: string;
+          expires_at: string;
+          id?: string;
+          invited_by: string;
+          org_id: string;
+          role: Database["public"]["Enums"]["org_role"];
+          status?: Database["public"]["Enums"]["invitation_status"];
+          token_hash: string;
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string;
+          org_id?: string;
+          role?: Database["public"]["Enums"]["org_role"];
+          status?: Database["public"]["Enums"]["invitation_status"];
+          token_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invitations_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      jobs: {
+        Row: {
+          attempts: number;
+          created_at: string;
+          created_by: string | null;
+          cursor: Json | null;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          kind: string;
+          org_id: string;
+          payload: NonNullable<Json>;
+          project_id: string | null;
+          result: Json | null;
+          run_after: string;
+          started_at: string | null;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          created_at?: string;
+          created_by?: string | null;
+          cursor?: Json | null;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          kind: string;
+          org_id: string;
+          payload?: NonNullable<Json>;
+          project_id?: string | null;
+          result?: Json | null;
+          run_after?: string;
+          started_at?: string | null;
+          status?: string;
+        };
+        Update: {
+          attempts?: number;
+          created_at?: string;
+          created_by?: string | null;
+          cursor?: Json | null;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          kind?: string;
+          org_id?: string;
+          payload?: NonNullable<Json>;
+          project_id?: string | null;
+          result?: Json | null;
+          run_after?: string;
+          started_at?: string | null;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "jobs_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobs_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      key_assets: {
+        Row: {
+          content_type: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          key_id: string;
+          org_id: string;
+          path: string;
+          project_id: string;
+          size_bytes: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          content_type: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_id: string;
+          org_id: string;
+          path: string;
+          project_id: string;
+          size_bytes: number;
+        };
+        Update: {
+          content_type?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_id?: string;
+          org_id?: string;
+          path?: string;
+          project_id?: string;
+          size_bytes?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "key_assets_key_id_fkey";
+            columns: ["key_id"];
+            isOneToOne: false;
+            referencedRelation: "keys";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "key_assets_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "key_assets_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      keys: {
+        Row: {
+          context: string;
+          created_at: string;
+          created_by: string | null;
+          environment: Database["public"]["Enums"]["environment"];
+          id: string;
+          max_length: number | null;
+          name: string;
+          org_id: string;
+          plural: boolean;
+          project_id: string;
+          source_text: string;
+          tags: string[];
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          context?: string;
+          created_at?: string;
+          created_by?: string | null;
+          environment?: Database["public"]["Enums"]["environment"];
+          id?: string;
+          max_length?: number | null;
+          name: string;
+          org_id: string;
+          plural?: boolean;
+          project_id: string;
+          source_text?: string;
+          tags?: string[];
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          context?: string;
+          created_at?: string;
+          created_by?: string | null;
+          environment?: Database["public"]["Enums"]["environment"];
+          id?: string;
+          max_length?: number | null;
+          name?: string;
+          org_id?: string;
+          plural?: boolean;
+          project_id?: string;
+          source_text?: string;
+          tags?: string[];
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "keys_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "keys_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      language_assignments: {
+        Row: {
+          created_at: string;
+          id: string;
+          org_id: string;
+          project_id: string;
+          source_locale: string;
+          target_locale: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          org_id: string;
+          project_id: string;
+          source_locale: string;
+          target_locale: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          org_id?: string;
+          project_id?: string;
+          source_locale?: string;
+          target_locale?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "language_assignments_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "language_assignments_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      mt_settings: {
+        Row: {
+          default_model: string;
+          org_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          default_model?: string;
+          org_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          default_model?: string;
+          org_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mt_settings_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          body: string;
+          created_at: string;
+          data: NonNullable<Json>;
+          id: string;
+          kind: string;
+          link: string | null;
+          org_id: string;
+          read_at: string | null;
+          title: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body?: string;
+          created_at?: string;
+          data?: NonNullable<Json>;
+          id?: string;
+          kind: string;
+          link?: string | null;
+          org_id: string;
+          read_at?: string | null;
+          title: string;
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          data?: NonNullable<Json>;
+          id?: string;
+          kind?: string;
+          link?: string | null;
+          org_id?: string;
+          read_at?: string | null;
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       organization_members: {
         Row: {
-          created_at: string
-          id: string
-          org_id: string
-          role: Database["public"]["Enums"]["org_role"]
-          user_id: string
-        }
+          created_at: string;
+          id: string;
+          last_active_at: string | null;
+          org_id: string;
+          role: Database["public"]["Enums"]["org_role"];
+          user_id: string;
+        };
+        ComputedFields: never;
         Insert: {
-          created_at?: string
-          id?: string
-          org_id: string
-          role?: Database["public"]["Enums"]["org_role"]
-          user_id: string
-        }
+          created_at?: string;
+          id?: string;
+          last_active_at?: string | null;
+          org_id: string;
+          role?: Database["public"]["Enums"]["org_role"];
+          user_id: string;
+        };
         Update: {
-          created_at?: string
-          id?: string
-          org_id?: string
-          role?: Database["public"]["Enums"]["org_role"]
-          user_id?: string
-        }
+          created_at?: string;
+          id?: string;
+          last_active_at?: string | null;
+          org_id?: string;
+          role?: Database["public"]["Enums"]["org_role"];
+          user_id?: string;
+        };
         Relationships: [
           {
-            foreignKeyName: "organization_members_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
+            foreignKeyName: "organization_members_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
           },
-        ]
-      }
+        ];
+      };
       organizations: {
         Row: {
-          created_at: string
-          created_by: string
-          id: string
-          name: string
-          plan: string
-          region: string
-        }
+          created_at: string;
+          created_by: string;
+          id: string;
+          name: string;
+          plan: string;
+          region: string;
+          restrict_language_pairs: boolean;
+        };
+        ComputedFields: never;
         Insert: {
-          created_at?: string
-          created_by: string
-          id?: string
-          name: string
-          plan?: string
-          region?: string
-        }
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          name: string;
+          plan?: string;
+          region?: string;
+          restrict_language_pairs?: boolean;
+        };
         Update: {
-          created_at?: string
-          created_by?: string
-          id?: string
-          name?: string
-          plan?: string
-          region?: string
-        }
-        Relationships: []
-      }
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          name?: string;
+          plan?: string;
+          region?: string;
+          restrict_language_pairs?: boolean;
+        };
+        Relationships: [];
+      };
+      permissions: {
+        Row: {
+          description: string;
+          key: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          description: string;
+          key: string;
+        };
+        Update: {
+          description?: string;
+          key?: string;
+        };
+        Relationships: [];
+      };
+      plan_limits: {
+        Row: {
+          members: number;
+          mt_credits: number;
+          plan: string;
+          projects: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          members: number;
+          mt_credits: number;
+          plan: string;
+          projects: number;
+        };
+        Update: {
+          members?: number;
+          mt_credits?: number;
+          plan?: string;
+          projects?: number;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
-          created_at: string
-          display_name: string | null
-          id: string
-        }
+          created_at: string;
+          display_name: string | null;
+          id: string;
+        };
+        ComputedFields: never;
         Insert: {
-          created_at?: string
-          display_name?: string | null
-          id: string
-        }
+          created_at?: string;
+          display_name?: string | null;
+          id: string;
+        };
         Update: {
-          created_at?: string
-          display_name?: string | null
-          id?: string
-        }
-        Relationships: []
-      }
-      projects: {
+          created_at?: string;
+          display_name?: string | null;
+          id?: string;
+        };
+        Relationships: [];
+      };
+      project_locales: {
         Row: {
-          created_at: string
-          created_by: string
-          format: string
-          id: string
-          key_count: number
-          locale_count: number
-          name: string
-          org_id: string
-          progress: number
-          repo: string
-        }
+          created_at: string;
+          id: string;
+          is_source: boolean;
+          locale: string;
+          org_id: string;
+          project_id: string;
+        };
+        ComputedFields: never;
         Insert: {
-          created_at?: string
-          created_by?: string
-          format?: string
-          id?: string
-          key_count?: number
-          locale_count?: number
-          name: string
-          org_id: string
-          progress?: number
-          repo?: string
-        }
+          created_at?: string;
+          id?: string;
+          is_source?: boolean;
+          locale: string;
+          org_id: string;
+          project_id: string;
+        };
         Update: {
-          created_at?: string
-          created_by?: string
-          format?: string
-          id?: string
-          key_count?: number
-          locale_count?: number
-          name?: string
-          org_id?: string
-          progress?: number
-          repo?: string
-        }
+          created_at?: string;
+          id?: string;
+          is_source?: boolean;
+          locale?: string;
+          org_id?: string;
+          project_id?: string;
+        };
         Relationships: [
           {
-            foreignKeyName: "projects_org_id_fkey"
-            columns: ["org_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
+            foreignKeyName: "project_locales_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
           },
-        ]
-      }
-    }
+          {
+            foreignKeyName: "project_locales_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      projects: {
+        Row: {
+          archived_at: string | null;
+          created_at: string;
+          created_by: string;
+          description: string;
+          format: string;
+          id: string;
+          name: string;
+          org_id: string;
+          repo: string;
+          source_locale: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          archived_at?: string | null;
+          created_at?: string;
+          created_by?: string;
+          description?: string;
+          format?: string;
+          id?: string;
+          name: string;
+          org_id: string;
+          repo?: string;
+          source_locale?: string;
+        };
+        Update: {
+          archived_at?: string | null;
+          created_at?: string;
+          created_by?: string;
+          description?: string;
+          format?: string;
+          id?: string;
+          name?: string;
+          org_id?: string;
+          repo?: string;
+          source_locale?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "projects_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      provider_configs: {
+        Row: {
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          is_default: boolean;
+          last_error: string | null;
+          model: string;
+          org_id: string;
+          provider: string;
+          secret_ciphertext: string | null;
+          secret_last4: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          is_default?: boolean;
+          last_error?: string | null;
+          model?: string;
+          org_id: string;
+          provider: string;
+          secret_ciphertext?: string | null;
+          secret_last4?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          is_default?: boolean;
+          last_error?: string | null;
+          model?: string;
+          org_id?: string;
+          provider?: string;
+          secret_ciphertext?: string | null;
+          secret_last4?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "provider_configs_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      repo_sync_configs: {
+        Row: {
+          branch: string;
+          direction: string;
+          last_error: string | null;
+          last_synced_at: string | null;
+          org_id: string;
+          path_pattern: string;
+          project_id: string;
+          provider: string;
+          repo: string;
+          status: string;
+          token_ciphertext: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch?: string;
+          direction?: string;
+          last_error?: string | null;
+          last_synced_at?: string | null;
+          org_id: string;
+          path_pattern: string;
+          project_id: string;
+          provider: string;
+          repo: string;
+          status?: string;
+          token_ciphertext?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          branch?: string;
+          direction?: string;
+          last_error?: string | null;
+          last_synced_at?: string | null;
+          org_id?: string;
+          path_pattern?: string;
+          project_id?: string;
+          provider?: string;
+          repo?: string;
+          status?: string;
+          token_ciphertext?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "repo_sync_configs_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "repo_sync_configs_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: true;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      role_permissions: {
+        Row: {
+          allowed: boolean;
+          org_id: string;
+          permission: string;
+          role: Database["public"]["Enums"]["org_role"];
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed?: boolean;
+          org_id: string;
+          permission: string;
+          role: Database["public"]["Enums"]["org_role"];
+        };
+        Update: {
+          allowed?: boolean;
+          org_id?: string;
+          permission?: string;
+          role?: Database["public"]["Enums"]["org_role"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "role_permissions_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "role_permissions_permission_fkey";
+            columns: ["permission"];
+            isOneToOne: false;
+            referencedRelation: "permissions";
+            referencedColumns: ["key"];
+          },
+        ];
+      };
+      sso_connections: {
+        Row: {
+          client_id: string | null;
+          client_secret_ciphertext: string | null;
+          created_at: string;
+          created_by: string | null;
+          default_role: Database["public"]["Enums"]["org_role"];
+          domains: string[];
+          enabled: boolean;
+          id: string;
+          issuer: string | null;
+          metadata_url: string | null;
+          org_id: string;
+          protocol: string;
+          require_sso: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_id?: string | null;
+          client_secret_ciphertext?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          default_role?: Database["public"]["Enums"]["org_role"];
+          domains: string[];
+          enabled?: boolean;
+          id?: string;
+          issuer?: string | null;
+          metadata_url?: string | null;
+          org_id: string;
+          protocol: string;
+          require_sso?: boolean;
+        };
+        Update: {
+          client_id?: string | null;
+          client_secret_ciphertext?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          default_role?: Database["public"]["Enums"]["org_role"];
+          domains?: string[];
+          enabled?: boolean;
+          id?: string;
+          issuer?: string | null;
+          metadata_url?: string | null;
+          org_id?: string;
+          protocol?: string;
+          require_sso?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sso_connections_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      translation_history: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          new_status: Database["public"]["Enums"]["translation_status"];
+          new_value: string;
+          org_id: string;
+          prev_status: Database["public"]["Enums"]["translation_status"];
+          prev_value: string;
+          self_approved: boolean;
+          seq: number;
+          source: string;
+          translation_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          id?: string;
+          key_id: string;
+          locale: string;
+          new_status: Database["public"]["Enums"]["translation_status"];
+          new_value: string;
+          org_id: string;
+          prev_status: Database["public"]["Enums"]["translation_status"];
+          prev_value: string;
+          self_approved?: boolean;
+          seq?: never;
+          source?: string;
+          translation_id: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          id?: string;
+          key_id?: string;
+          locale?: string;
+          new_status?: Database["public"]["Enums"]["translation_status"];
+          new_value?: string;
+          org_id?: string;
+          prev_status?: Database["public"]["Enums"]["translation_status"];
+          prev_value?: string;
+          self_approved?: boolean;
+          seq?: never;
+          source?: string;
+          translation_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "translation_history_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "translation_history_translation_id_fkey";
+            columns: ["translation_id"];
+            isOneToOne: false;
+            referencedRelation: "translations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      translation_memory: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          key_id: string | null;
+          org_id: string;
+          project_id: string | null;
+          source_locale: string;
+          source_text: string;
+          target_locale: string;
+          target_text: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_id?: string | null;
+          org_id: string;
+          project_id?: string | null;
+          source_locale: string;
+          source_text: string;
+          target_locale: string;
+          target_text: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_id?: string | null;
+          org_id?: string;
+          project_id?: string | null;
+          source_locale?: string;
+          source_text?: string;
+          target_locale?: string;
+          target_text?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "translation_memory_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "translation_memory_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      translations: {
+        Row: {
+          author_id: string | null;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          low_confidence: boolean;
+          org_id: string;
+          outdated: boolean;
+          project_id: string;
+          reject_reason: string | null;
+          reviewer_id: string | null;
+          self_approved: boolean;
+          status: Database["public"]["Enums"]["translation_status"];
+          updated_at: string;
+          value: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string | null;
+          created_at?: string;
+          id?: string;
+          key_id: string;
+          locale: string;
+          low_confidence?: boolean;
+          org_id: string;
+          outdated?: boolean;
+          project_id: string;
+          reject_reason?: string | null;
+          reviewer_id?: string | null;
+          self_approved?: boolean;
+          status?: Database["public"]["Enums"]["translation_status"];
+          updated_at?: string;
+          value?: string;
+          version?: number;
+        };
+        Update: {
+          author_id?: string | null;
+          created_at?: string;
+          id?: string;
+          key_id?: string;
+          locale?: string;
+          low_confidence?: boolean;
+          org_id?: string;
+          outdated?: boolean;
+          project_id?: string;
+          reject_reason?: string | null;
+          reviewer_id?: string | null;
+          self_approved?: boolean;
+          status?: Database["public"]["Enums"]["translation_status"];
+          updated_at?: string;
+          value?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "translations_key_id_fkey";
+            columns: ["key_id"];
+            isOneToOne: false;
+            referencedRelation: "keys";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "translations_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "translations_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      usage_events: {
+        Row: {
+          chars: number;
+          created_at: string;
+          credits: number;
+          id: string;
+          kind: string;
+          org_id: string;
+          project_id: string | null;
+          run_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          chars: number;
+          created_at?: string;
+          credits: number;
+          id?: string;
+          kind?: string;
+          org_id: string;
+          project_id?: string | null;
+          run_id?: string | null;
+        };
+        Update: {
+          chars?: number;
+          created_at?: string;
+          credits?: number;
+          id?: string;
+          kind?: string;
+          org_id?: string;
+          project_id?: string | null;
+          run_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "usage_events_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "usage_events_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      webhook_deliveries: {
+        Row: {
+          attempts: number;
+          created_at: string;
+          delivered_at: string | null;
+          event: string;
+          id: string;
+          last_error: string | null;
+          locked_until: string | null;
+          next_attempt_at: string;
+          org_id: string;
+          payload: NonNullable<Json>;
+          response_status: number | null;
+          status: string;
+          webhook_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          created_at?: string;
+          delivered_at?: string | null;
+          event: string;
+          id?: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          next_attempt_at?: string;
+          org_id: string;
+          payload: NonNullable<Json>;
+          response_status?: number | null;
+          status?: string;
+          webhook_id: string;
+        };
+        Update: {
+          attempts?: number;
+          created_at?: string;
+          delivered_at?: string | null;
+          event?: string;
+          id?: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          next_attempt_at?: string;
+          org_id?: string;
+          payload?: NonNullable<Json>;
+          response_status?: number | null;
+          status?: string;
+          webhook_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "webhook_deliveries_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "webhook_deliveries_webhook_id_fkey";
+            columns: ["webhook_id"];
+            isOneToOne: false;
+            referencedRelation: "webhooks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      webhooks: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          enabled: boolean;
+          events: string[];
+          id: string;
+          org_id: string;
+          secret: string;
+          url: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          enabled?: boolean;
+          events: string[];
+          id?: string;
+          org_id: string;
+          secret: string;
+          url: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          enabled?: boolean;
+          events?: string[];
+          id?: string;
+          org_id?: string;
+          secret?: string;
+          url?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "webhooks_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workflow_run_steps: {
+        Row: {
+          counts: NonNullable<Json>;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          org_id: string;
+          position: number;
+          run_id: string;
+          started_at: string | null;
+          status: string;
+          step_kind: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          counts?: NonNullable<Json>;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          org_id: string;
+          position: number;
+          run_id: string;
+          started_at?: string | null;
+          status?: string;
+          step_kind: string;
+        };
+        Update: {
+          counts?: NonNullable<Json>;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          org_id?: string;
+          position?: number;
+          run_id?: string;
+          started_at?: string | null;
+          status?: string;
+          step_kind?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workflow_run_steps_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflow_run_steps_run_id_fkey";
+            columns: ["run_id"];
+            isOneToOne: false;
+            referencedRelation: "workflow_runs";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workflow_runs: {
+        Row: {
+          counts: NonNullable<Json>;
+          created_at: string;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          org_id: string;
+          project_id: string;
+          retry_of: string | null;
+          started_at: string | null;
+          status: string;
+          trigger: string;
+          triggered_by: string | null;
+          workflow_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          counts?: NonNullable<Json>;
+          created_at?: string;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          org_id: string;
+          project_id: string;
+          retry_of?: string | null;
+          started_at?: string | null;
+          status?: string;
+          trigger: string;
+          triggered_by?: string | null;
+          workflow_id: string;
+        };
+        Update: {
+          counts?: NonNullable<Json>;
+          created_at?: string;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          org_id?: string;
+          project_id?: string;
+          retry_of?: string | null;
+          started_at?: string | null;
+          status?: string;
+          trigger?: string;
+          triggered_by?: string | null;
+          workflow_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workflow_runs_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflow_runs_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflow_runs_retry_of_fkey";
+            columns: ["retry_of"];
+            isOneToOne: false;
+            referencedRelation: "workflow_runs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflow_runs_workflow_id_fkey";
+            columns: ["workflow_id"];
+            isOneToOne: false;
+            referencedRelation: "workflows";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workflow_steps: {
+        Row: {
+          config: NonNullable<Json>;
+          enabled: boolean;
+          id: string;
+          kind: string;
+          org_id: string;
+          position: number;
+          workflow_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          config?: NonNullable<Json>;
+          enabled?: boolean;
+          id?: string;
+          kind: string;
+          org_id: string;
+          position: number;
+          workflow_id: string;
+        };
+        Update: {
+          config?: NonNullable<Json>;
+          enabled?: boolean;
+          id?: string;
+          kind?: string;
+          org_id?: string;
+          position?: number;
+          workflow_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workflow_steps_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflow_steps_workflow_id_fkey";
+            columns: ["workflow_id"];
+            isOneToOne: false;
+            referencedRelation: "workflows";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workflow_triggers: {
+        Row: {
+          config: NonNullable<Json>;
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          kind: string;
+          last_run_at: string | null;
+          org_id: string;
+          secret_ciphertext: string | null;
+          workflow_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          config?: NonNullable<Json>;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          kind: string;
+          last_run_at?: string | null;
+          org_id: string;
+          secret_ciphertext?: string | null;
+          workflow_id: string;
+        };
+        Update: {
+          config?: NonNullable<Json>;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          kind?: string;
+          last_run_at?: string | null;
+          org_id?: string;
+          secret_ciphertext?: string | null;
+          workflow_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workflow_triggers_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflow_triggers_workflow_id_fkey";
+            columns: ["workflow_id"];
+            isOneToOne: false;
+            referencedRelation: "workflows";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      workflows: {
+        Row: {
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          name: string;
+          org_id: string;
+          project_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          name: string;
+          org_id: string;
+          project_id: string;
+        };
+        Update: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          name?: string;
+          org_id?: string;
+          project_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workflows_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workflows_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
     Views: {
-      [_ in never]: never
-    }
+      [_ in never]: never;
+    };
     Functions: {
-      create_organization: {
-        Args: { _name: string; _region?: string }
-        Returns: string
-      }
-      has_org_role: {
+      accept_invitation: { Args: { _token: string }; Returns: string };
+      add_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
+      advance_run_step: {
+        Args: { _counts: Json; _error: string; _position: number; _run: string; _status: string };
+        Returns: undefined;
+      };
+      archive_project: { Args: { _id: string }; Returns: undefined };
+      assert_project_active: { Args: { _project: string }; Returns: undefined };
+      assert_quota: {
+        Args: { _needed: number; _org: string; _source: string };
+        Returns: undefined;
+      };
+      authenticate_api_key: {
+        Args: { _key: string };
+        Returns: {
+          key_id: string;
+          org_id: string;
+          scopes: string[];
+        }[];
+      };
+      bulk_review_translations: {
+        Args: { _decision: string; _ids: string[]; _reason?: string };
+        Returns: {
+          error: string;
+          id: string;
+          ok: boolean;
+        }[];
+      };
+      bulk_submit_translations: {
+        Args: { _ids: string[] };
+        Returns: {
+          error: string;
+          id: string;
+          ok: boolean;
+        }[];
+      };
+      can_edit_locale: {
+        Args: { _org: string; _project: string; _target: string; _user: string };
+        Returns: boolean;
+      };
+      change_member_role: {
+        Args: { _org: string; _role: Database["public"]["Enums"]["org_role"]; _user: string };
+        Returns: undefined;
+      };
+      claim_jobs: {
+        Args: { _kind: string; _limit?: number };
+        Returns: {
+          attempts: number;
+          created_at: string;
+          created_by: string | null;
+          cursor: Json | null;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          kind: string;
+          org_id: string;
+          payload: NonNullable<Json>;
+          project_id: string | null;
+          result: Json | null;
+          run_after: string;
+          started_at: string | null;
+          status: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "jobs";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      claim_webhook_deliveries: {
+        Args: { _limit?: number };
+        Returns: {
+          attempts: number;
+          created_at: string;
+          delivered_at: string | null;
+          event: string;
+          id: string;
+          last_error: string | null;
+          locked_until: string | null;
+          next_attempt_at: string;
+          org_id: string;
+          payload: NonNullable<Json>;
+          response_status: number | null;
+          status: string;
+          webhook_id: string;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "webhook_deliveries";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      clear_translation_memory: { Args: { _org: string }; Returns: number };
+      complete_webhook_delivery: {
+        Args: { _error: string; _http: number; _id: string };
+        Returns: undefined;
+      };
+      create_api_key: { Args: { _name: string; _org: string; _scopes: string[] }; Returns: Json };
+      create_invitation: {
+        Args: { _email: string; _org: string; _role: Database["public"]["Enums"]["org_role"] };
+        Returns: Json;
+      };
+      create_organization: { Args: { _name: string; _region?: string }; Returns: string };
+      create_project: {
         Args: {
-          _org: string
-          _roles: Database["public"]["Enums"]["org_role"][]
-          _user: string
-        }
-        Returns: boolean
-      }
-      is_org_member: { Args: { _org: string; _user: string }; Returns: boolean }
-    }
+          _format: string;
+          _name: string;
+          _org: string;
+          _repo: string;
+          _source: string;
+          _targets: string[];
+        };
+        Returns: string;
+      };
+      create_run: {
+        Args: { _by: string; _retry_of: string; _trigger: string; _workflow: string };
+        Returns: string;
+      };
+      create_webhook: { Args: { _events: string[]; _org: string; _url: string }; Returns: Json };
+      credits_used: { Args: { _org: string }; Returns: number };
+      dashboard_activity: {
+        Args: { _limit?: number; _org: string };
+        Returns: {
+          action: string;
+          actor_id: string;
+          actor_name: string;
+          at: string;
+          detail: string;
+          target: string;
+        }[];
+      };
+      dashboard_completion: {
+        Args: {
+          _env?: Database["public"]["Enums"]["environment"];
+          _org: string;
+          _project?: string;
+        };
+        Returns: {
+          approved: number;
+          locale: string;
+          pct: number;
+          total: number;
+        }[];
+      };
+      dashboard_kpis: {
+        Args: {
+          _env?: Database["public"]["Enums"]["environment"];
+          _org: string;
+          _project?: string;
+        };
+        Returns: {
+          completion_pct: number;
+          pending_reviews: number;
+          total_keys: number;
+          total_words: number;
+        }[];
+      };
+      dashboard_throughput: {
+        Args: {
+          _env?: Database["public"]["Enums"]["environment"];
+          _org: string;
+          _project?: string;
+          _weeks?: number;
+        };
+        Returns: {
+          ai_words: number;
+          human_words: number;
+          week_start: string;
+        }[];
+      };
+      default_role_permission: {
+        Args: { _perm: string; _role: Database["public"]["Enums"]["org_role"] };
+        Returns: boolean;
+      };
+      delete_organization: { Args: { _confirm: string; _org: string }; Returns: undefined };
+      delete_project: { Args: { _confirm: string; _id: string }; Returns: undefined };
+      enqueue_job: {
+        Args: { _kind: string; _org: string; _payload?: Json; _project: string };
+        Returns: string;
+      };
+      enqueue_webhook: {
+        Args: { _event: string; _org: string; _payload: Json };
+        Returns: undefined;
+      };
+      glossary_terms_for: {
+        Args: { _locale: string; _project: string; _source: string };
+        Returns: {
+          do_not_translate: boolean;
+          term: string;
+          translation: string;
+        }[];
+      };
+      has_org_role: {
+        Args: { _org: string; _roles: Database["public"]["Enums"]["org_role"][]; _user: string };
+        Returns: boolean;
+      };
+      has_permission: { Args: { _org: string; _perm: string; _user: string }; Returns: boolean };
+      hash_token: { Args: { _token: string }; Returns: string };
+      is_org_member: { Args: { _org: string; _user: string }; Returns: boolean };
+      is_public_https_url: { Args: { _url: string }; Returns: boolean };
+      is_service_call: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_system_change: { Args: Record<PropertyKey, never>; Returns: boolean };
+      jsonb_diff: { Args: { _a: Json; _b: Json }; Returns: Json };
+      leave_organization: { Args: { _org: string }; Returns: undefined };
+      list_keys: {
+        Args: {
+          _after_id?: string;
+          _after_name?: string;
+          _env: Database["public"]["Enums"]["environment"];
+          _limit?: number;
+          _locale?: string;
+          _project: string;
+          _q?: string;
+          _status?: Database["public"]["Enums"]["translation_status"];
+          _tag?: string;
+        };
+        Returns: {
+          context: string;
+          key_id: string;
+          max_length: number;
+          name: string;
+          plural: boolean;
+          source_text: string;
+          tags: string[];
+          translations: Json;
+          updated_at: string;
+        }[];
+      };
+      list_members: {
+        Args: { _org: string };
+        Returns: {
+          display_name: string;
+          email: string;
+          joined_at: string;
+          last_active_at: string;
+          role: Database["public"]["Enums"]["org_role"];
+          user_id: string;
+        }[];
+      };
+      mark_notifications_read: { Args: { _ids?: string[] }; Returns: undefined };
+      new_token: { Args: Record<PropertyKey, never>; Returns: string };
+      notify: {
+        Args: {
+          _body: string;
+          _data: Json;
+          _kind: string;
+          _link: string;
+          _org: string;
+          _title: string;
+          _user: string;
+        };
+        Returns: undefined;
+      };
+      password_signin_allowed: { Args: { _email: string }; Returns: boolean };
+      period_start: { Args: Record<PropertyKey, never>; Returns: string };
+      placeholder_tokens: {
+        Args: { _text: string };
+        Returns: {
+          n: number;
+          token: string;
+        }[];
+      };
+      project_org: { Args: { _project: string }; Returns: string };
+      project_stats: {
+        Args: { _org: string };
+        Returns: {
+          key_count: number;
+          locale_count: number;
+          org_id: string;
+          progress: number;
+          project_id: string;
+        }[];
+      };
+      promote_environment: {
+        Args: {
+          _from: Database["public"]["Enums"]["environment"];
+          _project: string;
+          _to: Database["public"]["Enums"]["environment"];
+        };
+        Returns: Json;
+      };
+      purge_old_runs: { Args: { _days?: number }; Returns: number };
+      qa_findings: {
+        Args: { _translation: string };
+        Returns: {
+          message: string;
+          rule: string;
+          severity: string;
+        }[];
+      };
+      record_mt_usage: {
+        Args: { _chars: number; _org: string; _project: string; _run: string; _source: string };
+        Returns: number;
+      };
+      remove_member: { Args: { _org: string; _user: string }; Returns: undefined };
+      remove_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
+      require_permission: { Args: { _org: string; _perm: string }; Returns: undefined };
+      resend_invitation: { Args: { _id: string }; Returns: Json };
+      resolve_provider: { Args: { _org: string }; Returns: Json };
+      restore_project: { Args: { _id: string }; Returns: undefined };
+      restore_revision: {
+        Args: { _expected?: number; _history: string };
+        Returns: {
+          author_id: string | null;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          low_confidence: boolean;
+          org_id: string;
+          outdated: boolean;
+          project_id: string;
+          reject_reason: string | null;
+          reviewer_id: string | null;
+          self_approved: boolean;
+          status: Database["public"]["Enums"]["translation_status"];
+          updated_at: string;
+          value: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "translations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      retry_workflow_run: { Args: { _run: string }; Returns: string };
+      review_translation: {
+        Args: { _decision: string; _expected?: number; _id: string; _reason?: string };
+        Returns: {
+          author_id: string | null;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          low_confidence: boolean;
+          org_id: string;
+          outdated: boolean;
+          project_id: string;
+          reject_reason: string | null;
+          reviewer_id: string | null;
+          self_approved: boolean;
+          status: Database["public"]["Enums"]["translation_status"];
+          updated_at: string;
+          value: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "translations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      revoke_api_key: { Args: { _id: string }; Returns: undefined };
+      revoke_invitation: { Args: { _id: string }; Returns: undefined };
+      safe_uuid: { Args: { _t: string }; Returns: string };
+      save_translation: {
+        Args: {
+          _expected?: number;
+          _key: string;
+          _locale: string;
+          _submit?: boolean;
+          _value: string;
+        };
+        Returns: {
+          author_id: string | null;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          low_confidence: boolean;
+          org_id: string;
+          outdated: boolean;
+          project_id: string;
+          reject_reason: string | null;
+          reviewer_id: string | null;
+          self_approved: boolean;
+          status: Database["public"]["Enums"]["translation_status"];
+          updated_at: string;
+          value: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "translations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      save_workflow_steps: { Args: { _steps: Json; _workflow: string }; Returns: undefined };
+      search_workspace: {
+        Args: { _org: string; _q: string };
+        Returns: {
+          id: string;
+          project_id: string;
+          subtitle: string;
+          title: string;
+          type: string;
+        }[];
+      };
+      seed_default_workflow: { Args: { _project: string }; Returns: undefined };
+      seed_org_permissions: { Args: { _org: string }; Returns: undefined };
+      sso_lookup: {
+        Args: { _email: string };
+        Returns: {
+          connection_id: string;
+          org_id: string;
+          protocol: string;
+          require_sso: boolean;
+        }[];
+      };
+      sso_provision: { Args: { _user: string }; Returns: string };
+      start_workflow_run: { Args: { _trigger?: string; _workflow: string }; Returns: string };
+      step_rank: { Args: { _kind: string }; Returns: number };
+      strip_secrets: { Args: { _j: Json }; Returns: Json };
+      system_set_translation: {
+        Args: {
+          _actor?: string;
+          _key: string;
+          _locale: string;
+          _low_confidence?: boolean;
+          _source: string;
+          _status: Database["public"]["Enums"]["translation_status"];
+          _value: string;
+        };
+        Returns: undefined;
+      };
+      tm_lookup: {
+        Args: {
+          _limit?: number;
+          _org: string;
+          _source_locale: string;
+          _target_locale: string;
+          _text: string;
+          _threshold?: number;
+        };
+        Returns: {
+          id: string;
+          project_id: string;
+          score: number;
+          source_text: string;
+          target_text: string;
+        }[];
+      };
+      tm_stats: {
+        Args: { _org: string };
+        Returns: {
+          last_updated: string;
+          locales: number;
+          segments: number;
+        }[];
+      };
+      touch_last_active: { Args: { _org: string }; Returns: undefined };
+      transfer_ownership: { Args: { _org: string; _to: string }; Returns: undefined };
+      usage_summary: {
+        Args: { _org: string };
+        Returns: {
+          period_start: string;
+          quota: number;
+          used: number;
+        }[];
+      };
+      word_count: { Args: { _t: string }; Returns: number };
+      write_audit: {
+        Args: {
+          _action: string;
+          _entity_id: string;
+          _entity_type: string;
+          _org: string;
+          _self_approved?: boolean;
+          _summary?: Json;
+        };
+        Returns: undefined;
+      };
+    };
     Enums: {
-      org_role:
-        | "owner"
-        | "admin"
-        | "manager"
-        | "translator"
-        | "reviewer"
-        | "viewer"
-    }
+      environment: "production" | "staging" | "dev";
+      invitation_status: "pending" | "accepted" | "revoked" | "expired";
+      org_role: "owner" | "admin" | "manager" | "translator" | "reviewer" | "viewer";
+      translation_status: "untranslated" | "draft" | "ai" | "review" | "approved" | "rejected";
+    };
     CompositeTypes: {
-      [_ in never]: never
-    }
-  }
-}
+      [_ in never]: never;
+    };
+  };
+};
 
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
+    schema: keyof DatabaseWithoutInternals;
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R
+      Row: infer R;
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R;
       }
       ? R
       : never
-    : never
+    : never;
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
+    schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
+      Insert: infer I;
     }
     ? I
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
     ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
+        Insert: infer I;
       }
       ? I
       : never
-    : never
+    : never;
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
+    schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
     : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
+      Update: infer U;
     }
     ? U
     : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
     ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
+        Update: infer U;
       }
       ? U
       : never
-    : never
+    : never;
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
+    schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
     : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
+    : never;
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["CompositeTypes"] | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
+    schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
     : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
+    : never;
 
 export const Constants = {
   public: {
     Enums: {
-      org_role: [
-        "owner",
-        "admin",
-        "manager",
-        "translator",
-        "reviewer",
-        "viewer",
-      ],
+      environment: ["production", "staging", "dev"],
+      invitation_status: ["pending", "accepted", "revoked", "expired"],
+      org_role: ["owner", "admin", "manager", "translator", "reviewer", "viewer"],
+      translation_status: ["untranslated", "draft", "ai", "review", "approved", "rejected"],
     },
   },
-} as const
+} as const;

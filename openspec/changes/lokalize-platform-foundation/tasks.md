@@ -47,7 +47,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: OPS-1, OPS-2, OPS-3, OPS-4, OPS-5, OPS-7, AUTH-7, DASH-1, DASH-5
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/platform.test.ts`
-- [ ] 1.8 Drop derived `projects` columns after view cut-over migration, generate `types.ts`, and add the table-driven cross-tenant matrix that asserts TEN-1 for every tenant-owned table
+- [x] 1.8 Drop derived `projects` columns after view cut-over migration, generate `types.ts`, and add the table-driven cross-tenant matrix that asserts TEN-1 for every tenant-owned table
   - Requirements: TEN-1, PRJ-2
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/cross-tenant.test.ts`
