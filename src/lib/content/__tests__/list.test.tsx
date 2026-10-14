@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseMock } from "@/test/helpers/supabase-mock";
 
 let perms = new Set(["keys.manage", "files.import", "files.export", "translations.edit", "translations.approve", "translations.ai"]);
-vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: Record<string, unknown>) => ({ options }) }));
+let search: Record<string, string> = {};
+vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (options: Record<string, unknown>) => ({ options, useSearch: () => search }) }));
 vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/lib/tenant", async (orig) => ({
@@ -50,6 +51,15 @@ beforeEach(() => {
 
 // Covers CNT-9 (server-side filters, search, pagination, copy), CNT-10 (bulk), CNT-11/12 (dialogs) and PRJ-6 on the existing Strings screen.
 describe("strings list (CNT-9)", () => {
+  it("opens pre-filtered when linked from the dashboard", async () => {
+    search = { status: "review" };
+    renderPage();
+    await screen.findByText("auth.key001");
+    expect(screen.getByRole("button", { name: /In Review/ })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(listArgs.at(-1)).toMatchObject({ _status: "review" }));
+    search = {};
+  });
+
   it("renders keys with token-highlighted sources, per-language status bars, counts and tags", async () => {
     renderPage();
     expect(await screen.findByText("auth.key001")).toBeInTheDocument();
@@ -218,7 +228,7 @@ describe("import and export (CNT-11, CNT-12)", () => {
     expect(importFileFn).not.toHaveBeenCalled();
     fireEvent.change(within(dialog).getByLabelText("File"), { target: { files: [new File(["x"], "es.json")] } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Import" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Nothing was imported");
+    await waitFor(() => expect(within(dialog).getByRole("alert")).toHaveTextContent("Nothing was imported"));
   });
 
   it("exports the chosen language and format as a download", async () => {

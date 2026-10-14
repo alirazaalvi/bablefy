@@ -362,19 +362,19 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 7 (Localization content)
 
-- [ ] 10.1 KPI and completion-by-language hooks over aggregate functions with scope filters
+- [x] 10.1 KPI and completion-by-language hooks over aggregate functions with scope filters
   - Requirements: DASH-1, DASH-2
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/dashboard/__tests__/kpis.test.tsx`
-- [ ] 10.2 Weekly throughput series (8 weeks, zero-filled)
+- [x] 10.2 Weekly throughput series (8 weeks, zero-filled)
   - Requirements: DASH-3
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/dashboard/__tests__/throughput.test.tsx`
-- [ ] 10.3 Activity feed (latest 20, tenant-only)
+- [x] 10.3 Activity feed (latest 20, tenant-only)
   - Requirements: DASH-4
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/dashboard/__tests__/activity.test.tsx`
-- [ ] 10.4 Page wiring: empty-tenant state, Strings shortcuts, removal of all sample data
+- [x] 10.4 Page wiring: empty-tenant state, Strings shortcuts, removal of all sample data
   - Requirements: DASH-1, DASH-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/dashboard/__tests__/page.test.tsx`

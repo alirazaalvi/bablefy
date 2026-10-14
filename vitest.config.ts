@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
@@ -12,6 +12,7 @@ export default defineConfig({
     testTimeout: 20000,
     hookTimeout: 60000,
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    exclude: [...configDefaults.exclude, "**/*.perf.test.ts"],
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

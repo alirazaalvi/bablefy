@@ -18,7 +18,10 @@ import { useEnvironment } from "@/lib/projects/environment";
 import { STATUS_PROGRESS, bulkReview, bulkSubmit, keyTags, listKeys, statusCounts, summarizeBulk, type KeyRow } from "@/lib/content/api";
 import { aiTranslate, summarizeAi, type AiItem } from "@/lib/content/ai-translate-port";
 
+const STATUSES: Status[] = ["untranslated", "draft", "ai", "review", "approved", "rejected"];
+
 export const Route = createFileRoute("/_authenticated/strings")({
+  validateSearch: (search: Record<string, unknown>): { status?: Status } => (STATUSES.includes(search["status"] as Status) ? { status: search["status"] as Status } : {}),
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -53,7 +56,8 @@ function StringsPage() {
   const orgId = current!.id;
   const [projectId, setProjectId] = useState<string | null>(() => storedProject(orgId));
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | Status>("all");
+  const initial = Route.useSearch();
+  const [filter, setFilter] = useState<"all" | Status>(initial.status ?? "all");
   const [hidden, setHidden] = useState<string[]>([]);
   const [tag, setTag] = useState<string | null>(null);
   const [open, setOpen] = useState<{ id: string; locale?: string } | null>(null);
