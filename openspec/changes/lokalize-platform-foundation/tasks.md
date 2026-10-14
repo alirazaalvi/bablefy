@@ -39,7 +39,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: GLS-1, TM-1, TM-2, TM-4
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/glossary-tm.test.ts`
-- [ ] 1.6 Workflow/AI migration: `provider_configs` (platform default, Enterprise-only organization keys, encrypted secrets), `workflows`, `workflow_steps`, `workflow_runs`, `workflow_run_steps`, active-run partial unique index, default-workflow seeding, `usage_events` (platform-managed calls only), `check_quota`
+- [x] 1.6 Workflow/AI migration: `provider_configs` (platform default, Enterprise-only organization keys, encrypted secrets), `workflows`, `workflow_steps`, `workflow_runs`, `workflow_run_steps`, active-run partial unique index, default-workflow seeding, `usage_events` (platform-managed calls only), `check_quota`
   - Requirements: AIW-1, AIW-3, AIW-4, AIW-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/workflows.test.ts`

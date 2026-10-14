@@ -74,7 +74,7 @@ export default async function setup(project: TestProject) {
   execFileSync(path.join(bin, "initdb"), ["-D", dir, "-U", "postgres", "--auth=trust", "-E", "UTF8"], { stdio: "ignore" });
   const start = spawnSync(
     path.join(bin, "pg_ctl"),
-    ["-D", dir, "-o", `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=${dir} -c fsync=off -c synchronous_commit=off -c full_page_writes=off`, "-w", "-l", path.join(dir, "log"), "start"],
+    ["-D", dir, "-o", `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=${dir} -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off`, "-w", "-l", path.join(dir, "log"), "start"],
     { stdio: "ignore" },
   );
   if (start.status !== 0) throw new Error(`postgres failed to start; see ${path.join(dir, "log")}`);

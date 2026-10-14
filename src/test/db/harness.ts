@@ -53,6 +53,11 @@ export interface Db {
 export function useDb(): Db {
   const name = `t_${randomUUID().replace(/-/g, "")}`;
   const sessions: Session[] = [];
+  const cache = new Map<string, Promise<Session>>();
+  const cached = (key: string, make: () => Promise<Session>) => {
+    if (!cache.has(key)) cache.set(key, make());
+    return cache.get(key)!;
+  };
   const emails = new Map<string, string>();
   let admin!: Session;
   let url = "";
@@ -89,20 +94,19 @@ export function useDb(): Db {
       return row.id;
     },
     as: (userId) =>
-      track(
+      cached(`u:${userId}`, () => track(
         open(
           url,
           ["select set_config('request.jwt.claim.sub', $1, false)", "select set_config('request.jwt.claim.email', $1, false)", "select set_config('request.jwt.claim.role', 'authenticated', false)", "set role authenticated"],
           [[userId], [emails.get(userId) ?? ""], [], []],
         ),
-      ),
-    anon: () => track(open(url, ["select set_config('request.jwt.claim.role', 'anon', false)", "set role anon"])),
-    service: () => track(open(url, ["select set_config('request.jwt.claim.role', 'service_role', false)", "set role service_role"])),
+      )),
+    anon: () => cached("anon", () => track(open(url, ["select set_config('request.jwt.claim.role', 'anon', false)", "set role anon"]))),
+    service: () => cached("service", () => track(open(url, ["select set_config('request.jwt.claim.role', 'service_role', false)", "set role service_role"]))),
     org: async (ownerId, orgName = "Acme Corp", region = "EU (Frankfurt)") => {
       const s = await db.as(ownerId);
       const [r] = await s.q<{ create_organization: string }>("select public.create_organization($1, $2) as create_organization", [orgName, region]);
-      await s.close();
-      return (r as unknown as { create_organization: string }).create_organization;
+      return r.create_organization;
     },
     member: async (orgId, userId, role) => {
       await admin.q("insert into public.organization_members(org_id, user_id, role) values ($1, $2, $3::public.org_role)", [orgId, userId, role]);
