@@ -22,6 +22,8 @@ import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/t
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects.$projectId'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
+import { Route as ApiPublicV1ProjectsRouteImport } from './routes/api/public/v1/projects'
+import { Route as ApiPublicWebhooksDeliverRouteImport } from './routes/api/public/webhooks.deliver'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -88,6 +90,17 @@ const ApiPublicJobsKindRoute = ApiPublicJobsKindRouteImport.update({
   path: '/api/public/jobs/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicV1ProjectsRoute = ApiPublicV1ProjectsRouteImport.update({
+  id: '/api/public/v1/projects',
+  path: '/api/public/v1/projects',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWebhooksDeliverRoute =
+  ApiPublicWebhooksDeliverRouteImport.update({
+    id: '/api/public/webhooks/deliver',
+    path: '/api/public/webhooks/deliver',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -102,6 +115,8 @@ export interface FileRoutesByFullPath {
   '/workflows': typeof AuthenticatedWorkflowsRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
+  '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
@@ -116,6 +131,8 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
+  '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -132,6 +149,8 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
+  '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -148,6 +167,8 @@ export interface FileRouteTypes {
     | '/workflows'
     | '/projects/$projectId'
     | '/api/public/jobs/$kind'
+    | '/api/public/v1/projects'
+    | '/api/public/webhooks/deliver'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
@@ -162,6 +183,8 @@ export interface FileRouteTypes {
     | '/'
     | '/projects/$projectId'
     | '/api/public/jobs/$kind'
+    | '/api/public/v1/projects'
+    | '/api/public/webhooks/deliver'
   id:
     | '__root__'
     | '/_authenticated'
@@ -177,6 +200,8 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/projects/$projectId'
     | '/api/public/jobs/$kind'
+    | '/api/public/v1/projects'
+    | '/api/public/webhooks/deliver'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -185,6 +210,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
+  ApiPublicV1ProjectsRoute: typeof ApiPublicV1ProjectsRoute
+  ApiPublicWebhooksDeliverRoute: typeof ApiPublicWebhooksDeliverRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -280,6 +307,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/v1/projects': {
+      id: '/api/public/v1/projects'
+      path: '/api/public/v1/projects'
+      fullPath: '/api/public/v1/projects'
+      preLoaderRoute: typeof ApiPublicV1ProjectsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/webhooks/deliver': {
+      id: '/api/public/webhooks/deliver'
+      path: '/api/public/webhooks/deliver'
+      fullPath: '/api/public/webhooks/deliver'
+      preLoaderRoute: typeof ApiPublicWebhooksDeliverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -325,6 +366,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,
+  ApiPublicV1ProjectsRoute: ApiPublicV1ProjectsRoute,
+  ApiPublicWebhooksDeliverRoute: ApiPublicWebhooksDeliverRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
