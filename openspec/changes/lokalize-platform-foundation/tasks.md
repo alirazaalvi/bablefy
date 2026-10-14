@@ -143,7 +143,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: PRJ-8
   - Owner: backend-developer
   - Verification: `bun run test src/server/jobs/__tests__/runner.test.ts`
-- [ ] 4.2 Projects list and create dialog reading `project_stats`; role-gated create; validation
+- [x] 4.2 Projects list and create dialog reading `project_stats`; role-gated create; validation
   - Requirements: PRJ-1, PRJ-2
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/projects/__tests__/list-create.test.tsx`
