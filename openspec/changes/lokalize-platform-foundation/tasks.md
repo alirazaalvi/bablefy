@@ -245,7 +245,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task group 1 (Schema foundation), task group 2 (Design system and shared states), task group 4 (Projects and repository sync), task group 5 (Glossary and translation memory)
 
-- [ ] 7.1 `FormatAdapter` implementations for JSON, YAML, XLIFF, PO, Android XML, iOS strings with round-trip property tests
+- [x] 7.1 `FormatAdapter` implementations for JSON, YAML, XLIFF, PO, Android XML, iOS strings with round-trip property tests
   - Requirements: CNT-11, CNT-12
   - Owner: backend-developer, tester
   - Verification: `bun run test src/server/formats/__tests__/roundtrip.test.ts`

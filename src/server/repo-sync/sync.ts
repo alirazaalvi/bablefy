@@ -6,7 +6,7 @@ export interface Entry { key: string; value: string }
 /** Format adapters are injected so this module does not depend on the file-format group. */
 export interface FormatPort {
   parse(format: string, text: string): Entry[];
-  serialize(format: string, entries: Entry[]): string;
+  serialize(format: string, entries: Entry[], opts: { locale: string; sourceLocale: string }): string;
 }
 
 // Structural subset of the Supabase admin client used here.
@@ -84,7 +84,7 @@ async function push(provider: RepoProvider, pathFor: (l: string) => string, proj
   for (const r of rows) if (r.keys.environment === "production") (byLocale.get(r.locale) ?? byLocale.set(r.locale, []).get(r.locale)!).push({ key: r.keys.name, value: r.value });
   const files: { path: string; content: string }[] = [];
   for (const [locale, entries] of byLocale) {
-    const content = formats.serialize(project["format"]!, entries.sort((a, b) => a.key.localeCompare(b.key)));
+    const content = formats.serialize(project["format"]!, entries.sort((a, b) => a.key.localeCompare(b.key)), { locale, sourceLocale: project["source_locale"]! });
     if ((await provider.readFile(pathFor(locale))) !== content) files.push({ path: pathFor(locale), content });
   }
   if (files.length === 0) return { direction: "push", pullRequestUrl: null, locales: [] };

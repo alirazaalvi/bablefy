@@ -9,7 +9,7 @@ import type { JobRow } from "@/server/jobs/runner";
 const job = (direction: "pull" | "push"): JobRow => ({ id: "j1", org_id: "org1", project_id: "p1", kind: "repo_sync", payload: { direction }, cursor: null, attempts: 1 });
 const formats: FormatPort = {
   parse: (_f, text) => Object.entries(JSON.parse(text) as Record<string, string>).map(([key, value]) => ({ key, value })),
-  serialize: (_f, entries) => JSON.stringify(Object.fromEntries(entries.map((e) => [e.key, e.value])), null, 2),
+  serialize: (_f, entries, _o) => JSON.stringify(Object.fromEntries(entries.map((e) => [e.key, e.value])), null, 2),
 };
 const baseCfg = { project_id: "p1", provider: "github", repo: "o/r", branch: "main", path_pattern: "locales/{locale}.json", direction: "both", token_ciphertext: "v1.x.y" };
 const project = { id: "p1", org_id: "org1", format: "json", source_locale: "en-US" };
