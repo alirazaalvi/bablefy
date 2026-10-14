@@ -51,7 +51,7 @@ The system SHALL support exactly six organization roles — Owner, Admin, Manage
 ### Requirement: TEN-4 Role permission matrix
 The system SHALL persist a per-organization permission matrix (`role_permissions`) mapping each role to each permission, seeded with defaults at organization creation, and SHALL evaluate server-side actions against it.
 
-The permission catalog SHALL be: `billing.manage`, `sso.manage`, `org.manage`, `projects.create`, `projects.configure`, `keys.manage`, `translations.edit`, `translations.approve`, `translations.ai`, `files.import`, `files.export`, `glossary.manage`, `audit.read`, `team.manage`. Defaults: Owner all; Admin all except `billing.manage`; Manager `projects.*`, `keys.manage`, `translations.*`, `files.*`, `glossary.manage`; Translator `translations.edit`, `translations.ai`, `files.export`; Reviewer `translations.approve`, `files.export`; Viewer `files.export`.
+The permission catalog SHALL be: `billing.manage`, `sso.manage`, `org.manage`, `projects.create`, `projects.configure`, `keys.manage`, `translations.edit`, `translations.approve`, `translations.ai`, `files.import`, `files.export`, `glossary.manage`, `audit.read`, `team.manage`. Defaults: Owner all; Admin all except `billing.manage` and `sso.manage` (owner-only, consistent with AUTH-7); Manager `projects.*`, `keys.manage`, `translations.*`, `files.*`, `glossary.manage`; Translator `translations.edit`, `translations.ai`, `files.export`; Reviewer `translations.approve`, `files.export`; Viewer `files.export`.
 
 #### Scenario: Defaults seeded
 - **WHEN** an organization is created

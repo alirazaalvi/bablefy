@@ -28,7 +28,7 @@ create or replace function public.default_role_permission(_role public.org_role,
 returns boolean language sql immutable as $$
   select case _role
     when 'owner' then true
-    when 'admin' then _perm <> 'billing.manage'
+    when 'admin' then _perm not in ('billing.manage', 'sso.manage')
     when 'manager' then _perm in ('projects.create','projects.configure','keys.manage','translations.edit','translations.approve','translations.ai','files.import','files.export','glossary.manage')
     when 'translator' then _perm in ('translations.edit','translations.ai','files.export')
     when 'reviewer' then _perm in ('translations.approve','files.export')

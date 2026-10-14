@@ -43,7 +43,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: AIW-1, AIW-3, AIW-4, AIW-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/workflows.test.ts`
-- [ ] 1.7 Platform migration: audit triggers + `audit_log`, `notifications` triggers, `search_workspace`, `api_keys`, `webhooks`, `webhook_deliveries`, `sso_connections`, `plan_limits` table with placeholder seeds, plan-limit triggers, dashboard aggregate functions
+- [x] 1.7 Platform migration: audit triggers + `audit_log`, `notifications` triggers, `search_workspace`, `api_keys`, `webhooks`, `webhook_deliveries`, `sso_connections`, `plan_limits` table with placeholder seeds, plan-limit triggers, dashboard aggregate functions
   - Requirements: OPS-1, OPS-2, OPS-3, OPS-4, OPS-5, OPS-7, AUTH-7, DASH-1, DASH-5
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/platform.test.ts`

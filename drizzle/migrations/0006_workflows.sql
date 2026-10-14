@@ -9,7 +9,7 @@ create table public.plan_limits (
   projects int not null
 );
 insert into public.plan_limits(plan, mt_credits, members, projects) values
-  ('Starter', 10000, 5, 3),
+  ('Starter', 10000, 10, 3),
   ('Growth', 100000, 25, 20),
   ('Enterprise', 1000000, 500, 1000);
 grant select on public.plan_limits to authenticated;
