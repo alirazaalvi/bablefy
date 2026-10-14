@@ -68,8 +68,16 @@ function createMock() {
     onAuthStateChange: vi.fn((_cb: unknown) => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
   };
 
+  const storageApi = {
+    upload: vi.fn(async (_path: string, _file: unknown, _opts?: unknown) => ({ data: { path: _path }, error: null as null | { message: string } })),
+    createSignedUrl: vi.fn(async (path: string, _ttl: number) => ({ data: { signedUrl: `https://storage.test/${path}?sig=1` } as { signedUrl: string } | null, error: null as null | { message: string } })),
+    remove: vi.fn(async (_paths: string[]) => ({ data: [], error: null as null | { message: string } })),
+  };
+  const buckets: string[] = [];
+
   const client = {
     auth,
+    storage: { from: (bucket: string) => (buckets.push(bucket), storageApi) },
     from: (table: string) => ({
       select: (cols?: string) => builder(table, "select", cols),
       insert: (payload: unknown) => builder(table, "insert", undefined, payload),
@@ -88,6 +96,8 @@ function createMock() {
   return {
     client,
     auth,
+    storage: storageApi,
+    buckets,
     calls,
     rpcCalls,
     onTable: (table: string, h: Handler<QueryCall>) => void tables.set(table, h),
@@ -98,6 +108,8 @@ function createMock() {
       calls.length = 0;
       rpcCalls.length = 0;
       for (const fn of Object.values(auth)) (fn as ReturnType<typeof vi.fn>).mockClear();
+      for (const fn of Object.values(storageApi)) (fn as ReturnType<typeof vi.fn>).mockClear();
+      buckets.length = 0;
     },
   };
 }
