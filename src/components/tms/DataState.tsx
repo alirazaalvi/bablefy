@@ -4,14 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface DataStateProps {
-  isLoading?: boolean;
-  error?: Error | null;
-  isEmpty?: boolean;
-  onRetry?: () => void;
-  emptyTitle?: string;
-  emptyDescription?: string;
+  isLoading?: boolean | undefined;
+  error?: Error | null | undefined;
+  isEmpty?: boolean | undefined;
+  onRetry?: (() => void) | undefined;
+  emptyTitle?: string | undefined;
+  emptyDescription?: string | undefined;
   /** Number of placeholder rows while loading. */
-  rows?: number;
+  rows?: number | undefined;
   children: ReactNode;
 }
 

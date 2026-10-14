@@ -147,15 +147,15 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: PRJ-1, PRJ-2
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/projects/__tests__/list-create.test.tsx`
-- [ ] 4.3 Project detail route: edit, archive/restore, typed-name delete
+- [x] 4.3 Project detail route: edit, archive/restore, typed-name delete
   - Requirements: PRJ-3, PRJ-4
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/projects/__tests__/detail.test.tsx`
-- [ ] 4.4 Locale management: add (backfill) and remove (confirm) target locales
+- [x] 4.4 Locale management: add (backfill) and remove (confirm) target locales
   - Requirements: PRJ-5
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/projects/__tests__/locales.test.tsx`
-- [ ] 4.5 Environment context (per-tenant persisted selection, included in query keys) and role-gated promote action
+- [x] 4.5 Environment context (per-tenant persisted selection, included in query keys) and role-gated promote action
   - Requirements: PRJ-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/projects/__tests__/environment.test.tsx`
