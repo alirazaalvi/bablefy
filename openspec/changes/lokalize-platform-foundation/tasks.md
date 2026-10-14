@@ -110,19 +110,19 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: TEN-2, TEN-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/auth/__tests__/first-run.test.tsx`
-- [ ] 3.3 Sign-up (confirmation), sign-in, Google sign-in and route guarding with return-to redirect
+- [x] 3.3 Sign-up (confirmation), sign-in, Google sign-in and route guarding with return-to redirect
   - Requirements: AUTH-1, AUTH-2, AUTH-3, AUTH-4
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/auth/__tests__/auth-flows.test.tsx`
-- [ ] 3.4 Forgot-password request (non-enumerating) and reset page with expired/used link handling
+- [x] 3.4 Forgot-password request (non-enumerating) and reset page with expired/used link handling
   - Requirements: AUTH-5
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/auth/__tests__/reset.test.tsx`
-- [ ] 3.5 Profile display-name edit and sign-out with cache clearing
+- [x] 3.5 Profile display-name edit and sign-out with cache clearing
   - Requirements: AUTH-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/auth/__tests__/profile.test.tsx`
-- [ ] 3.6 SSO sign-in entry: domain lookup, IdP redirect, require-SSO enforcement on password sign-in
+- [x] 3.6 SSO sign-in entry: domain lookup, IdP redirect, require-SSO enforcement on password sign-in
   - Requirements: AUTH-7
   - Owner: frontend-developer, backend-developer
   - Verification: `bun run test src/lib/auth/__tests__/sso.test.tsx`
