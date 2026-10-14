@@ -10,7 +10,15 @@ export const saveRepoTokenFn = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { encryptSecret } = await import("@/server/secrets/crypto");
     const { saveRepoToken } = await import("@/server/repo-sync/token");
-    return saveRepoToken({ supabase: context.supabase as never, admin: supabaseAdmin as never, userId: context.userId, encrypt: encryptSecret }, data);
+    return saveRepoToken(
+      {
+        supabase: context.supabase as never,
+        admin: supabaseAdmin as never,
+        userId: context.userId,
+        encrypt: encryptSecret,
+      },
+      data,
+    );
   });
 
 export const testRepoConnectionFn = createServerFn({ method: "POST" })
@@ -20,5 +28,13 @@ export const testRepoConnectionFn = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { decryptSecret } = await import("@/server/secrets/crypto");
     const { testRepoConnection } = await import("@/server/repo-sync/token");
-    return testRepoConnection({ supabase: context.supabase as never, admin: supabaseAdmin as never, userId: context.userId, decrypt: decryptSecret }, data);
+    return testRepoConnection(
+      {
+        supabase: context.supabase as never,
+        admin: supabaseAdmin as never,
+        userId: context.userId,
+        decrypt: decryptSecret,
+      },
+      data,
+    );
   });

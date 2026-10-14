@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseMock } from "@/test/helpers/supabase-mock";
 
-vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
+}));
 
 import {
   completePasswordReset,
@@ -33,7 +35,12 @@ describe("auth flows", () => {
     it("registers with an email redirect and asks for confirmation", async () => {
       const r = await signUpWithPassword("new@x.com", "password1");
       expect(r).toEqual({ ok: true });
-      expect(supabaseMock.auth.signUp).toHaveBeenCalledWith(expect.objectContaining({ email: "new@x.com", options: { emailRedirectTo: window.location.origin } }));
+      expect(supabaseMock.auth.signUp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: "new@x.com",
+          options: { emailRedirectTo: window.location.origin },
+        }),
+      );
     });
 
     it("rejects weak passwords before calling the backend", async () => {
@@ -43,7 +50,10 @@ describe("auth flows", () => {
     });
 
     it("does not reveal whether an email is registered", async () => {
-      supabaseMock.auth.signUp.mockResolvedValueOnce({ data: {}, error: { message: "User already registered" } });
+      supabaseMock.auth.signUp.mockResolvedValueOnce({
+        data: {},
+        error: { message: "User already registered" },
+      });
       const r = await signUpWithPassword("dup@x.com", "password1");
       expect(r).toEqual({ ok: true });
     });
@@ -55,20 +65,40 @@ describe("auth flows", () => {
     });
 
     it("maps wrong credentials to a generic message", async () => {
-      supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { message: "Invalid login credentials", code: "invalid_credentials" } });
-      expect(await signInWithPassword("a@x.com", "nope-nope")).toEqual({ ok: false, reason: "invalid", message: "Invalid email or password" });
+      supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({
+        data: {},
+        error: { message: "Invalid login credentials", code: "invalid_credentials" },
+      });
+      expect(await signInWithPassword("a@x.com", "nope-nope")).toEqual({
+        ok: false,
+        reason: "invalid",
+        message: "Invalid email or password",
+      });
     });
 
     it("reports unconfirmed accounts so a resend can be offered", async () => {
-      supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { message: "Email not confirmed", code: "email_not_confirmed" } });
-      expect(await signInWithPassword("a@x.com", "password1")).toMatchObject({ ok: false, reason: "unconfirmed" });
+      supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({
+        data: {},
+        error: { message: "Email not confirmed", code: "email_not_confirmed" },
+      });
+      expect(await signInWithPassword("a@x.com", "password1")).toMatchObject({
+        ok: false,
+        reason: "unconfirmed",
+      });
       expect((await resendConfirmation("a@x.com")).ok).toBe(true);
-      expect(supabaseMock.auth.resend).toHaveBeenCalledWith({ type: "signup", email: "a@x.com", options: { emailRedirectTo: window.location.origin } });
+      expect(supabaseMock.auth.resend).toHaveBeenCalledWith({
+        type: "signup",
+        email: "a@x.com",
+        options: { emailRedirectTo: window.location.origin },
+      });
     });
 
     it("refuses password sign-in when the organization requires SSO", async () => {
       supabaseMock.onRpc("password_signin_allowed", () => false);
-      expect(await signInWithPassword("a@acme.com", "password1")).toMatchObject({ ok: false, reason: "sso_required" });
+      expect(await signInWithPassword("a@acme.com", "password1")).toMatchObject({
+        ok: false,
+        reason: "sso_required",
+      });
       expect(supabaseMock.auth.signInWithPassword).not.toHaveBeenCalled();
     });
   });
@@ -87,8 +117,13 @@ describe("auth flows", () => {
   describe("password reset (AUTH-5)", () => {
     it("sends the reset email to the reset page and never reveals account existence", async () => {
       await requestPasswordReset("known@x.com");
-      expect(supabaseMock.auth.resetPasswordForEmail).toHaveBeenCalledWith("known@x.com", { redirectTo: `${window.location.origin}/reset-password` });
-      supabaseMock.auth.resetPasswordForEmail.mockResolvedValueOnce({ data: {}, error: { message: "User not found" } });
+      expect(supabaseMock.auth.resetPasswordForEmail).toHaveBeenCalledWith("known@x.com", {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      supabaseMock.auth.resetPasswordForEmail.mockResolvedValueOnce({
+        data: {},
+        error: { message: "User not found" },
+      });
       await expect(requestPasswordReset("ghost@x.com")).resolves.toBeUndefined();
     });
 
@@ -101,8 +136,14 @@ describe("auth flows", () => {
     it("rejects short passwords and surfaces expired links", async () => {
       expect(await completePasswordReset("short")).toMatchObject({ ok: false });
       expect(supabaseMock.auth.updateUser).not.toHaveBeenCalled();
-      supabaseMock.auth.updateUser.mockResolvedValueOnce({ data: {}, error: { message: "Auth session missing!" } });
-      expect(await completePasswordReset("long-enough")).toMatchObject({ ok: false, message: expect.stringMatching(/expired|invalid/i) });
+      supabaseMock.auth.updateUser.mockResolvedValueOnce({
+        data: {},
+        error: { message: "Auth session missing!" },
+      });
+      expect(await completePasswordReset("long-enough")).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(/expired|invalid/i),
+      });
     });
   });
 
@@ -120,11 +161,20 @@ describe("auth flows", () => {
 
   describe("SSO (AUTH-7)", () => {
     it("detects SSO domains and starts the IdP flow", async () => {
-      supabaseMock.onRpc("sso_lookup", () => [{ org_id: "o1", connection_id: "c1", protocol: "saml", require_sso: true }]);
-      expect(await lookupSso("p@acme.com")).toEqual({ orgId: "o1", protocol: "saml", requireSso: true });
+      supabaseMock.onRpc("sso_lookup", () => [
+        { org_id: "o1", connection_id: "c1", protocol: "saml", require_sso: true },
+      ]);
+      expect(await lookupSso("p@acme.com")).toEqual({
+        orgId: "o1",
+        protocol: "saml",
+        requireSso: true,
+      });
       const r = await startSso("p@acme.com");
       expect(r).toEqual({ ok: true, url: "https://idp.example.com/sso" });
-      expect(supabaseMock.auth.signInWithSSO).toHaveBeenCalledWith({ domain: "acme.com", options: { redirectTo: window.location.origin } });
+      expect(supabaseMock.auth.signInWithSSO).toHaveBeenCalledWith({
+        domain: "acme.com",
+        options: { redirectTo: window.location.origin },
+      });
     });
 
     it("returns null when no connection matches", async () => {

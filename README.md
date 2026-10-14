@@ -22,3 +22,33 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Architecture notes
+
+- Multi-tenant: every tenant table has `org_id` and RLS; permissions are enforced in SQL from the editable role matrix (`docs/adr/0001`). Vocabulary lives in `CONTEXT.md`.
+- Database migrations are in `drizzle/migrations/` (apply in order). `scripts/gen-types.sh` regenerates `src/integrations/supabase/types.ts` from them using a throwaway local Postgres.
+- Background work runs as job rows processed by authenticated worker endpoints (`docs/adr/0003`).
+
+## Tests
+
+```sh
+bun run test        # unit, component, server logic and database tests (needs a local PostgreSQL install, e.g. brew install postgresql@14; DB suites skip without it)
+bun run test:perf   # performance targets at 1M translations (several minutes)
+bun run lint
+```
+
+The database suites start a throwaway Postgres cluster automatically (`src/test/db/`), apply every migration to a template database and give each test file a private copy.
+
+## Server configuration
+
+Server-only environment variables (never exposed to the browser):
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_SERVICE_ROLE_KEY` | Admin client for jobs, secrets and webhooks |
+| `APP_ENCRYPTION_KEY` | Base64 32-byte key encrypting repository tokens, provider keys, SSO and trigger secrets |
+| `PLATFORM_AI_API_KEY` | Platform-managed Anthropic key used when an organization has no key of its own |
+| `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing |
+| `LOVABLE_CRON_SECRET` | Bearer secret for scheduler calls |
+
+Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.

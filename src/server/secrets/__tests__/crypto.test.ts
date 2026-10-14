@@ -19,10 +19,14 @@ describe("secret encryption", () => {
 
   it("fails clearly with the wrong key, a corrupt value, or a missing key", async () => {
     const ct = await encryptSecret("x", KEY);
-    await expect(decryptSecret(ct, Buffer.alloc(32, 9).toString("base64"))).rejects.toThrow(/decrypt/);
+    await expect(decryptSecret(ct, Buffer.alloc(32, 9).toString("base64"))).rejects.toThrow(
+      /decrypt/,
+    );
     await expect(decryptSecret("garbage", KEY)).rejects.toThrow(/format/);
     await expect(encryptSecret("x", undefined)).rejects.toThrow(/not configured/);
-    await expect(encryptSecret("x", Buffer.alloc(8).toString("base64"))).rejects.toThrow(/32 bytes/);
+    await expect(encryptSecret("x", Buffer.alloc(8).toString("base64"))).rejects.toThrow(
+      /32 bytes/,
+    );
   });
 
   it("masks to the last four characters", () => {

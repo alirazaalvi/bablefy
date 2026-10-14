@@ -11,10 +11,15 @@ export const Route = createFileRoute("/api/public/jobs/$kind")({
         if (denied) return denied;
         const { getJobHandler } = await import("@/server/jobs/registry");
         const handler = await getJobHandler(params.kind);
-        if (!handler) return Response.json({ error: `Unknown job kind: ${params.kind}` }, { status: 404 });
+        if (!handler)
+          return Response.json({ error: `Unknown job kind: ${params.kind}` }, { status: 404 });
         const { processJobs } = await import("@/server/jobs/runner");
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const summary = await processJobs({ admin: supabaseAdmin as never, kind: params.kind, handler });
+        const summary = await processJobs({
+          admin: supabaseAdmin as never,
+          kind: params.kind,
+          handler,
+        });
         return Response.json(summary);
       },
     },

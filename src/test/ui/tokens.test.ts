@@ -13,7 +13,8 @@ describe("design tokens", () => {
     expect(css).toMatch(/--primary: oklch\(0\.545 0\.087 212\)/);
     expect(css).toMatch(/--background: oklch\(0\.971/);
     expect(css).toMatch(/--foreground: oklch\(0\.278/);
-    for (const t of ["success", "warning", "danger", "ai"]) expect(css).toContain(`--color-${t}: var(--${t})`);
+    for (const t of ["success", "warning", "danger", "ai"])
+      expect(css).toContain(`--color-${t}: var(--${t})`);
   });
 
   it("uses Sora for headings, Manrope for body, JetBrains Mono for code at a 14px base", () => {

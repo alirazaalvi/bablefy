@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { DataState } from "@/components/tms/DataState";
 import { Pill } from "@/components/tms/status";
 import { tenantKey, useTenant, type OrgRole } from "@/lib/tenant";
@@ -20,22 +27,53 @@ import { saveProviderKeyFn, saveSsoSecretFn } from "@/lib/settings/settings.func
 
 const select = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
-function Section({ title, description, children, action }: { title: string; description?: string | undefined; children: React.ReactNode; action?: React.ReactNode }) {
+function Section({
+  title,
+  description,
+  children,
+  action,
+}: {
+  title: string;
+  description?: string | undefined;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
     <section className="mb-8">
-      <div className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-base font-semibold">{title}</h2>{description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}</div>{action}</div>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {action}
+      </div>
       <div className="panel divide-y divide-border">{children}</div>
     </section>
   );
 }
-const Row = ({ title, hint, children }: { title: string; hint?: string | undefined; children?: React.ReactNode }) => (
-  <div className="flex flex-wrap items-center justify-between gap-6 px-5 py-4"><div className="min-w-0"><div className="text-xs font-medium">{title}</div>{hint && <div className="text-xs text-muted-foreground">{hint}</div>}</div><div className="flex items-center gap-2">{children}</div></div>
+const Row = ({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string | undefined;
+  children?: React.ReactNode;
+}) => (
+  <div className="flex flex-wrap items-center justify-between gap-6 px-5 py-4">
+    <div className="min-w-0">
+      <div className="text-xs font-medium">{title}</div>
+      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+    </div>
+    <div className="flex items-center gap-2">{children}</div>
+  </div>
 );
 
 function useRefresh(...domains: string[]) {
   const qc = useQueryClient();
   const { current } = useTenant();
-  return () => Promise.all(domains.map((d) => qc.invalidateQueries({ queryKey: tenantKey(d, current!.id) })));
+  return () =>
+    Promise.all(domains.map((d) => qc.invalidateQueries({ queryKey: tenantKey(d, current!.id) })));
 }
 
 export function OrganizationSection() {
@@ -51,33 +89,111 @@ export function OrganizationSection() {
   const value = name ?? org.data?.name ?? "";
   const rename = useMutation({
     mutationFn: () => api.renameOrg(orgId, value),
-    onSuccess: async () => { setProblem(null); setName(null); await qc.invalidateQueries({ queryKey: ["tenants"] }); await qc.invalidateQueries({ queryKey: tenantKey("org", orgId) }); toast.success("Organization renamed"); },
+    onSuccess: async () => {
+      setProblem(null);
+      setName(null);
+      await qc.invalidateQueries({ queryKey: ["tenants"] });
+      await qc.invalidateQueries({ queryKey: tenantKey("org", orgId) });
+      toast.success("Organization renamed");
+    },
     onError: (e) => setProblem(errorMessage(e)),
   });
   const del = useMutation({
     mutationFn: () => api.deleteOrg(orgId, confirm),
-    onSuccess: () => { try { localStorage.removeItem("lokalize.currentTenant"); } catch { /* optional */ } toast.success("Organization deleted"); window.location.assign("/"); },
+    onSuccess: () => {
+      try {
+        localStorage.removeItem("lokalize.currentTenant");
+      } catch {
+        /* optional */
+      }
+      toast.success("Organization deleted");
+      window.location.assign("/");
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
     <Section title="Organization">
-      <DataState isLoading={org.isLoading} error={org.error as Error | null} onRetry={() => org.refetch()}>
+      <DataState
+        isLoading={org.isLoading}
+        error={org.error as Error | null}
+        onRetry={() => org.refetch()}
+      >
         <div className="px-5 py-4">
-          <form noValidate onSubmit={(e) => { e.preventDefault(); const p = api.validateOrgName(value); setProblem(p); if (!p) rename.mutate(); }} className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1.5"><Label htmlFor="org-name-edit">Organization name</Label><Input id="org-name-edit" disabled={!editable} value={value} onChange={(e) => setName(e.target.value)} className="w-72" /></div>
-            {editable && <Button type="submit" disabled={rename.isPending || value.trim() === org.data?.name}>Save name</Button>}
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              const p = api.validateOrgName(value);
+              setProblem(p);
+              if (!p) rename.mutate();
+            }}
+            className="flex flex-wrap items-end gap-3"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="org-name-edit">Organization name</Label>
+              <Input
+                id="org-name-edit"
+                disabled={!editable}
+                value={value}
+                onChange={(e) => setName(e.target.value)}
+                className="w-72"
+              />
+            </div>
+            {editable && (
+              <Button type="submit" disabled={rename.isPending || value.trim() === org.data?.name}>
+                Save name
+              </Button>
+            )}
           </form>
-          {problem && <p role="alert" className="mt-2 text-xs text-danger">{problem}</p>}
+          {problem && (
+            <p role="alert" className="mt-2 text-xs text-danger">
+              {problem}
+            </p>
+          )}
         </div>
-        <Row title="Data region" hint="Recorded when the organization was created and cannot be changed."><Pill>{org.data?.region}</Pill></Row>
-        <Row title="Plan" hint="Plan changes are handled by Lokalize."><Pill>{org.data?.plan}</Pill></Row>
-        {can(["owner"]) && <Row title="Delete organization" hint="Permanently removes all projects, translations, memory and files."><Button variant="destructive" onClick={() => setDeleting(true)}>Delete organization…</Button></Row>}
+        <Row
+          title="Data region"
+          hint="Recorded when the organization was created and cannot be changed."
+        >
+          <Pill>{org.data?.region}</Pill>
+        </Row>
+        <Row title="Plan" hint="Plan changes are handled by Lokalize.">
+          <Pill>{org.data?.plan}</Pill>
+        </Row>
+        {can(["owner"]) && (
+          <Row
+            title="Delete organization"
+            hint="Permanently removes all projects, translations, memory and files."
+          >
+            <Button variant="destructive" onClick={() => setDeleting(true)}>
+              Delete organization…
+            </Button>
+          </Row>
+        )}
       </DataState>
       <Dialog open={deleting} onOpenChange={setDeleting}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Delete {org.data?.name}?</DialogTitle><DialogDescription>Type the organization name to confirm. This cannot be undone.</DialogDescription></DialogHeader>
-          <Label htmlFor="org-del-confirm">Organization name</Label><Input id="org-del-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          <DialogFooter><Button variant="destructive" disabled={confirm !== org.data?.name || del.isPending} onClick={() => del.mutate()}>Delete permanently</Button></DialogFooter>
+          <DialogHeader>
+            <DialogTitle>Delete {org.data?.name}?</DialogTitle>
+            <DialogDescription>
+              Type the organization name to confirm. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <Label htmlFor="org-del-confirm">Organization name</Label>
+          <Input
+            id="org-del-confirm"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+          <DialogFooter>
+            <Button
+              variant="destructive"
+              disabled={confirm !== org.data?.name || del.isPending}
+              onClick={() => del.mutate()}
+            >
+              Delete permanently
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </Section>
@@ -87,20 +203,65 @@ export function OrganizationSection() {
 export function PlanUsageSection() {
   const { current } = useTenant();
   const orgId = current!.id;
-  const { data, isLoading, error, refetch } = useQuery({ queryKey: tenantKey("plan-usage", orgId, current!.plan), queryFn: () => api.fetchPlanUsage(orgId, current!.plan) });
-  const bar = (used: number, limit: number | null) => {
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: tenantKey("plan-usage", orgId, current!.plan),
+    queryFn: () => api.fetchPlanUsage(orgId, current!.plan),
+  });
+  const bar = (used: number, limit: number | null, label: string) => {
     const pct = api.percentUsed(used, limit);
-    return <div className="h-1.5 w-40 rounded-full bg-secondary" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className={cn("h-1.5 rounded-full", pct > 90 ? "bg-danger" : pct > 70 ? "bg-warning" : "bg-primary")} style={{ width: `${pct}%` }} /></div>;
+    return (
+      <div
+        className="h-1.5 w-40 rounded-full bg-secondary"
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className={cn(
+            "h-1.5 rounded-full",
+            pct > 90 ? "bg-danger" : pct > 70 ? "bg-warning" : "bg-primary",
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    );
   };
   return (
-    <Section title="Plan & usage" description="Limits reset on the first day of each month (UTC) for MT credits.">
+    <Section
+      title="Plan & usage"
+      description="Limits reset on the first day of each month (UTC) for MT credits."
+    >
       <DataState isLoading={isLoading} error={error as Error | null} onRetry={() => refetch()}>
-        {data && <>
-          <Row title="Plan"><Pill>{data.plan}</Pill></Row>
-          <Row title="MT credits this month" hint="1 credit per started 1,000 characters translated by the platform provider.">{bar(data.credits.used, data.credits.quota)}<span className="font-mono text-xs">{api.limitLabel(data.credits.used, data.credits.quota)}</span></Row>
-          <Row title="Members">{bar(data.members.used, data.members.limit)}<span className="font-mono text-xs">{api.limitLabel(data.members.used, data.members.limit)}</span></Row>
-          <Row title="Active projects">{bar(data.projects.used, data.projects.limit)}<span className="font-mono text-xs">{api.limitLabel(data.projects.used, data.projects.limit)}</span></Row>
-        </>}
+        {data && (
+          <>
+            <Row title="Plan">
+              <Pill>{data.plan}</Pill>
+            </Row>
+            <Row
+              title="MT credits this month"
+              hint="1 credit per started 1,000 characters translated by the platform provider."
+            >
+              {bar(data.credits.used, data.credits.quota, "MT credits used")}
+              <span className="font-mono text-xs">
+                {api.limitLabel(data.credits.used, data.credits.quota)}
+              </span>
+            </Row>
+            <Row title="Members">
+              {bar(data.members.used, data.members.limit, "Members used")}
+              <span className="font-mono text-xs">
+                {api.limitLabel(data.members.used, data.members.limit)}
+              </span>
+            </Row>
+            <Row title="Active projects">
+              {bar(data.projects.used, data.projects.limit, "Active projects used")}
+              <span className="font-mono text-xs">
+                {api.limitLabel(data.projects.used, data.projects.limit)}
+              </span>
+            </Row>
+          </>
+        )}
       </DataState>
     </Section>
   );
@@ -117,41 +278,189 @@ export function SsoSection() {
   const [secret, setSecret] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const c = sso.data;
-  const f: api.SsoInput = form ?? { protocol: c?.protocol ?? "saml", domains: c?.domains.join(", ") ?? "", metadataUrl: c?.metadata_url ?? "", issuer: c?.issuer ?? "", clientId: c?.client_id ?? "", defaultRole: c?.default_role ?? "viewer", requireSso: c?.require_sso ?? false, enabled: c?.enabled ?? true };
+  const f: api.SsoInput = form ?? {
+    protocol: c?.protocol ?? "saml",
+    domains: c?.domains.join(", ") ?? "",
+    metadataUrl: c?.metadata_url ?? "",
+    issuer: c?.issuer ?? "",
+    clientId: c?.client_id ?? "",
+    defaultRole: c?.default_role ?? "viewer",
+    requireSso: c?.require_sso ?? false,
+    enabled: c?.enabled ?? true,
+  };
   const set = (p: Partial<api.SsoInput>) => setForm({ ...f, ...p });
   const save = useMutation({
-    mutationFn: async () => { await api.saveSso(orgId, f); if (f.protocol === "oidc" && secret.trim()) await saveSsoSecretFn({ data: { orgId, secret } }); },
-    onSuccess: async () => { setProblem(null); setSecret(""); setForm(null); await refresh(); toast.success("Single sign-on saved"); },
+    mutationFn: async () => {
+      await api.saveSso(orgId, f);
+      if (f.protocol === "oidc" && secret.trim())
+        await saveSsoSecretFn({ data: { orgId, secret } });
+    },
+    onSuccess: async () => {
+      setProblem(null);
+      setSecret("");
+      setForm(null);
+      await refresh();
+      toast.success("Single sign-on saved");
+    },
     onError: (e) => setProblem(errorMessage(e)),
   });
-  const remove = useMutation({ mutationFn: () => api.deleteSso(c!.id), onSuccess: async () => { await refresh(); toast.success("Single sign-on removed"); }, onError: (e) => toast.error(errorMessage(e)) });
+  const remove = useMutation({
+    mutationFn: () => api.deleteSso(c!.id),
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Single sign-on removed");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   return (
-    <Section title="Single sign-on" description="SAML or OIDC for your email domains. Available on the Enterprise plan.">
-      <DataState isLoading={sso.isLoading} error={sso.error as Error | null} onRetry={() => sso.refetch()}>
+    <Section
+      title="Single sign-on"
+      description="SAML or OIDC for your email domains. Available on the Enterprise plan."
+    >
+      <DataState
+        isLoading={sso.isLoading}
+        error={sso.error as Error | null}
+        onRetry={() => sso.refetch()}
+      >
         {!canManage ? (
-          <Row title={c ? `SSO is ${c.enabled ? "enabled" : "disabled"} for ${c.domains.join(", ")}` : "SSO is not configured"} hint="Only the owner can change single sign-on." />
+          <Row
+            title={
+              c
+                ? `SSO is ${c.enabled ? "enabled" : "disabled"} for ${c.domains.join(", ")}`
+                : "SSO is not configured"
+            }
+            hint="Only the owner can change single sign-on."
+          />
         ) : !enterprise ? (
-          <Row title="Single sign-on requires the Enterprise plan" hint="Contact Lokalize to upgrade this organization." />
+          <Row
+            title="Single sign-on requires the Enterprise plan"
+            hint="Contact Lokalize to upgrade this organization."
+          />
         ) : (
-          <form noValidate className="grid gap-4 p-5 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const p = api.validateSso(f); setProblem(p); if (!p) save.mutate(); }}>
-            <div className="space-y-1.5"><Label htmlFor="sso-protocol">Protocol</Label>
-              <select id="sso-protocol" className={cn(select, "w-full")} value={f.protocol} onChange={(e) => set({ protocol: e.target.value as "saml" | "oidc" })}><option value="saml">SAML</option><option value="oidc">OIDC</option></select></div>
-            <div className="space-y-1.5"><Label htmlFor="sso-domains">Email domains</Label><Input id="sso-domains" placeholder="acme.com, acme.io" value={f.domains} onChange={(e) => set({ domains: e.target.value })} /></div>
-            {f.protocol === "saml" ? (
-              <div className="space-y-1.5 md:col-span-2"><Label htmlFor="sso-meta">Identity provider metadata URL</Label><Input id="sso-meta" value={f.metadataUrl} onChange={(e) => set({ metadataUrl: e.target.value })} /></div>
-            ) : <>
-              <div className="space-y-1.5"><Label htmlFor="sso-issuer">Issuer URL</Label><Input id="sso-issuer" value={f.issuer} onChange={(e) => set({ issuer: e.target.value })} /></div>
-              <div className="space-y-1.5"><Label htmlFor="sso-client">Client ID</Label><Input id="sso-client" value={f.clientId} onChange={(e) => set({ clientId: e.target.value })} /></div>
-              <div className="space-y-1.5 md:col-span-2"><Label htmlFor="sso-secret">Client secret</Label><Input id="sso-secret" type="password" autoComplete="off" placeholder={c ? "Leave blank to keep the stored secret" : ""} value={secret} onChange={(e) => setSecret(e.target.value)} /></div>
-            </>}
-            <div className="space-y-1.5"><Label htmlFor="sso-role">Role for new SSO members</Label>
-              <select id="sso-role" className={cn(select, "w-full")} value={f.defaultRole} onChange={(e) => set({ defaultRole: e.target.value as OrgRole })}>{ROLES.filter((r) => r !== "owner").map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</select></div>
-            <div className="flex flex-col justify-end gap-2 text-sm">
-              <label className="flex items-center gap-2"><Switch checked={f.requireSso} onCheckedChange={(v) => set({ requireSso: v })} aria-label="Require SSO" />Require SSO (disables password sign-in for these domains)</label>
-              <label className="flex items-center gap-2"><Switch checked={f.enabled} onCheckedChange={(v) => set({ enabled: v })} aria-label="Enabled" />Enabled</label>
+          <form
+            noValidate
+            className="grid gap-4 p-5 md:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const p = api.validateSso(f);
+              setProblem(p);
+              if (!p) save.mutate();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="sso-protocol">Protocol</Label>
+              <select
+                id="sso-protocol"
+                className={cn(select, "w-full")}
+                value={f.protocol}
+                onChange={(e) => set({ protocol: e.target.value as "saml" | "oidc" })}
+              >
+                <option value="saml">SAML</option>
+                <option value="oidc">OIDC</option>
+              </select>
             </div>
-            {problem && <p role="alert" className="text-xs text-danger md:col-span-2">{problem}</p>}
-            <div className="flex gap-2 md:col-span-2"><Button type="submit" disabled={save.isPending}>Save single sign-on</Button>{c && <Button type="button" variant="outline" disabled={remove.isPending} onClick={() => remove.mutate()}>Remove</Button>}</div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sso-domains">Email domains</Label>
+              <Input
+                id="sso-domains"
+                placeholder="acme.com, acme.io"
+                value={f.domains}
+                onChange={(e) => set({ domains: e.target.value })}
+              />
+            </div>
+            {f.protocol === "saml" ? (
+              <div className="space-y-1.5 md:col-span-2">
+                <Label htmlFor="sso-meta">Identity provider metadata URL</Label>
+                <Input
+                  id="sso-meta"
+                  value={f.metadataUrl}
+                  onChange={(e) => set({ metadataUrl: e.target.value })}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="sso-issuer">Issuer URL</Label>
+                  <Input
+                    id="sso-issuer"
+                    value={f.issuer}
+                    onChange={(e) => set({ issuer: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="sso-client">Client ID</Label>
+                  <Input
+                    id="sso-client"
+                    value={f.clientId}
+                    onChange={(e) => set({ clientId: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5 md:col-span-2">
+                  <Label htmlFor="sso-secret">Client secret</Label>
+                  <Input
+                    id="sso-secret"
+                    type="password"
+                    autoComplete="off"
+                    placeholder={c ? "Leave blank to keep the stored secret" : ""}
+                    value={secret}
+                    onChange={(e) => setSecret(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="sso-role">Role for new SSO members</Label>
+              <select
+                id="sso-role"
+                className={cn(select, "w-full")}
+                value={f.defaultRole}
+                onChange={(e) => set({ defaultRole: e.target.value as OrgRole })}
+              >
+                {ROLES.filter((r) => r !== "owner").map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col justify-end gap-2 text-sm">
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={f.requireSso}
+                  onCheckedChange={(v) => set({ requireSso: v })}
+                  aria-label="Require SSO"
+                />
+                Require SSO (disables password sign-in for these domains)
+              </label>
+              <label className="flex items-center gap-2">
+                <Switch
+                  checked={f.enabled}
+                  onCheckedChange={(v) => set({ enabled: v })}
+                  aria-label="Enabled"
+                />
+                Enabled
+              </label>
+            </div>
+            {problem && (
+              <p role="alert" className="text-xs text-danger md:col-span-2">
+                {problem}
+              </p>
+            )}
+            <div className="flex gap-2 md:col-span-2">
+              <Button type="submit" disabled={save.isPending}>
+                Save single sign-on
+              </Button>
+              {c && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate()}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
           </form>
         )}
       </DataState>
@@ -165,47 +474,187 @@ export function ProvidersSection() {
   const { current, hasPermission } = useTenant();
   const orgId = current!.id;
   const refresh = useRefresh("providers", "mt-model");
-  const model = useQuery({ queryKey: tenantKey("mt-model", orgId), queryFn: () => api.fetchDefaultModel(orgId) });
-  const providers = useQuery({ queryKey: tenantKey("providers", orgId), queryFn: () => api.fetchProviders(orgId) });
+  const model = useQuery({
+    queryKey: tenantKey("mt-model", orgId),
+    queryFn: () => api.fetchDefaultModel(orgId),
+  });
+  const providers = useQuery({
+    queryKey: tenantKey("providers", orgId),
+    queryFn: () => api.fetchProviders(orgId),
+  });
   const canManage = hasPermission("org.manage");
   const enterprise = current!.plan === "Enterprise";
-  const [add, setAdd] = useState({ provider: "anthropic" as "anthropic" | "openai" | "deepl" | "google", model: "", key: "", makeDefault: true });
+  const [add, setAdd] = useState({
+    provider: "anthropic" as "anthropic" | "openai" | "deepl" | "google",
+    model: "",
+    key: "",
+    makeDefault: true,
+  });
   const [problem, setProblem] = useState<string | null>(null);
-  const saveModel = useMutation({ mutationFn: (m: string) => api.saveDefaultModel(orgId, m), onSuccess: async () => { await refresh(); toast.success("Default model saved"); }, onError: (e) => toast.error(errorMessage(e)) });
+  const saveModel = useMutation({
+    mutationFn: (m: string) => api.saveDefaultModel(orgId, m),
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Default model saved");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const saveKey = useMutation({
     mutationFn: () => saveProviderKeyFn({ data: { orgId, ...add } }),
-    onSuccess: async (r) => { setAdd({ ...add, key: "" }); setProblem(null); await refresh(); if (r.enabled) toast.success("Provider key saved"); else toast.error(r.error ?? "The provider rejected the key; it was saved disabled."); },
+    onSuccess: async (r) => {
+      setAdd({ ...add, key: "" });
+      setProblem(null);
+      await refresh();
+      if (r.enabled) toast.success("Provider key saved");
+      else toast.error(r.error ?? "The provider rejected the key; it was saved disabled.");
+    },
     onError: (e) => setProblem(errorMessage(e)),
   });
-  const update = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof api.updateProvider>[1] }) => api.updateProvider(id, patch), onSuccess: refresh, onError: (e) => toast.error(errorMessage(e)) });
-  const remove = useMutation({ mutationFn: api.deleteProvider, onSuccess: refresh, onError: (e) => toast.error(errorMessage(e)) });
+  const update = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof api.updateProvider>[1] }) =>
+      api.updateProvider(id, patch),
+    onSuccess: refresh,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: api.deleteProvider,
+    onSuccess: refresh,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const using = providers.data?.find((p) => p.is_default && p.enabled);
   return (
-    <Section title="Machine translation" description="The platform provider is used unless your organization adds its own key.">
-      <Row title="Default model" hint={using ? `Using your ${using.provider} key (not metered).` : "Using the platform provider (metered against your MT credits)."}>
-        <select aria-label="Default model" className={select} disabled={!canManage} value={model.data ?? ""} onChange={(e) => saveModel.mutate(e.target.value)}>{[...new Set([model.data ?? "", ...MODELS])].filter(Boolean).map((m) => <option key={m}>{m}</option>)}</select>
+    <Section
+      title="Machine translation"
+      description="The platform provider is used unless your organization adds its own key."
+    >
+      <Row
+        title="Default model"
+        hint={
+          using
+            ? `Using your ${using.provider} key (not metered).`
+            : "Using the platform provider (metered against your MT credits)."
+        }
+      >
+        <select
+          aria-label="Default model"
+          className={select}
+          disabled={!canManage}
+          value={model.data ?? ""}
+          onChange={(e) => saveModel.mutate(e.target.value)}
+        >
+          {[...new Set([model.data ?? "", ...MODELS])].filter(Boolean).map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
       </Row>
       <DataState isLoading={providers.isLoading} error={providers.error as Error | null}>
         {(providers.data ?? []).map((p) => (
-          <Row key={p.id} title={`${p.provider} · ${p.model || "default model"}`} hint={p.last_error ?? (p.secret_last4 ? `Key ending in ${p.secret_last4}` : undefined)}>
-            {p.is_default && <Pill>default</Pill>}{!p.enabled && <Pill>disabled</Pill>}
-            {canManage && <>
-              <Switch aria-label={`Enable ${p.provider}`} checked={p.enabled} onCheckedChange={(v) => update.mutate({ id: p.id, patch: { enabled: v, ...(v ? {} : { is_default: false }) } })} />
-              {!p.is_default && p.enabled && <Button variant="ghost" size="sm" onClick={() => update.mutate({ id: p.id, patch: { is_default: true } })}>Make default</Button>}
-              <Button variant="ghost" size="sm" aria-label={`Remove ${p.provider}`} onClick={() => remove.mutate(p.id)}>Remove</Button>
-            </>}
+          <Row
+            key={p.id}
+            title={`${p.provider} · ${p.model || "default model"}`}
+            hint={p.last_error ?? (p.secret_last4 ? `Key ending in ${p.secret_last4}` : undefined)}
+          >
+            {p.is_default && <Pill>default</Pill>}
+            {!p.enabled && <Pill>disabled</Pill>}
+            {canManage && (
+              <>
+                <Switch
+                  aria-label={`Enable ${p.provider}`}
+                  checked={p.enabled}
+                  onCheckedChange={(v) =>
+                    update.mutate({
+                      id: p.id,
+                      patch: { enabled: v, ...(v ? {} : { is_default: false }) },
+                    })
+                  }
+                />
+                {!p.is_default && p.enabled && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => update.mutate({ id: p.id, patch: { is_default: true } })}
+                  >
+                    Make default
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Remove ${p.provider}`}
+                  onClick={() => remove.mutate(p.id)}
+                >
+                  Remove
+                </Button>
+              </>
+            )}
           </Row>
         ))}
       </DataState>
-      {canManage && (enterprise ? (
-        <form noValidate className="grid gap-3 p-5 md:grid-cols-4" onSubmit={(e) => { e.preventDefault(); if (add.key.trim().length < 8) { setProblem("That key looks too short."); return; } saveKey.mutate(); }}>
-          <div className="space-y-1.5"><Label htmlFor="pk-provider">Provider</Label><select id="pk-provider" className={cn(select, "w-full")} value={add.provider} onChange={(e) => setAdd({ ...add, provider: e.target.value as typeof add.provider })}>{["anthropic", "openai", "deepl", "google"].map((p) => <option key={p}>{p}</option>)}</select></div>
-          <div className="space-y-1.5"><Label htmlFor="pk-model">Model</Label><Input id="pk-model" value={add.model} onChange={(e) => setAdd({ ...add, model: e.target.value })} /></div>
-          <div className="space-y-1.5 md:col-span-2"><Label htmlFor="pk-key">API key</Label><Input id="pk-key" type="password" autoComplete="off" placeholder="Stored encrypted; never shown again" value={add.key} onChange={(e) => setAdd({ ...add, key: e.target.value })} /></div>
-          {problem && <p role="alert" className="text-xs text-danger md:col-span-4">{problem}</p>}
-          <div className="md:col-span-4"><Button type="submit" disabled={saveKey.isPending}>Save provider key</Button></div>
-        </form>
-      ) : <Row title="Use your own provider key" hint="Organization keys are available on the Enterprise plan." />)}
+      {canManage &&
+        (enterprise ? (
+          <form
+            noValidate
+            className="grid gap-3 p-5 md:grid-cols-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (add.key.trim().length < 8) {
+                setProblem("That key looks too short.");
+                return;
+              }
+              saveKey.mutate();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="pk-provider">Provider</Label>
+              <select
+                id="pk-provider"
+                className={cn(select, "w-full")}
+                value={add.provider}
+                onChange={(e) =>
+                  setAdd({ ...add, provider: e.target.value as typeof add.provider })
+                }
+              >
+                {["anthropic", "openai", "deepl", "google"].map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pk-model">Model</Label>
+              <Input
+                id="pk-model"
+                value={add.model}
+                onChange={(e) => setAdd({ ...add, model: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="pk-key">API key</Label>
+              <Input
+                id="pk-key"
+                type="password"
+                autoComplete="off"
+                placeholder="Stored encrypted; never shown again"
+                value={add.key}
+                onChange={(e) => setAdd({ ...add, key: e.target.value })}
+              />
+            </div>
+            {problem && (
+              <p role="alert" className="text-xs text-danger md:col-span-4">
+                {problem}
+              </p>
+            )}
+            <div className="md:col-span-4">
+              <Button type="submit" disabled={saveKey.isPending}>
+                Save provider key
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <Row
+            title="Use your own provider key"
+            hint="Organization keys are available on the Enterprise plan."
+          />
+        ))}
     </Section>
   );
 }
@@ -214,7 +663,10 @@ export function ApiKeysSection() {
   const { current, hasPermission } = useTenant();
   const orgId = current!.id;
   const refresh = useRefresh("api-keys");
-  const keys = useQuery({ queryKey: tenantKey("api-keys", orgId), queryFn: () => api.fetchApiKeys(orgId) });
+  const keys = useQuery({
+    queryKey: tenantKey("api-keys", orgId),
+    queryFn: () => api.fetchApiKeys(orgId),
+  });
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>(["read"]);
@@ -222,33 +674,139 @@ export function ApiKeysSection() {
   const [problem, setProblem] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: () => api.createApiKey(orgId, name, scopes),
-    onSuccess: async (r) => { setShown(r.key); setProblem(null); await refresh(); },
+    onSuccess: async (r) => {
+      setShown(r.key);
+      setProblem(null);
+      await refresh();
+    },
     onError: (e) => setProblem(errorMessage(e)),
   });
-  const revoke = useMutation({ mutationFn: api.revokeApiKey, onSuccess: async () => { await refresh(); toast.success("API key revoked"); }, onError: (e) => toast.error(errorMessage(e)) });
+  const revoke = useMutation({
+    mutationFn: api.revokeApiKey,
+    onSuccess: async () => {
+      await refresh();
+      toast.success("API key revoked");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const canManage = hasPermission("org.manage");
-  const close = () => { setCreating(false); setShown(null); setName(""); setScopes(["read"]); setProblem(null); };
+  const close = () => {
+    setCreating(false);
+    setShown(null);
+    setName("");
+    setScopes(["read"]);
+    setProblem(null);
+  };
   if (!canManage) return null;
   return (
-    <Section title="API keys" description="Keys act within this organization only. The full key is shown once." action={<Button variant="outline" onClick={() => setCreating(true)}>Create API key</Button>}>
-      <DataState isLoading={keys.isLoading} error={keys.error as Error | null} isEmpty={(keys.data?.length ?? 0) === 0} emptyTitle="No API keys yet">
+    <Section
+      title="API keys"
+      description="Keys act within this organization only. The full key is shown once."
+      action={
+        <Button variant="outline" onClick={() => setCreating(true)}>
+          Create API key
+        </Button>
+      }
+    >
+      <DataState
+        isLoading={keys.isLoading}
+        error={keys.error as Error | null}
+        isEmpty={(keys.data?.length ?? 0) === 0}
+        emptyTitle="No API keys yet"
+      >
         {(keys.data ?? []).map((k) => (
-          <Row key={k.id} title={k.name} hint={`lk_${k.prefix}… · ${k.scopes.join(", ")} · last used ${relativeTime(k.last_used_at)}`}>
-            {k.revoked_at ? <Pill>revoked</Pill> : <Button variant="ghost" size="sm" aria-label={`Revoke ${k.name}`} onClick={() => revoke.mutate(k.id)}>Revoke</Button>}
+          <Row
+            key={k.id}
+            title={k.name}
+            hint={`lk_${k.prefix}… · ${k.scopes.join(", ")} · last used ${relativeTime(k.last_used_at)}`}
+          >
+            {k.revoked_at ? (
+              <Pill>revoked</Pill>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Revoke ${k.name}`}
+                onClick={() => revoke.mutate(k.id)}
+              >
+                Revoke
+              </Button>
+            )}
           </Row>
         ))}
       </DataState>
       <Dialog open={creating} onOpenChange={(o) => !o && close()}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{shown ? "Copy your API key" : "Create API key"}</DialogTitle><DialogDescription>{shown ? "This is the only time the key is shown. Store it somewhere safe." : "Read keys can list data; write keys can also change it."}</DialogDescription></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{shown ? "Copy your API key" : "Create API key"}</DialogTitle>
+            <DialogDescription>
+              {shown
+                ? "This is the only time the key is shown. Store it somewhere safe."
+                : "Read keys can list data; write keys can also change it."}
+            </DialogDescription>
+          </DialogHeader>
           {shown ? (
-            <div className="flex gap-2"><Input readOnly aria-label="API key" value={shown} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" /><Button type="button" variant="outline" aria-label="Copy key" onClick={() => navigator.clipboard?.writeText(shown).then(() => toast.success("Copied"))}><Copy /></Button></div>
+            <div className="flex gap-2">
+              <Input
+                readOnly
+                aria-label="API key"
+                value={shown}
+                onFocus={(e) => e.currentTarget.select()}
+                className="font-mono text-xs"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Copy key"
+                onClick={() =>
+                  navigator.clipboard?.writeText(shown).then(() => toast.success("Copied"))
+                }
+              >
+                <Copy />
+              </Button>
+            </div>
           ) : (
-            <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-              <div className="space-y-1.5"><Label htmlFor="ak-name2">Name</Label><Input id="ak-name2" placeholder="CI pipeline" value={name} onChange={(e) => setName(e.target.value)} /></div>
-              <fieldset className="flex gap-4 text-sm">{["read", "write"].map((s) => <label key={s} className="flex items-center gap-2"><input type="checkbox" checked={scopes.includes(s)} onChange={(e) => setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))} />{s}</label>)}</fieldset>
-              {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
-              <DialogFooter><Button type="submit" disabled={create.isPending}>Create key</Button></DialogFooter>
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                create.mutate();
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="ak-name2">Name</Label>
+                <Input
+                  id="ak-name2"
+                  placeholder="CI pipeline"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <fieldset className="flex gap-4 text-sm">
+                {["read", "write"].map((s) => (
+                  <label key={s} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={scopes.includes(s)}
+                      onChange={(e) =>
+                        setScopes(e.target.checked ? [...scopes, s] : scopes.filter((x) => x !== s))
+                      }
+                    />
+                    {s}
+                  </label>
+                ))}
+              </fieldset>
+              {problem && (
+                <p role="alert" className="text-xs text-danger">
+                  {problem}
+                </p>
+              )}
+              <DialogFooter>
+                <Button type="submit" disabled={create.isPending}>
+                  Create key
+                </Button>
+              </DialogFooter>
             </form>
           )}
         </DialogContent>
@@ -261,36 +819,143 @@ export function WebhooksSection() {
   const { current, hasPermission } = useTenant();
   const orgId = current!.id;
   const refresh = useRefresh("webhooks");
-  const hooks = useQuery({ queryKey: tenantKey("webhooks", orgId), queryFn: () => api.fetchWebhooks(orgId) });
+  const hooks = useQuery({
+    queryKey: tenantKey("webhooks", orgId),
+    queryFn: () => api.fetchWebhooks(orgId),
+  });
   const [creating, setCreating] = useState(false);
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["translation.approved"]);
   const [secret, setSecret] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const create = useMutation({ mutationFn: () => api.createWebhook(orgId, url, events), onSuccess: async (r) => { setSecret(r.secret); setProblem(null); await refresh(); }, onError: (e) => setProblem(errorMessage(e)) });
-  const toggle = useMutation({ mutationFn: ({ id, v }: { id: string; v: boolean }) => api.setWebhookEnabled(id, v), onSuccess: refresh, onError: (e) => toast.error(errorMessage(e)) });
-  const remove = useMutation({ mutationFn: api.deleteWebhook, onSuccess: async () => { await refresh(); toast.success("Webhook deleted"); }, onError: (e) => toast.error(errorMessage(e)) });
-  const close = () => { setCreating(false); setSecret(null); setUrl(""); setEvents(["translation.approved"]); setProblem(null); };
+  const create = useMutation({
+    mutationFn: () => api.createWebhook(orgId, url, events),
+    onSuccess: async (r) => {
+      setSecret(r.secret);
+      setProblem(null);
+      await refresh();
+    },
+    onError: (e) => setProblem(errorMessage(e)),
+  });
+  const toggle = useMutation({
+    mutationFn: ({ id, v }: { id: string; v: boolean }) => api.setWebhookEnabled(id, v),
+    onSuccess: refresh,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: api.deleteWebhook,
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Webhook deleted");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const close = () => {
+    setCreating(false);
+    setSecret(null);
+    setUrl("");
+    setEvents(["translation.approved"]);
+    setProblem(null);
+  };
   if (!hasPermission("org.manage")) return null;
   return (
-    <Section title="Webhooks" description="Signed HTTPS callbacks (X-Lokalize-Signature, HMAC-SHA256). Failed deliveries retry up to 5 times." action={<Button variant="outline" onClick={() => setCreating(true)}>Add webhook</Button>}>
-      <DataState isLoading={hooks.isLoading} error={hooks.error as Error | null} isEmpty={(hooks.data?.length ?? 0) === 0} emptyTitle="No webhooks yet">
+    <Section
+      title="Webhooks"
+      description="Signed HTTPS callbacks (X-Lokalize-Signature, HMAC-SHA256). Failed deliveries retry up to 5 times."
+      action={
+        <Button variant="outline" onClick={() => setCreating(true)}>
+          Add webhook
+        </Button>
+      }
+    >
+      <DataState
+        isLoading={hooks.isLoading}
+        error={hooks.error as Error | null}
+        isEmpty={(hooks.data?.length ?? 0) === 0}
+        emptyTitle="No webhooks yet"
+      >
         {(hooks.data ?? []).map((h) => (
           <Row key={h.id} title={h.url} hint={h.events.join(", ")}>
-            <Switch aria-label={`Enable ${h.url}`} checked={h.enabled} onCheckedChange={(v) => toggle.mutate({ id: h.id, v })} />
-            <Button variant="ghost" size="sm" aria-label={`Delete ${h.url}`} onClick={() => remove.mutate(h.id)}>Delete</Button>
+            <Switch
+              aria-label={`Enable ${h.url}`}
+              checked={h.enabled}
+              onCheckedChange={(v) => toggle.mutate({ id: h.id, v })}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Delete ${h.url}`}
+              onClick={() => remove.mutate(h.id)}
+            >
+              Delete
+            </Button>
           </Row>
         ))}
       </DataState>
       <Dialog open={creating} onOpenChange={(o) => !o && close()}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{secret ? "Copy the signing secret" : "Add webhook"}</DialogTitle><DialogDescription>{secret ? "Use it to verify the X-Lokalize-Signature header. It is only shown now." : "Endpoints must be public https URLs."}</DialogDescription></DialogHeader>
-          {secret ? <Input readOnly aria-label="Signing secret" value={secret} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" /> : (
-            <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); const p = api.validateWebhookUrl(url); if (p) setProblem(p); else create.mutate(); }}>
-              <div className="space-y-1.5"><Label htmlFor="wh-url">Endpoint URL</Label><Input id="wh-url" placeholder="https://example.com/hooks/lokalize" value={url} onChange={(e) => setUrl(e.target.value)} /></div>
-              <fieldset className="space-y-1 text-sm">{api.WEBHOOK_EVENTS.map((ev) => <label key={ev} className="flex items-center gap-2"><input type="checkbox" checked={events.includes(ev)} onChange={(e) => setEvents(e.target.checked ? [...events, ev] : events.filter((x) => x !== ev))} />{ev}</label>)}</fieldset>
-              {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
-              <DialogFooter><Button type="submit" disabled={create.isPending}>Add webhook</Button></DialogFooter>
+          <DialogHeader>
+            <DialogTitle>{secret ? "Copy the signing secret" : "Add webhook"}</DialogTitle>
+            <DialogDescription>
+              {secret
+                ? "Use it to verify the X-Lokalize-Signature header. It is only shown now."
+                : "Endpoints must be public https URLs."}
+            </DialogDescription>
+          </DialogHeader>
+          {secret ? (
+            <Input
+              readOnly
+              aria-label="Signing secret"
+              value={secret}
+              onFocus={(e) => e.currentTarget.select()}
+              className="font-mono text-xs"
+            />
+          ) : (
+            <form
+              noValidate
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const p = api.validateWebhookUrl(url);
+                if (p) setProblem(p);
+                else create.mutate();
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="wh-url">Endpoint URL</Label>
+                <Input
+                  id="wh-url"
+                  placeholder="https://example.com/hooks/lokalize"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                />
+              </div>
+              <fieldset className="space-y-1 text-sm">
+                {api.WEBHOOK_EVENTS.map((ev) => (
+                  <label key={ev} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={events.includes(ev)}
+                      onChange={(e) =>
+                        setEvents(
+                          e.target.checked ? [...events, ev] : events.filter((x) => x !== ev),
+                        )
+                      }
+                    />
+                    {ev}
+                  </label>
+                ))}
+              </fieldset>
+              {problem && (
+                <p role="alert" className="text-xs text-danger">
+                  {problem}
+                </p>
+              )}
+              <DialogFooter>
+                <Button type="submit" disabled={create.isPending}>
+                  Add webhook
+                </Button>
+              </DialogFooter>
             </form>
           )}
         </DialogContent>
@@ -305,32 +970,115 @@ export function AuditSection() {
   const [filter, setFilter] = useState<api.AuditFilter>({});
   const [pages, setPages] = useState<api.AuditRow[][]>([]);
   const canRead = hasPermission("audit.read");
-  const members = useQuery({ queryKey: tenantKey("members", orgId), queryFn: () => fetchMembers(orgId), enabled: canRead });
-  const first = useQuery({ queryKey: tenantKey("audit", orgId, JSON.stringify(filter)), enabled: canRead, queryFn: async () => { setPages([]); return api.fetchAudit(orgId, filter); } });
-  const more = useMutation({ mutationFn: (before: number) => api.fetchAudit(orgId, filter, before), onSuccess: (p) => setPages((x) => [...x, p]), onError: (e) => toast.error(errorMessage(e)) });
+  const members = useQuery({
+    queryKey: tenantKey("members", orgId),
+    queryFn: () => fetchMembers(orgId),
+    enabled: canRead,
+  });
+  const first = useQuery({
+    queryKey: tenantKey("audit", orgId, JSON.stringify(filter)),
+    enabled: canRead,
+    queryFn: async () => {
+      setPages([]);
+      return api.fetchAudit(orgId, filter);
+    },
+  });
+  const more = useMutation({
+    mutationFn: (before: number) => api.fetchAudit(orgId, filter, before),
+    onSuccess: (p) => setPages((x) => [...x, p]),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const rows = [...(first.data ?? []), ...pages.flat()];
-  const name = (id: string | null) => (id ? members.data?.find((m) => m.user_id === id)?.display_name ?? members.data?.find((m) => m.user_id === id)?.email ?? id.slice(0, 8) : "system");
+  const name = (id: string | null) =>
+    id
+      ? (members.data?.find((m) => m.user_id === id)?.display_name ??
+        members.data?.find((m) => m.user_id === id)?.email ??
+        id.slice(0, 8))
+      : "system";
   const exportCsv = useMutation({
-    mutationFn: async () => { const all = await api.fetchAllAudit(orgId, filter); downloadText("audit-log.csv", api.auditToCsv(all, name), "text/csv"); return all.length; },
-    onSuccess: (n) => toast.success(`Exported ${n} entries`), onError: (e) => toast.error(errorMessage(e)),
+    mutationFn: async () => {
+      const all = await api.fetchAllAudit(orgId, filter);
+      downloadText("audit-log.csv", api.auditToCsv(all, name), "text/csv");
+      return all.length;
+    },
+    onSuccess: (n) => toast.success(`Exported ${n} entries`),
+    onError: (e) => toast.error(errorMessage(e)),
   });
   if (!canRead) return null;
   const last = rows[rows.length - 1];
   return (
-    <Section title="Audit log" description="Append-only record of administrative and approval actions." action={<Button variant="outline" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Export CSV</Button>}>
+    <Section
+      title="Audit log"
+      description="Append-only record of administrative and approval actions."
+      action={
+        <Button variant="outline" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate()}>
+          Export CSV
+        </Button>
+      }
+    >
       <div className="flex flex-wrap gap-3 px-5 py-4">
-        <select aria-label="Filter by member" className={select} value={filter.actor ?? ""} onChange={(e) => setFilter({ ...filter, actor: e.target.value || null })}><option value="">All members</option>{(members.data ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name ?? m.email}</option>)}</select>
-        <Input aria-label="Filter by action" placeholder="Action, e.g. member" className="w-48" value={filter.action ?? ""} onChange={(e) => setFilter({ ...filter, action: e.target.value || null })} />
-        <Input aria-label="From date" type="date" className="w-40" value={filter.from ?? ""} onChange={(e) => setFilter({ ...filter, from: e.target.value || null })} />
-        <Input aria-label="To date" type="date" className="w-40" value={filter.to ?? ""} onChange={(e) => setFilter({ ...filter, to: e.target.value || null })} />
+        <select
+          aria-label="Filter by member"
+          className={select}
+          value={filter.actor ?? ""}
+          onChange={(e) => setFilter({ ...filter, actor: e.target.value || null })}
+        >
+          <option value="">All members</option>
+          {(members.data ?? []).map((m) => (
+            <option key={m.user_id} value={m.user_id}>
+              {m.display_name ?? m.email}
+            </option>
+          ))}
+        </select>
+        <Input
+          aria-label="Filter by action"
+          placeholder="Action, e.g. member"
+          className="w-48"
+          value={filter.action ?? ""}
+          onChange={(e) => setFilter({ ...filter, action: e.target.value || null })}
+        />
+        <Input
+          aria-label="From date"
+          type="date"
+          className="w-40"
+          value={filter.from ?? ""}
+          onChange={(e) => setFilter({ ...filter, from: e.target.value || null })}
+        />
+        <Input
+          aria-label="To date"
+          type="date"
+          className="w-40"
+          value={filter.to ?? ""}
+          onChange={(e) => setFilter({ ...filter, to: e.target.value || null })}
+        />
       </div>
-      <DataState isLoading={first.isLoading} error={first.error as Error | null} onRetry={() => first.refetch()} isEmpty={rows.length === 0} emptyTitle="No audit entries match these filters">
+      <DataState
+        isLoading={first.isLoading}
+        error={first.error as Error | null}
+        onRetry={() => first.refetch()}
+        isEmpty={rows.length === 0}
+        emptyTitle="No audit entries match these filters"
+      >
         {rows.map((r) => (
-          <Row key={r.id} title={r.action} hint={`${name(r.actor_id)} · ${r.entity_type}${r.entity_id ? ` ${r.entity_id.slice(0, 8)}` : ""} · ${relativeTime(r.created_at)}`}>
+          <Row
+            key={r.id}
+            title={r.action}
+            hint={`${name(r.actor_id)} · ${r.entity_type}${r.entity_id ? ` ${r.entity_id.slice(0, 8)}` : ""} · ${relativeTime(r.created_at)}`}
+          >
             {r.self_approved && <Pill>self-approved</Pill>}
           </Row>
         ))}
-        {last && rows.length >= api.AUDIT_PAGE && (rows.length % api.AUDIT_PAGE === 0) && <div className="p-4 text-center"><Button variant="outline" disabled={more.isPending} onClick={() => more.mutate(last.seq)}>Load more</Button></div>}
+        {last && rows.length >= api.AUDIT_PAGE && rows.length % api.AUDIT_PAGE === 0 && (
+          <div className="p-4 text-center">
+            <Button
+              variant="outline"
+              disabled={more.isPending}
+              onClick={() => more.mutate(last.seq)}
+            >
+              Load more
+            </Button>
+          </div>
+        )}
       </DataState>
     </Section>
   );

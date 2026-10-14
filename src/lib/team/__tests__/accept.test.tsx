@@ -6,17 +6,44 @@ import { supabaseMock } from "@/test/helpers/supabase-mock";
 const navigate = vi.fn();
 let search: { token?: string } = { token: "tok123" };
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: Record<string, unknown>) => ({ options, useSearch: () => search }),
+  createFileRoute: () => (options: Record<string, unknown>) => ({
+    options,
+    useSearch: () => search,
+  }),
   useNavigate: () => navigate,
 }));
-vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { Route } from "@/routes/accept-invite";
-const Page = (Route as unknown as { options: { component: React.ComponentType } }).options.component;
-const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Page /></QueryClientProvider>);
-const signedIn = (email: string | null) => supabaseMock.auth.getUser.mockResolvedValue({ data: { user: email ? ({ email } as never) : null }, error: null });
-const preview = (over: Record<string, unknown> = {}) => supabaseMock.onRpc("preview_invitation", () => [{ email: "new@acme.com", org_name: "Acme Corp", role: "reviewer", status: "pending", expired: false, ...over }]);
+const Page = (Route as unknown as { options: { component: React.ComponentType } }).options
+  .component;
+const renderPage = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <Page />
+    </QueryClientProvider>,
+  );
+const signedIn = (email: string | null) =>
+  supabaseMock.auth.getUser.mockResolvedValue({
+    data: { user: email ? ({ email } as never) : null },
+    error: null,
+  });
+const preview = (over: Record<string, unknown> = {}) =>
+  supabaseMock.onRpc("preview_invitation", () => [
+    {
+      email: "new@acme.com",
+      org_name: "Acme Corp",
+      role: "reviewer",
+      status: "pending",
+      expired: false,
+      ...over,
+    },
+  ]);
 
 // Covers TEAM-3: accepting as the matching signed-in user, before an account exists, and refusals.
 describe("accept invitation page", () => {
@@ -36,7 +63,10 @@ describe("accept invitation page", () => {
     expect(screen.getByText("Reviewer")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/", replace: true }));
-    expect(supabaseMock.rpcCalls).toContainEqual({ name: "accept_invitation", args: { _token: "tok123" } });
+    expect(supabaseMock.rpcCalls).toContainEqual({
+      name: "accept_invitation",
+      args: { _token: "tok123" },
+    });
     expect(localStorage.getItem("lokalize.currentTenant")).toBe("org-42");
   });
 
@@ -44,9 +74,15 @@ describe("accept invitation page", () => {
     signedIn(null);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Create an account" }));
-    expect(navigate).toHaveBeenCalledWith({ to: "/auth", search: { redirect: "/accept-invite?token=tok123", email: "new@acme.com", mode: "up" } });
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/auth",
+      search: { redirect: "/accept-invite?token=tok123", email: "new@acme.com", mode: "up" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Sign in to accept" }));
-    expect(navigate).toHaveBeenLastCalledWith({ to: "/auth", search: { redirect: "/accept-invite?token=tok123", email: "new@acme.com" } });
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: "/auth",
+      search: { redirect: "/accept-invite?token=tok123", email: "new@acme.com" },
+    });
   });
 
   it("refuses a signed-in user whose email differs and offers to switch accounts", async () => {
@@ -81,7 +117,10 @@ describe("accept invitation page", () => {
   });
 
   it("shows backend refusals such as plan limits", async () => {
-    supabaseMock.onRpc("accept_invitation", () => ({ data: null, error: { message: "Plan limit reached: members (limit 10)" } }));
+    supabaseMock.onRpc("accept_invitation", () => ({
+      data: null,
+      error: { message: "Plan limit reached: members (limit 10)" },
+    }));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Accept invitation" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Plan limit reached: members");

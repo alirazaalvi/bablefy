@@ -1,7 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PageHeader } from "@/components/tms/status";
 import { useTenant } from "@/lib/tenant";
-import { ApiKeysSection, AuditSection, OrganizationSection, PlanUsageSection, ProvidersSection, SsoSection, WebhooksSection } from "@/lib/settings/SettingsPanels";
+import {
+  ApiKeysSection,
+  AuditSection,
+  OrganizationSection,
+  PlanUsageSection,
+  ProvidersSection,
+  SsoSection,
+  WebhooksSection,
+} from "@/lib/settings/SettingsPanels";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -11,7 +19,10 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { title: "Settings · Lokalize Enterprise" },
       { name: "description", content: "Tenant preferences, data residency and security controls." },
       { property: "og:title", content: "Settings · Lokalize Enterprise" },
-      { property: "og:description", content: "Tenant preferences, data residency and security controls." },
+      {
+        property: "og:description",
+        content: "Tenant preferences, data residency and security controls.",
+      },
     ],
   }),
   component: SettingsPage,

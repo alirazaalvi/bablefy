@@ -52,13 +52,21 @@ async function rpc<T = unknown>(name: string, args: Record<string, unknown>): Pr
 export async function fetchProjects(orgId: string, archived = false): Promise<ProjectRow[]> {
   let q = supabase.from("projects").select("*").eq("org_id", orgId);
   q = archived ? q.not("archived_at", "is", null) : q.is("archived_at", null);
-  const [projects, stats] = await Promise.all([q.order("created_at"), supabase.rpc("project_stats", { _org: orgId })]);
+  const [projects, stats] = await Promise.all([
+    q.order("created_at"),
+    supabase.rpc("project_stats", { _org: orgId }),
+  ]);
   if (projects.error) throw projects.error;
   if (stats.error) throw stats.error;
   const byId = new Map((stats.data ?? []).map((s) => [s.project_id, s]));
   return (projects.data ?? []).map((p) => {
     const s = byId.get(p.id);
-    return { ...p, key_count: Number(s?.key_count ?? 0), locale_count: Number(s?.locale_count ?? 0), progress: Number(s?.progress ?? 0) } as ProjectRow;
+    return {
+      ...p,
+      key_count: Number(s?.key_count ?? 0),
+      locale_count: Number(s?.locale_count ?? 0),
+      progress: Number(s?.progress ?? 0),
+    } as ProjectRow;
   });
 }
 
@@ -68,30 +76,61 @@ export async function fetchProject(id: string): Promise<ProjectRow | null> {
   if (!data) return null;
   const stats = await supabase.rpc("project_stats", { _org: data.org_id });
   const s = (stats.data ?? []).find((x) => x.project_id === id);
-  return { ...data, key_count: Number(s?.key_count ?? 0), locale_count: Number(s?.locale_count ?? 0), progress: Number(s?.progress ?? 0) } as ProjectRow;
+  return {
+    ...data,
+    key_count: Number(s?.key_count ?? 0),
+    locale_count: Number(s?.locale_count ?? 0),
+    progress: Number(s?.progress ?? 0),
+  } as ProjectRow;
 }
 
-export interface NewProject { name: string; repo: string; format: FileFormat; sourceLocale: string; targetLocales: string[] }
+export interface NewProject {
+  name: string;
+  repo: string;
+  format: FileFormat;
+  sourceLocale: string;
+  targetLocales: string[];
+}
 
 export async function createProject(orgId: string, p: NewProject): Promise<string> {
   const name = p.name.trim();
-  if (name.length < 2 || name.length > 80) throw new Error("Project name must be between 2 and 80 characters.");
+  if (name.length < 2 || name.length > 80)
+    throw new Error("Project name must be between 2 and 80 characters.");
   if (p.targetLocales.length === 0) throw new Error("Select at least one target locale.");
-  if (p.targetLocales.includes(p.sourceLocale)) throw new Error("A target locale cannot equal the source locale.");
-  return rpc<string>("create_project", { _org: orgId, _name: name, _repo: p.repo.trim(), _format: p.format, _source: p.sourceLocale, _targets: p.targetLocales });
+  if (p.targetLocales.includes(p.sourceLocale))
+    throw new Error("A target locale cannot equal the source locale.");
+  return rpc<string>("create_project", {
+    _org: orgId,
+    _name: name,
+    _repo: p.repo.trim(),
+    _format: p.format,
+    _source: p.sourceLocale,
+    _targets: p.targetLocales,
+  });
 }
 
-export async function updateProject(id: string, patch: { name: string; repo: string; description: string }) {
-  const { error } = await supabase.from("projects").update({ name: patch.name.trim(), repo: patch.repo.trim(), description: patch.description }).eq("id", id);
+export async function updateProject(
+  id: string,
+  patch: { name: string; repo: string; description: string },
+) {
+  const { error } = await supabase
+    .from("projects")
+    .update({ name: patch.name.trim(), repo: patch.repo.trim(), description: patch.description })
+    .eq("id", id);
   if (error) throw new Error(errorMessage(error));
 }
 
 export const archiveProject = (id: string) => rpc("archive_project", { _id: id });
 export const restoreProject = (id: string) => rpc("restore_project", { _id: id });
-export const deleteProject = (id: string, confirmName: string) => rpc("delete_project", { _id: id, _confirm: confirmName });
+export const deleteProject = (id: string, confirmName: string) =>
+  rpc("delete_project", { _id: id, _confirm: confirmName });
 
 export async function fetchLocales(projectId: string) {
-  const { data, error } = await supabase.from("project_locales").select("locale, is_source").eq("project_id", projectId).order("locale");
+  const { data, error } = await supabase
+    .from("project_locales")
+    .select("locale, is_source")
+    .eq("project_id", projectId)
+    .order("locale");
   if (error) throw error;
   return data ?? [];
 }
@@ -100,9 +139,14 @@ export async function addLocale(projectId: string, locale: string) {
   if (!LOCALE_RE.test(locale)) throw new Error("Invalid locale code");
   await rpc("add_project_locale", { _project: projectId, _locale: locale });
 }
-export const removeLocale = (projectId: string, locale: string) => rpc("remove_project_locale", { _project: projectId, _locale: locale });
+export const removeLocale = (projectId: string, locale: string) =>
+  rpc("remove_project_locale", { _project: projectId, _locale: locale });
 
-export interface PromotionSummary { created: number; updated: number; unchanged: number }
+export interface PromotionSummary {
+  created: number;
+  updated: number;
+  unchanged: number;
+}
 export const promoteEnvironment = (projectId: string, from: EnvironmentName, to: EnvironmentName) =>
   rpc<PromotionSummary>("promote_environment", { _project: projectId, _from: from, _to: to });
 
@@ -121,27 +165,54 @@ export interface RepoSyncConfig {
 export async function fetchRepoSyncConfig(projectId: string): Promise<RepoSyncConfig | null> {
   const { data, error } = await supabase
     .from("repo_sync_configs")
-    .select("project_id, provider, repo, branch, path_pattern, direction, status, last_error, last_synced_at")
+    .select(
+      "project_id, provider, repo, branch, path_pattern, direction, status, last_error, last_synced_at",
+    )
     .eq("project_id", projectId)
     .maybeSingle();
   if (error) throw error;
   return (data as RepoSyncConfig | null) ?? null;
 }
 
-export function validateRepoSyncConfig(c: { repo: string; branch: string; path_pattern: string }): string | null {
+export function validateRepoSyncConfig(c: {
+  repo: string;
+  branch: string;
+  path_pattern: string;
+}): string | null {
   if (!/^[\w.-]+\/[\w./-]+$/.test(c.repo.trim())) return "Repository must look like owner/name.";
   if (!c.branch.trim()) return "Branch is required.";
   if (!c.path_pattern.includes("{locale}")) return "File path pattern must contain {locale}.";
   return null;
 }
 
-export async function saveRepoSyncConfig(orgId: string, projectId: string, c: Pick<RepoSyncConfig, "provider" | "repo" | "branch" | "path_pattern" | "direction">) {
+export async function saveRepoSyncConfig(
+  orgId: string,
+  projectId: string,
+  c: Pick<RepoSyncConfig, "provider" | "repo" | "branch" | "path_pattern" | "direction">,
+) {
   const problem = validateRepoSyncConfig(c);
   if (problem) throw new Error(problem);
-  const { error } = await supabase.from("repo_sync_configs").upsert({ org_id: orgId, project_id: projectId, ...c, repo: c.repo.trim(), branch: c.branch.trim() });
+  const { error } = await supabase
+    .from("repo_sync_configs")
+    .upsert({
+      org_id: orgId,
+      project_id: projectId,
+      ...c,
+      repo: c.repo.trim(),
+      branch: c.branch.trim(),
+    });
   if (error) throw new Error(errorMessage(error));
 }
 
-export async function requestRepoSync(orgId: string, projectId: string, direction: "pull" | "push") {
-  return rpc<string>("enqueue_job", { _org: orgId, _project: projectId, _kind: "repo_sync", _payload: { direction } });
+export async function requestRepoSync(
+  orgId: string,
+  projectId: string,
+  direction: "pull" | "push",
+) {
+  return rpc<string>("enqueue_job", {
+    _org: orgId,
+    _project: projectId,
+    _kind: "repo_sync",
+    _payload: { direction },
+  });
 }

@@ -7,33 +7,74 @@ export const PROVIDERS: Provider[] = ["anthropic", "openai", "deepl", "google"];
 type F = typeof fetch;
 
 /** Cheapest authenticated read per provider; resolves to an error message or null when the key is accepted. */
-export async function testProviderKey(provider: Provider, key: string, f: F = fetch): Promise<string | null> {
+export async function testProviderKey(
+  provider: Provider,
+  key: string,
+  f: F = fetch,
+): Promise<string | null> {
   const req: Record<Provider, () => Promise<Response>> = {
-    anthropic: () => f("https://api.anthropic.com/v1/models", { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } }),
-    openai: () => f("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${key}` } }),
-    deepl: () => f("https://api.deepl.com/v2/usage", { headers: { Authorization: `DeepL-Auth-Key ${key}` } }),
-    google: () => f(`https://translation.googleapis.com/language/translate/v2/languages?key=${encodeURIComponent(key)}`),
+    anthropic: () =>
+      f("https://api.anthropic.com/v1/models", {
+        headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+      }),
+    openai: () =>
+      f("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${key}` } }),
+    deepl: () =>
+      f("https://api.deepl.com/v2/usage", { headers: { Authorization: `DeepL-Auth-Key ${key}` } }),
+    google: () =>
+      f(
+        `https://translation.googleapis.com/language/translate/v2/languages?key=${encodeURIComponent(key)}`,
+      ),
   };
   try {
     const res = await req[provider]();
     if (res.ok) return null;
-    return res.status === 401 || res.status === 403 ? "The provider rejected this key." : `The provider returned HTTP ${res.status}.`;
+    return res.status === 401 || res.status === 403
+      ? "The provider rejected this key."
+      : `The provider returned HTTP ${res.status}.`;
   } catch {
     return "Could not reach the provider to verify the key.";
   }
 }
 
 type Result<T = unknown> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
-export interface UserClient { from(t: string): { select(c: string): { eq(c: string, v: unknown): { maybeSingle(): Result<Record<string, string>> } } }; rpc(n: string, a: Record<string, unknown>): Result<boolean> }
-export interface AdminClient { from(t: string): { upsert(row: Record<string, unknown>, o: { onConflict: string }): Result; update(p: Record<string, unknown>): { eq(c: string, v: unknown): Result } } }
+export interface UserClient {
+  from(t: string): {
+    select(c: string): {
+      eq(c: string, v: unknown): { maybeSingle(): Result<Record<string, string>> };
+    };
+  };
+  rpc(n: string, a: Record<string, unknown>): Result<boolean>;
+}
+export interface AdminClient {
+  from(t: string): {
+    upsert(row: Record<string, unknown>, o: { onConflict: string }): Result;
+    update(p: Record<string, unknown>): { eq(c: string, v: unknown): Result };
+  };
+}
 
-async function requirePermission(supabase: UserClient, userId: string, orgId: string, perm: string) {
-  const { data } = await supabase.rpc("has_permission", { _org: orgId, _user: userId, _perm: perm });
+async function requirePermission(
+  supabase: UserClient,
+  userId: string,
+  orgId: string,
+  perm: string,
+) {
+  const { data } = await supabase.rpc("has_permission", {
+    _org: orgId,
+    _user: userId,
+    _perm: perm,
+  });
   if (!data) throw new Error("You do not have permission to change this setting.");
 }
 
 export async function saveProviderKey(
-  deps: { supabase: UserClient; admin: AdminClient; userId: string; encrypt: (s: string) => Promise<string>; test?: (p: Provider, k: string) => Promise<string | null> },
+  deps: {
+    supabase: UserClient;
+    admin: AdminClient;
+    userId: string;
+    encrypt: (s: string) => Promise<string>;
+    test?: (p: Provider, k: string) => Promise<string | null>;
+  },
   input: { orgId: string; provider: Provider; model: string; key: string; makeDefault: boolean },
 ): Promise<{ enabled: boolean; error: string | null; last4: string }> {
   if (!PROVIDERS.includes(input.provider)) throw new Error("Unsupported provider");
@@ -41,21 +82,38 @@ export async function saveProviderKey(
   if (key.length < 8) throw new Error("That key looks too short.");
   await requirePermission(deps.supabase, deps.userId, input.orgId, "org.manage");
   const testError = await (deps.test ?? ((p, k) => testProviderKey(p, k)))(input.provider, key);
-  const { error } = await deps.admin.from("provider_configs").upsert({
-    org_id: input.orgId, provider: input.provider, model: input.model.trim(), enabled: testError === null, is_default: testError === null && input.makeDefault,
-    secret_ciphertext: await deps.encrypt(key), secret_last4: last4(key), last_error: testError,
-  }, { onConflict: "org_id,provider" });
+  const { error } = await deps.admin.from("provider_configs").upsert(
+    {
+      org_id: input.orgId,
+      provider: input.provider,
+      model: input.model.trim(),
+      enabled: testError === null,
+      is_default: testError === null && input.makeDefault,
+      secret_ciphertext: await deps.encrypt(key),
+      secret_last4: last4(key),
+      last_error: testError,
+    },
+    { onConflict: "org_id,provider" },
+  );
   if (error) throw new Error(error.message);
   return { enabled: testError === null, error: testError, last4: last4(key) };
 }
 
 export async function saveSsoSecret(
-  deps: { supabase: UserClient; admin: AdminClient; userId: string; encrypt: (s: string) => Promise<string> },
+  deps: {
+    supabase: UserClient;
+    admin: AdminClient;
+    userId: string;
+    encrypt: (s: string) => Promise<string>;
+  },
   input: { orgId: string; secret: string },
 ) {
   if (input.secret.trim().length < 8) throw new Error("That secret looks too short.");
   await requirePermission(deps.supabase, deps.userId, input.orgId, "sso.manage");
-  const { error } = await deps.admin.from("sso_connections").update({ client_secret_ciphertext: await deps.encrypt(input.secret.trim()) }).eq("org_id", input.orgId);
+  const { error } = await deps.admin
+    .from("sso_connections")
+    .update({ client_secret_ciphertext: await deps.encrypt(input.secret.trim()) })
+    .eq("org_id", input.orgId);
   if (error) throw new Error("Save the SSO connection before adding a secret.");
   return { ok: true as const };
 }

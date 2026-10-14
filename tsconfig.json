@@ -6,7 +6,7 @@
     "vitest.config.ts",
     "eslint.config.js"
   ],
-  "exclude": ["src/test/db", "src/**/*.perf.test.ts"],
+  "exclude": ["src/test/db", "src/test/e2e", "src/test/acceptance/audit-coverage.test.ts", "src/test/smoke/database.test.ts", "src/**/*.perf.test.ts"],
   "compilerOptions": {
     "target": "ES2022",
     "jsx": "react-jsx",

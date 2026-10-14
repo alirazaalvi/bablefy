@@ -5,7 +5,13 @@ export const Route = createFileRoute("/api/ai/translate")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const [{ handleTranslate }, { supabaseAdmin }, { createTranslator }, { decryptSecret }, { createClient }] = await Promise.all([
+        const [
+          { handleTranslate },
+          { supabaseAdmin },
+          { createTranslator },
+          { decryptSecret },
+          { createClient },
+        ] = await Promise.all([
           import("@/server/ai/http"),
           import("@/integrations/supabase/client.server"),
           import("@/server/ai/providers"),
@@ -22,13 +28,23 @@ export const Route = createFileRoute("/api/ai/translate")({
             const url = process.env["SUPABASE_URL"];
             const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
             if (!token || !url || !key || token.split(".").length !== 3) return null;
-            const supabase = createClient(url, key, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+            const supabase = createClient(url, key, {
+              global: { headers: { Authorization: `Bearer ${token}` } },
+              auth: { persistSession: false, autoRefreshToken: false },
+            });
             const { data, error } = await supabase.auth.getClaims(token);
             const userId = data?.claims?.sub;
             if (error || !userId) return null;
             return {
               userId,
-              can: async (orgId, permission) => !!(await supabase.rpc("has_permission", { _org: orgId, _user: userId, _perm: permission })).data,
+              can: async (orgId, permission) =>
+                !!(
+                  await supabase.rpc("has_permission", {
+                    _org: orgId,
+                    _user: userId,
+                    _perm: permission,
+                  })
+                ).data,
             };
           },
         });

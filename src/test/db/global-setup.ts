@@ -50,10 +50,23 @@ export default async function setup(project: TestProject) {
   }
   const dir = mkdtempSync(path.join(os.tmpdir(), "lokalize-pg-"));
   const port = await freePort();
-  execFileSync(path.join(bin, "initdb"), ["-D", dir, "-U", "postgres", "--auth=trust", "-E", "UTF8"], { stdio: "ignore" });
+  execFileSync(
+    path.join(bin, "initdb"),
+    ["-D", dir, "-U", "postgres", "--auth=trust", "-E", "UTF8"],
+    { stdio: "ignore" },
+  );
   const start = spawnSync(
     path.join(bin, "pg_ctl"),
-    ["-D", dir, "-o", `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=${dir} -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off`, "-w", "-l", path.join(dir, "log"), "start"],
+    [
+      "-D",
+      dir,
+      "-o",
+      `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories=${dir} -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off`,
+      "-w",
+      "-l",
+      path.join(dir, "log"),
+      "start",
+    ],
     { stdio: "ignore" },
   );
   if (start.status !== 0) throw new Error(`postgres failed to start; see ${path.join(dir, "log")}`);
@@ -67,9 +80,11 @@ export default async function setup(project: TestProject) {
   const tmpl = new pg.Client({ connectionString: `${url}/tmpl` });
   await tmpl.connect();
   await tmpl.query(BOOTSTRAP);
-  await tmpl.query("alter database tmpl set search_path = \"$user\", public, extensions");
-  await tmpl.query("set search_path = \"$user\", public, extensions");
-  const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
+  await tmpl.query('alter database tmpl set search_path = "$user", public, extensions');
+  await tmpl.query('set search_path = "$user", public, extensions');
+  const files = readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   for (const f of files) {
     try {
       await tmpl.query(readFileSync(path.join(MIGRATIONS, f), "utf8"));
@@ -81,7 +96,9 @@ export default async function setup(project: TestProject) {
 
   project.provide("pgUrl", url);
   return async () => {
-    spawnSync(path.join(bin, "pg_ctl"), ["-D", dir, "-m", "immediate", "stop"], { stdio: "ignore" });
+    spawnSync(path.join(bin, "pg_ctl"), ["-D", dir, "-m", "immediate", "stop"], {
+      stdio: "ignore",
+    });
     rmSync(dir, { recursive: true, force: true });
   };
 }

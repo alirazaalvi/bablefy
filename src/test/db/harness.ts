@@ -89,27 +89,59 @@ export function useDb(): Db {
       return admin;
     },
     user: async (email = `u${randomUUID().slice(0, 8)}@test.dev`) => {
-      const [row] = await admin.q<{ id: string }>("insert into auth.users(email) values ($1) returning id", [email]);
+      const [row] = await admin.q<{ id: string }>(
+        "insert into auth.users(email) values ($1) returning id",
+        [email],
+      );
       emails.set(row.id, email);
       return row.id;
     },
     as: (userId) =>
-      cached(`u:${userId}`, () => track(
-        open(
-          url,
-          ["select set_config('request.jwt.claim.sub', $1, false)", "select set_config('request.jwt.claim.email', $1, false)", "select set_config('request.jwt.claim.role', 'authenticated', false)", "set role authenticated"],
-          [[userId], [emails.get(userId) ?? ""], [], []],
+      cached(`u:${userId}`, () =>
+        track(
+          open(
+            url,
+            [
+              "select set_config('request.jwt.claim.sub', $1, false)",
+              "select set_config('request.jwt.claim.email', $1, false)",
+              "select set_config('request.jwt.claim.role', 'authenticated', false)",
+              "set role authenticated",
+            ],
+            [[userId], [emails.get(userId) ?? ""], [], []],
+          ),
         ),
-      )),
-    anon: () => cached("anon", () => track(open(url, ["select set_config('request.jwt.claim.role', 'anon', false)", "set role anon"]))),
-    service: () => cached("service", () => track(open(url, ["select set_config('request.jwt.claim.role', 'service_role', false)", "set role service_role"]))),
+      ),
+    anon: () =>
+      cached("anon", () =>
+        track(
+          open(url, [
+            "select set_config('request.jwt.claim.role', 'anon', false)",
+            "set role anon",
+          ]),
+        ),
+      ),
+    service: () =>
+      cached("service", () =>
+        track(
+          open(url, [
+            "select set_config('request.jwt.claim.role', 'service_role', false)",
+            "set role service_role",
+          ]),
+        ),
+      ),
     org: async (ownerId, orgName = "Acme Corp", region = "EU (Frankfurt)") => {
       const s = await db.as(ownerId);
-      const [r] = await s.q<{ create_organization: string }>("select public.create_organization($1, $2) as create_organization", [orgName, region]);
+      const [r] = await s.q<{ create_organization: string }>(
+        "select public.create_organization($1, $2) as create_organization",
+        [orgName, region],
+      );
       return r.create_organization;
     },
     member: async (orgId, userId, role) => {
-      await admin.q("insert into public.organization_members(org_id, user_id, role) values ($1, $2, $3::public.org_role)", [orgId, userId, role]);
+      await admin.q(
+        "insert into public.organization_members(org_id, user_id, role) values ($1, $2, $3::public.org_role)",
+        [orgId, userId, role],
+      );
     },
   };
   return db;

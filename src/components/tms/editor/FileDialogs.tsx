@@ -1,7 +1,14 @@
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/errors";
@@ -11,47 +18,156 @@ import { FORMAT_OPTIONS, type EnvironmentName, type FileFormat } from "@/lib/pro
 
 const field = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 
-interface Common { open: boolean; onOpenChange: (o: boolean) => void; projectId: string; env: EnvironmentName; locales: string[]; format: FileFormat }
+interface Common {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  projectId: string;
+  env: EnvironmentName;
+  locales: string[];
+  format: FileFormat;
+}
 
-export function ImportDialog({ open, onOpenChange, projectId, env, locales, format, onImported }: Common & { onImported: () => void }) {
+export function ImportDialog({
+  open,
+  onOpenChange,
+  projectId,
+  env,
+  locales,
+  format,
+  onImported,
+}: Common & { onImported: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [locale, setLocale] = useState(locales[0] ?? "");
   const [strategy, setStrategy] = useState<"keep" | "overwrite">("keep");
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [report, setReport] = useState<{ created: number; updated: number; skipped: number; invalid: { key: string; reason: string }[] } | null>(null);
+  const [report, setReport] = useState<{
+    created: number;
+    updated: number;
+    skipped: number;
+    invalid: { key: string; reason: string }[];
+  } | null>(null);
   const run = useMutation({
     mutationFn: async () => {
       if (!file) throw new Error("Choose a file to import.");
       const text = await readFileText(file);
-      const res = await importFileFn({ data: { projectId, env, locale: locale || locales[0]!, format, filename: file.name, text, strategy } });
+      const res = await importFileFn({
+        data: {
+          projectId,
+          env,
+          locale: locale || locales[0]!,
+          format,
+          filename: file.name,
+          text,
+          strategy,
+        },
+      });
       if (!res.ok) throw new Error(res.message);
       return res.report;
     },
-    onSuccess: (r) => { setReport(r); setProblem(null); onImported(); toast.success(`Imported: ${r.created} created, ${r.updated} updated, ${r.skipped} skipped`); },
-    onError: (e) => { setReport(null); setProblem(errorMessage(e)); },
+    onSuccess: (r) => {
+      setReport(r);
+      setProblem(null);
+      onImported();
+      toast.success(`Imported: ${r.created} created, ${r.updated} updated, ${r.skipped} skipped`);
+    },
+    onError: (e) => {
+      setReport(null);
+      setProblem(errorMessage(e));
+    },
   });
   return (
-    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setReport(null); setProblem(null); setFile(null); } }}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        onOpenChange(o);
+        if (!o) {
+          setReport(null);
+          setProblem(null);
+          setFile(null);
+        }
+      }}
+    >
       <DialogContent>
-        <DialogHeader><DialogTitle>Import file</DialogTitle><DialogDescription>Adds keys from a source-language file or translations from a target-language file ({env}). Files up to 10 MB; nothing is written if the file has errors.</DialogDescription></DialogHeader>
-        <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); run.mutate(); }}>
-          <div className="space-y-1.5"><Label htmlFor="imp-file">File</Label>
-            <input ref={fileRef} id="imp-file" type="file" className="block w-full text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5"><Label htmlFor="imp-locale">Language</Label>
-              <select id="imp-locale" className={field} value={locale || locales[0]} onChange={(e) => setLocale(e.target.value)}>{locales.map((l) => <option key={l}>{l}</option>)}</select></div>
-            <div className="space-y-1.5"><Label htmlFor="imp-strategy">Existing entries</Label>
-              <select id="imp-strategy" className={field} value={strategy} onChange={(e) => setStrategy(e.target.value as "keep" | "overwrite")}><option value="keep">Keep existing</option><option value="overwrite">Overwrite</option></select></div>
+        <DialogHeader>
+          <DialogTitle>Import file</DialogTitle>
+          <DialogDescription>
+            Adds keys from a source-language file or translations from a target-language file ({env}
+            ). Files up to 10 MB; nothing is written if the file has errors.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate();
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="imp-file">File</Label>
+            <input
+              ref={fileRef}
+              id="imp-file"
+              type="file"
+              className="block w-full text-sm"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
           </div>
-          {problem && <p role="alert" className="text-xs text-danger">{problem}</p>}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="imp-locale">Language</Label>
+              <select
+                id="imp-locale"
+                className={field}
+                value={locale || locales[0]}
+                onChange={(e) => setLocale(e.target.value)}
+              >
+                {locales.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="imp-strategy">Existing entries</Label>
+              <select
+                id="imp-strategy"
+                className={field}
+                value={strategy}
+                onChange={(e) => setStrategy(e.target.value as "keep" | "overwrite")}
+              >
+                <option value="keep">Keep existing</option>
+                <option value="overwrite">Overwrite</option>
+              </select>
+            </div>
+          </div>
+          {problem && (
+            <p role="alert" className="text-xs text-danger">
+              {problem}
+            </p>
+          )}
           {report && (
             <div role="status" className="rounded border border-border bg-card p-3 text-sm">
-              <p>{report.created} created · {report.updated} updated · {report.skipped} skipped · {report.invalid.length} invalid</p>
-              {report.invalid.length > 0 && <ul className="mt-2 max-h-32 overflow-auto text-xs text-danger">{report.invalid.slice(0, 50).map((i) => <li key={i.key}>{i.key}: {i.reason}</li>)}</ul>}
+              <p>
+                {report.created} created · {report.updated} updated · {report.skipped} skipped ·{" "}
+                {report.invalid.length} invalid
+              </p>
+              {report.invalid.length > 0 && (
+                <ul className="mt-2 max-h-32 overflow-auto text-xs text-danger">
+                  {report.invalid.slice(0, 50).map((i) => (
+                    <li key={i.key}>
+                      {i.key}: {i.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
-          <DialogFooter><Button type="submit" disabled={run.isPending}>Import</Button></DialogFooter>
+          <DialogFooter>
+            <Button type="submit" disabled={run.isPending}>
+              Import
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -64,27 +180,76 @@ export function ExportDialog({ open, onOpenChange, projectId, env, locales, form
   const [all, setAll] = useState(false);
   const run = useMutation({
     mutationFn: async () => {
-      const res = await exportFileFn({ data: { projectId, env, locale: locale || locales[0]!, format: fmt, includeAll: all } });
+      const res = await exportFileFn({
+        data: { projectId, env, locale: locale || locales[0]!, format: fmt, includeAll: all },
+      });
       if (!res.ok) throw new Error(res.message);
       downloadText(res.file.filename, res.file.text, res.file.mime);
       return res.file;
     },
-    onSuccess: (f) => { toast.success(`Exported ${f.count} entries to ${f.filename}`); onOpenChange(false); },
+    onSuccess: (f) => {
+      toast.success(`Exported ${f.count} entries to ${f.filename}`);
+      onOpenChange(false);
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Export</DialogTitle><DialogDescription>Downloads one language from the {env} environment. By default only approved translations are included.</DialogDescription></DialogHeader>
-        <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); run.mutate(); }}>
+        <DialogHeader>
+          <DialogTitle>Export</DialogTitle>
+          <DialogDescription>
+            Downloads one language from the {env} environment. By default only approved translations
+            are included.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate();
+          }}
+        >
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5"><Label htmlFor="exp-locale">Language</Label>
-              <select id="exp-locale" className={field} value={locale || locales[0]} onChange={(e) => setLocale(e.target.value)}>{locales.map((l) => <option key={l}>{l}</option>)}</select></div>
-            <div className="space-y-1.5"><Label htmlFor="exp-format">Format</Label>
-              <select id="exp-format" className={field} value={fmt} onChange={(e) => setFmt(e.target.value as FileFormat)}>{FORMAT_OPTIONS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}</select></div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-locale">Language</Label>
+              <select
+                id="exp-locale"
+                className={field}
+                value={locale || locales[0]}
+                onChange={(e) => setLocale(e.target.value)}
+              >
+                {locales.map((l) => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-format">Format</Label>
+              <select
+                id="exp-format"
+                className={field}
+                value={fmt}
+                onChange={(e) => setFmt(e.target.value as FileFormat)}
+              >
+                {FORMAT_OPTIONS.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />Include translations that are not approved yet</label>
-          <DialogFooter><Button type="submit" disabled={run.isPending}>Download</Button></DialogFooter>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
+            Include translations that are not approved yet
+          </label>
+          <DialogFooter>
+            <Button type="submit" disabled={run.isPending}>
+              Download
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -92,17 +257,53 @@ export function ExportDialog({ open, onOpenChange, projectId, env, locales, form
 }
 
 /** Confirmation for bulk operations over the current filter (CNT-10); shows the item count before anything runs. */
-export function BulkDialog({ open, onOpenChange, title, count, noun, detail, action, busy, progress, onConfirm }: {
-  open: boolean; onOpenChange: (o: boolean) => void; title: string; count: number | null; noun: string; detail: string; action: string;
-  busy: boolean; progress: { done: number; total: number } | null; onConfirm: () => void;
+export function BulkDialog({
+  open,
+  onOpenChange,
+  title,
+  count,
+  noun,
+  detail,
+  action,
+  busy,
+  progress,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  title: string;
+  count: number | null;
+  noun: string;
+  detail: string;
+  action: string;
+  busy: boolean;
+  progress: { done: number; total: number } | null;
+  onConfirm: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader><DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{count === null ? "Counting matching strings…" : count === 0 ? `There are no ${noun} with the current filters.` : `${count.toLocaleString()} ${noun} match the current filters. ${detail}`}</DialogDescription></DialogHeader>
-        {progress && <p role="status" className="text-sm text-muted-foreground">Processed {progress.done} of {progress.total}…</p>}
-        <DialogFooter><Button disabled={busy || !count} onClick={onConfirm}>{action}{count ? ` ${count.toLocaleString()}` : ""}</Button></DialogFooter>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {count === null
+              ? "Counting matching strings…"
+              : count === 0
+                ? `There are no ${noun} with the current filters.`
+                : `${count.toLocaleString()} ${noun} match the current filters. ${detail}`}
+          </DialogDescription>
+        </DialogHeader>
+        {progress && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Processed {progress.done} of {progress.total}…
+          </p>
+        )}
+        <DialogFooter>
+          <Button disabled={busy || !count} onClick={onConfirm}>
+            {action}
+            {count ? ` ${count.toLocaleString()}` : ""}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

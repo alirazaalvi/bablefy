@@ -8,9 +8,16 @@ export const Route = createFileRoute("/api/public/hooks/schedule")({
         const denied = await authenticateCronRequest(request);
         if (denied) return denied;
         const [{ supabaseAdmin }, { decryptSecret }, { runDueSchedules }] = await Promise.all([
-          import("@/integrations/supabase/client.server"), import("@/server/secrets/crypto"), import("@/server/workflows/triggers"),
+          import("@/integrations/supabase/client.server"),
+          import("@/server/secrets/crypto"),
+          import("@/server/workflows/triggers"),
         ]);
-        return Response.json(await runDueSchedules({ admin: supabaseAdmin as never, decrypt: (c) => decryptSecret(c) }));
+        return Response.json(
+          await runDueSchedules({
+            admin: supabaseAdmin as never,
+            decrypt: (c) => decryptSecret(c),
+          }),
+        );
       },
     },
   },

@@ -16,7 +16,16 @@ interface DataStateProps {
 }
 
 /** Renders the loading, error (with Retry) or empty state of a data view; otherwise its children (UX-6). */
-export function DataState({ isLoading, error, isEmpty, onRetry, emptyTitle = "Nothing here yet", emptyDescription, rows = 4, children }: DataStateProps) {
+export function DataState({
+  isLoading,
+  error,
+  isEmpty,
+  onRetry,
+  emptyTitle = "Nothing here yet",
+  emptyDescription,
+  rows = 4,
+  children,
+}: DataStateProps) {
   if (isLoading) {
     return (
       <div role="status" aria-busy="true" aria-label="Loading" className="panel space-y-3 p-6">
@@ -45,7 +54,9 @@ export function DataState({ isLoading, error, isEmpty, onRetry, emptyTitle = "No
       <div className="panel flex flex-col items-center gap-2 px-6 py-12 text-center">
         <Inbox className="size-6 text-muted-foreground" aria-hidden />
         <p className="text-sm font-medium">{emptyTitle}</p>
-        {emptyDescription && <p className="max-w-md text-sm text-muted-foreground">{emptyDescription}</p>}
+        {emptyDescription && (
+          <p className="max-w-md text-sm text-muted-foreground">{emptyDescription}</p>
+        )}
       </div>
     );
   }

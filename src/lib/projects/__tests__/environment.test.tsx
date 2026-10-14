@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let tenant = { id: "t1" };
 vi.mock("@/lib/tenant", () => ({ useTenant: () => ({ current: tenant }) }));
 
-import { ENVIRONMENTS, getEnvironment, setEnvironment, useEnvironment } from "@/lib/projects/environment";
+import {
+  ENVIRONMENTS,
+  getEnvironment,
+  setEnvironment,
+  useEnvironment,
+} from "@/lib/projects/environment";
 
 // Covers PRJ-6: the selection is remembered per browser and per tenant, defaulting to production.
 describe("environment selection", () => {

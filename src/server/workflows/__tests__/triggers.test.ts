@@ -2,16 +2,39 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { supabaseMock } from "@/test/helpers/supabase-mock";
 import { sign } from "@/server/webhooks/delivery";
-import { handleRepoPush, handleWorkflowWebhook, periodStart, runDueSchedules } from "@/server/workflows/triggers";
+import {
+  handleRepoPush,
+  handleWorkflowWebhook,
+  periodStart,
+  runDueSchedules,
+} from "@/server/workflows/triggers";
 
 // Covers AIW-7: valid signatures start runs, invalid ones return 401, schedules run once per period.
 const NOW = Date.UTC(2026, 9, 15, 10, 30);
-const deps = (now = NOW) => ({ admin: supabaseMock.client as never, decrypt: async (c: string) => c.replace("enc:", ""), now: () => now });
-const trigger = (over: Record<string, unknown> = {}) => ({ id: "tr1", workflow_id: "wf1", kind: "webhook", enabled: true, config: {}, secret_ciphertext: "enc:whsec_x", last_run_at: null, ...over });
-const starts = () => supabaseMock.rpcCalls.filter((c) => c.name === "start_workflow_run").map((c) => c.args);
+const deps = (now = NOW) => ({
+  admin: supabaseMock.client as never,
+  decrypt: async (c: string) => c.replace("enc:", ""),
+  now: () => now,
+});
+const trigger = (over: Record<string, unknown> = {}) => ({
+  id: "tr1",
+  workflow_id: "wf1",
+  kind: "webhook",
+  enabled: true,
+  config: {},
+  secret_ciphertext: "enc:whsec_x",
+  last_run_at: null,
+  ...over,
+});
+const starts = () =>
+  supabaseMock.rpcCalls.filter((c) => c.name === "start_workflow_run").map((c) => c.args);
 
 async function webhookRequest(body: string, secret = "whsec_x", t = Math.floor(NOW / 1000)) {
-  return new Request("https://app.test/api/public/hooks/workflow/tr1", { method: "POST", body, headers: { "x-lokalize-signature": `t=${t},v1=${await sign(secret, t, body)}` } });
+  return new Request("https://app.test/api/public/hooks/workflow/tr1", {
+    method: "POST",
+    body,
+    headers: { "x-lokalize-signature": `t=${t},v1=${await sign(secret, t, body)}` },
+  });
 }
 
 beforeEach(() => {
@@ -26,28 +49,60 @@ describe("inbound webhook", () => {
     expect(res.status).toBe(202);
     expect(await res.json()).toEqual({ runId: "run-1" });
     expect(starts()).toEqual([{ _workflow: "wf1", _trigger: "webhook" }]);
-    expect(supabaseMock.calls.find((c) => c.op === "update")?.payload).toEqual({ last_run_at: new Date(NOW).toISOString() });
+    expect(supabaseMock.calls.find((c) => c.op === "update")?.payload).toEqual({
+      last_run_at: new Date(NOW).toISOString(),
+    });
   });
 
   it("rejects bad, stale or missing signatures without starting a run", async () => {
-    expect((await handleWorkflowWebhook(await webhookRequest("{}", "wrong-secret"), "tr1", deps())).status).toBe(401);
-    expect((await handleWorkflowWebhook(await webhookRequest("{}", "whsec_x", Math.floor(NOW / 1000) - 3600), "tr1", deps())).status).toBe(401);
-    expect((await handleWorkflowWebhook(new Request("https://x", { method: "POST", body: "{}" }), "tr1", deps())).status).toBe(401);
+    expect(
+      (await handleWorkflowWebhook(await webhookRequest("{}", "wrong-secret"), "tr1", deps()))
+        .status,
+    ).toBe(401);
+    expect(
+      (
+        await handleWorkflowWebhook(
+          await webhookRequest("{}", "whsec_x", Math.floor(NOW / 1000) - 3600),
+          "tr1",
+          deps(),
+        )
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await handleWorkflowWebhook(
+          new Request("https://x", { method: "POST", body: "{}" }),
+          "tr1",
+          deps(),
+        )
+      ).status,
+    ).toBe(401);
     expect(starts()).toEqual([]);
   });
 
   it("returns 404 for unknown, disabled or non-webhook triggers", async () => {
     supabaseMock.onTable("workflow_triggers", () => null);
-    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(404);
+    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(
+      404,
+    );
     supabaseMock.onTable("workflow_triggers", () => trigger({ enabled: false }));
-    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(404);
+    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(
+      404,
+    );
     supabaseMock.onTable("workflow_triggers", () => trigger({ kind: "schedule" }));
-    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(404);
+    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(
+      404,
+    );
   });
 
   it("answers 409 when a run is already active", async () => {
-    supabaseMock.onRpc("start_workflow_run", () => ({ data: null, error: { message: "A run is already active for this workflow" } }));
-    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(409);
+    supabaseMock.onRpc("start_workflow_run", () => ({
+      data: null,
+      error: { message: "A run is already active for this workflow" },
+    }));
+    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", deps())).status).toBe(
+      409,
+    );
   });
 });
 
@@ -56,28 +111,60 @@ describe("repository push events", () => {
   const wire = () => {
     supabaseMock.onTable("repo_sync_configs", () => ({ project_id: "p1", branch: "main" }));
     supabaseMock.onTable("workflows", () => ({ id: "wf1" }));
-    supabaseMock.onTable("workflow_triggers", (c) => (c.op === "select" ? trigger({ kind: "repo_push", secret_ciphertext: "enc:gh-secret" }) : null));
+    supabaseMock.onTable("workflow_triggers", (c) =>
+      c.op === "select" ? trigger({ kind: "repo_push", secret_ciphertext: "enc:gh-secret" }) : null,
+    );
   };
   const hmac = async (secret: string, b: string) => {
-    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(b)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(b)))]
+      .map((x) => x.toString(16).padStart(2, "0"))
+      .join("");
   };
 
   it("starts a run for a correctly signed GitHub push to the configured branch", async () => {
     wire();
-    const req = new Request("https://x", { method: "POST", body, headers: { "x-github-event": "push", "x-hub-signature-256": `sha256=${await hmac("gh-secret", body)}` } });
+    const req = new Request("https://x", {
+      method: "POST",
+      body,
+      headers: {
+        "x-github-event": "push",
+        "x-hub-signature-256": `sha256=${await hmac("gh-secret", body)}`,
+      },
+    });
     expect((await handleRepoPush(req, deps())).status).toBe(202);
     expect(starts()).toEqual([{ _workflow: "wf1", _trigger: "repo_push" }]);
   });
 
   it("rejects wrong GitHub signatures and wrong GitLab tokens", async () => {
     wire();
-    const gh = new Request("https://x", { method: "POST", body, headers: { "x-github-event": "push", "x-hub-signature-256": "sha256=deadbeef" } });
+    const gh = new Request("https://x", {
+      method: "POST",
+      body,
+      headers: { "x-github-event": "push", "x-hub-signature-256": "sha256=deadbeef" },
+    });
     expect((await handleRepoPush(gh, deps())).status).toBe(401);
-    const glBody = JSON.stringify({ ref: "refs/heads/main", project: { path_with_namespace: "acme/app" } });
-    const bad = new Request("https://x", { method: "POST", body: glBody, headers: { "x-gitlab-event": "Push Hook", "x-gitlab-token": "nope" } });
+    const glBody = JSON.stringify({
+      ref: "refs/heads/main",
+      project: { path_with_namespace: "acme/app" },
+    });
+    const bad = new Request("https://x", {
+      method: "POST",
+      body: glBody,
+      headers: { "x-gitlab-event": "Push Hook", "x-gitlab-token": "nope" },
+    });
     expect((await handleRepoPush(bad, deps())).status).toBe(401);
-    const good = new Request("https://x", { method: "POST", body: glBody, headers: { "x-gitlab-event": "Push Hook", "x-gitlab-token": "gh-secret" } });
+    const good = new Request("https://x", {
+      method: "POST",
+      body: glBody,
+      headers: { "x-gitlab-event": "Push Hook", "x-gitlab-token": "gh-secret" },
+    });
     supabaseMock.onTable("repo_sync_configs", () => ({ project_id: "p1", branch: "main" }));
     expect((await handleRepoPush(good, deps())).status).toBe(202);
     expect(starts()).toHaveLength(1);
@@ -85,13 +172,49 @@ describe("repository push events", () => {
 
   it("ignores other events, other branches and unknown repositories", async () => {
     wire();
-    const other = new Request("https://x", { method: "POST", body, headers: { "x-github-event": "issues" } });
+    const other = new Request("https://x", {
+      method: "POST",
+      body,
+      headers: { "x-github-event": "issues" },
+    });
     expect((await handleRepoPush(other, deps())).status).toBe(202);
-    const wrongBranch = JSON.stringify({ ref: "refs/heads/dev", repository: { full_name: "acme/app" } });
-    expect(await (await handleRepoPush(new Request("https://x", { method: "POST", body: wrongBranch, headers: { "x-github-event": "push" } }), deps())).json()).toEqual({ ignored: true });
+    const wrongBranch = JSON.stringify({
+      ref: "refs/heads/dev",
+      repository: { full_name: "acme/app" },
+    });
+    expect(
+      await (
+        await handleRepoPush(
+          new Request("https://x", {
+            method: "POST",
+            body: wrongBranch,
+            headers: { "x-github-event": "push" },
+          }),
+          deps(),
+        )
+      ).json(),
+    ).toEqual({ ignored: true });
     supabaseMock.onTable("repo_sync_configs", () => null);
-    expect(await (await handleRepoPush(new Request("https://x", { method: "POST", body, headers: { "x-github-event": "push" } }), deps())).json()).toEqual({ ignored: true });
-    expect((await handleRepoPush(new Request("https://x", { method: "POST", body: "nope", headers: { "x-github-event": "push" } }), deps())).status).toBe(400);
+    expect(
+      await (
+        await handleRepoPush(
+          new Request("https://x", { method: "POST", body, headers: { "x-github-event": "push" } }),
+          deps(),
+        )
+      ).json(),
+    ).toEqual({ ignored: true });
+    expect(
+      (
+        await handleRepoPush(
+          new Request("https://x", {
+            method: "POST",
+            body: "nope",
+            headers: { "x-github-event": "push" },
+          }),
+          deps(),
+        )
+      ).status,
+    ).toBe(400);
     expect(starts()).toEqual([]);
   });
 });
@@ -105,18 +228,48 @@ describe("schedules", () => {
   });
 
   it("starts each due schedule once per period", async () => {
-    supabaseMock.onTable("workflow_triggers", (c) => (c.op === "select" ? [
-      trigger({ id: "a", workflow_id: "wf-a", kind: "schedule", config: { every: "daily", hour: 3 }, last_run_at: null }),
-      trigger({ id: "b", workflow_id: "wf-b", kind: "schedule", config: { every: "daily", hour: 3 }, last_run_at: new Date(Date.UTC(2026, 9, 15, 3, 5)).toISOString() }),
-      trigger({ id: "c", workflow_id: "wf-c", kind: "schedule", config: { every: "hourly" }, last_run_at: new Date(Date.UTC(2026, 9, 15, 9, 59)).toISOString() }),
-    ] : null));
+    supabaseMock.onTable("workflow_triggers", (c) =>
+      c.op === "select"
+        ? [
+            trigger({
+              id: "a",
+              workflow_id: "wf-a",
+              kind: "schedule",
+              config: { every: "daily", hour: 3 },
+              last_run_at: null,
+            }),
+            trigger({
+              id: "b",
+              workflow_id: "wf-b",
+              kind: "schedule",
+              config: { every: "daily", hour: 3 },
+              last_run_at: new Date(Date.UTC(2026, 9, 15, 3, 5)).toISOString(),
+            }),
+            trigger({
+              id: "c",
+              workflow_id: "wf-c",
+              kind: "schedule",
+              config: { every: "hourly" },
+              last_run_at: new Date(Date.UTC(2026, 9, 15, 9, 59)).toISOString(),
+            }),
+          ]
+        : null,
+    );
     expect(await runDueSchedules(deps())).toEqual({ started: 2, skipped: 1 });
-    expect(starts()).toEqual([{ _workflow: "wf-a", _trigger: "schedule" }, { _workflow: "wf-c", _trigger: "schedule" }]);
+    expect(starts()).toEqual([
+      { _workflow: "wf-a", _trigger: "schedule" },
+      { _workflow: "wf-c", _trigger: "schedule" },
+    ]);
   });
 
   it("counts runs that could not start (e.g. already active) as skipped", async () => {
-    supabaseMock.onTable("workflow_triggers", (c) => (c.op === "select" ? [trigger({ kind: "schedule", config: { every: "hourly" } })] : null));
-    supabaseMock.onRpc("start_workflow_run", () => ({ data: null, error: { message: "A run is already active for this workflow" } }));
+    supabaseMock.onTable("workflow_triggers", (c) =>
+      c.op === "select" ? [trigger({ kind: "schedule", config: { every: "hourly" } })] : null,
+    );
+    supabaseMock.onRpc("start_workflow_run", () => ({
+      data: null,
+      error: { message: "A run is already active for this workflow" },
+    }));
     expect(await runDueSchedules(deps())).toEqual({ started: 0, skipped: 1 });
   });
 });

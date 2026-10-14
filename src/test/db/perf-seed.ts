@@ -2,7 +2,14 @@ import { hasDb, useDb, type Db, type Session } from "./harness";
 
 export { hasDb, useDb };
 
-export interface Seeded { org: string; project: string; owner: string; viewer: string; keys: number; locales: string[] }
+export interface Seeded {
+  org: string;
+  project: string;
+  owner: string;
+  viewer: string;
+  keys: number;
+  locales: string[];
+}
 
 /** Seeds `keys` keys with one translation per target locale using set-based SQL (triggers that run per row are skipped). */
 export async function seedLarge(db: Db, keys: number, locales: string[]): Promise<Seeded> {
@@ -12,7 +19,10 @@ export async function seedLarge(db: Db, keys: number, locales: string[]): Promis
   await db.member(org, viewer, "viewer");
   await db.admin.q("update public.plan_limits set projects = 100, members = 100");
   const so = await db.as(owner);
-  const [{ id: project }] = await so.q<{ id: string }>("select public.create_project($1, 'Big', '', 'json', 'en-US', $2::text[]) as id", [org, locales]);
+  const [{ id: project }] = await so.q<{ id: string }>(
+    "select public.create_project($1, 'Big', '', 'json', 'en-US', $2::text[]) as id",
+    [org, locales],
+  );
   const a: Session = db.admin;
   await a.q("alter table public.keys disable trigger user");
   await a.q(

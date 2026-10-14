@@ -7,23 +7,43 @@ let perms = new Set(["projects.configure"]);
 let role = "manager";
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: Record<string, unknown>) => ({ options, useParams: () => ({ projectId: "p1" }) }),
+  createFileRoute: () => (options: Record<string, unknown>) => ({
+    options,
+    useParams: () => ({ projectId: "p1" }),
+  }),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
   useNavigate: () => navigate,
 }));
-vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
+}));
 const saveRepoTokenFn = vi.fn(async (_: unknown) => ({ ok: true }));
 const testRepoConnectionFn = vi.fn(async (_: unknown) => ({ status: "connected", error: null }));
-vi.mock("@/lib/projects/repo-sync.functions", () => ({ saveRepoTokenFn: (a: unknown) => saveRepoTokenFn(a), testRepoConnectionFn: (a: unknown) => testRepoConnectionFn(a) }));
+vi.mock("@/lib/projects/repo-sync.functions", () => ({
+  saveRepoTokenFn: (a: unknown) => saveRepoTokenFn(a),
+  testRepoConnectionFn: (a: unknown) => testRepoConnectionFn(a),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/tenant", async (orig) => ({
   ...(await orig<typeof import("@/lib/tenant")>()),
-  useTenant: () => ({ current: { id: "org1", name: "Acme", role }, hasPermission: (p: string) => perms.has(p), can: (r: string[]) => r.includes(role) }),
+  useTenant: () => ({
+    current: { id: "org1", name: "Acme", role },
+    hasPermission: (p: string) => perms.has(p),
+    can: (r: string[]) => r.includes(role),
+  }),
 }));
 
 import { Route } from "@/routes/_authenticated/projects.$projectId";
-const Detail = (Route as unknown as { options: { component: React.ComponentType } }).options.component;
-const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Detail /></QueryClientProvider>);
+const Detail = (Route as unknown as { options: { component: React.ComponentType } }).options
+  .component;
+const renderPage = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <Detail />
+    </QueryClientProvider>,
+  );
 
 let project: Record<string, unknown>;
 // Covers PRJ-3 (edit, tenant bound), PRJ-4 (archive, delete), PRJ-5 (locales), PRJ-6 (promotion), PRJ-7/8 (repo sync UI).
@@ -33,10 +53,23 @@ describe("project detail", () => {
     perms = new Set(["projects.configure"]);
     role = "manager";
     navigate.mockClear();
-    project = { id: "p1", org_id: "org1", name: "mobile-app", repo: "acme/mobile", description: "", format: "json", source_locale: "en-US", archived_at: null };
+    project = {
+      id: "p1",
+      org_id: "org1",
+      name: "mobile-app",
+      repo: "acme/mobile",
+      description: "",
+      format: "json",
+      source_locale: "en-US",
+      archived_at: null,
+    };
     supabaseMock.onTable("projects", (c) => (c.op === "select" ? [project] : null));
     supabaseMock.onRpc("project_stats", () => []);
-    supabaseMock.onTable("project_locales", () => [{ locale: "en-US", is_source: true }, { locale: "es", is_source: false }, { locale: "fr", is_source: false }]);
+    supabaseMock.onTable("project_locales", () => [
+      { locale: "en-US", is_source: true },
+      { locale: "es", is_source: false },
+      { locale: "fr", is_source: false },
+    ]);
     supabaseMock.onTable("repo_sync_configs", (c) => (c.op === "select" ? null : null));
   });
 
@@ -47,7 +80,11 @@ describe("project detail", () => {
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Marketing site" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(supabaseMock.calls.find((c) => c.op === "update")).toBeTruthy());
-    expect(supabaseMock.calls.find((c) => c.op === "update")?.payload).toEqual({ name: "web-app", repo: "acme/mobile", description: "Marketing site" });
+    expect(supabaseMock.calls.find((c) => c.op === "update")?.payload).toEqual({
+      name: "web-app",
+      repo: "acme/mobile",
+      description: "Marketing site",
+    });
   });
 
   it("validates the name before saving", async () => {
@@ -76,7 +113,12 @@ describe("project detail", () => {
   it("archives a project", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Archive project" }));
-    await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "archive_project", args: { _id: "p1" } }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls).toContainEqual({
+        name: "archive_project",
+        args: { _id: "p1" },
+      }),
+    );
   });
 
   it("lists locales, adds one, and removes one only after confirmation", async () => {
@@ -84,13 +126,23 @@ describe("project detail", () => {
     await screen.findByText("fr");
     fireEvent.change(screen.getByLabelText("New locale"), { target: { value: "it" } });
     fireEvent.click(screen.getByRole("button", { name: "Add locale" }));
-    await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "add_project_locale", args: { _project: "p1", _locale: "it" } }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls).toContainEqual({
+        name: "add_project_locale",
+        args: { _project: "p1", _locale: "it" },
+      }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Remove fr" }));
     expect(supabaseMock.rpcCalls.some((c) => c.name === "remove_project_locale")).toBe(false);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/deletes every fr translation/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove locale" }));
-    await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "remove_project_locale", args: { _project: "p1", _locale: "fr" } }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls).toContainEqual({
+        name: "remove_project_locale",
+        args: { _project: "p1", _locale: "fr" },
+      }),
+    );
   });
 
   it("never offers removal of the source locale", async () => {
@@ -103,37 +155,86 @@ describe("project detail", () => {
     supabaseMock.onRpc("promote_environment", () => ({ created: 2, updated: 1, unchanged: 5 }));
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Promote Staging → Production" }));
-    expect(await screen.findByText(/Promotion complete: 2 created, 1 updated, 5 unchanged/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Promotion complete: 2 created, 1 updated, 5 unchanged/),
+    ).toBeInTheDocument();
   });
 
   it("validates and saves repository sync settings and queues a pull", async () => {
-    supabaseMock.onTable("repo_sync_configs", (c) => (c.op === "select" ? { project_id: "p1", provider: "github", repo: "acme/mobile", branch: "main", path_pattern: "locales/{locale}.json", direction: "both", status: "disconnected", last_error: "Bad credentials", last_synced_at: null } : null));
+    supabaseMock.onTable("repo_sync_configs", (c) =>
+      c.op === "select"
+        ? {
+            project_id: "p1",
+            provider: "github",
+            repo: "acme/mobile",
+            branch: "main",
+            path_pattern: "locales/{locale}.json",
+            direction: "both",
+            status: "disconnected",
+            last_error: "Bad credentials",
+            last_synced_at: null,
+          }
+        : null,
+    );
     supabaseMock.onRpc("enqueue_job", () => "job1");
     renderPage();
     expect(await screen.findByText("Bad credentials")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("File path pattern"), { target: { value: "locales/messages.json" } });
+    fireEvent.change(screen.getByLabelText("File path pattern"), {
+      target: { value: "locales/messages.json" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save repository settings" }));
     expect(await screen.findByText("File path pattern must contain {locale}.")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("File path pattern"), { target: { value: "i18n/{locale}.json" } });
+    fireEvent.change(screen.getByLabelText("File path pattern"), {
+      target: { value: "i18n/{locale}.json" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save repository settings" }));
     await waitFor(() => expect(supabaseMock.calls.find((c) => c.op === "upsert")).toBeTruthy());
-    expect(supabaseMock.calls.find((c) => c.op === "upsert")?.payload).toMatchObject({ org_id: "org1", project_id: "p1", path_pattern: "i18n/{locale}.json" });
+    expect(supabaseMock.calls.find((c) => c.op === "upsert")?.payload).toMatchObject({
+      org_id: "org1",
+      project_id: "p1",
+      path_pattern: "i18n/{locale}.json",
+    });
     fireEvent.click(screen.getByRole("button", { name: "Pull now" }));
-    await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "enqueue_job", args: { _org: "org1", _project: "p1", _kind: "repo_sync", _payload: { direction: "pull" } } }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls).toContainEqual({
+        name: "enqueue_job",
+        args: { _org: "org1", _project: "p1", _kind: "repo_sync", _payload: { direction: "pull" } },
+      }),
+    );
   });
 
   it("stores the repository token write-only through the server and can test the connection", async () => {
-    supabaseMock.onTable("repo_sync_configs", (c) => (c.op === "select" ? { project_id: "p1", provider: "github", repo: "acme/mobile", branch: "main", path_pattern: "i18n/{locale}.json", direction: "both", status: "disconnected", last_error: null, last_synced_at: null } : null));
+    supabaseMock.onTable("repo_sync_configs", (c) =>
+      c.op === "select"
+        ? {
+            project_id: "p1",
+            provider: "github",
+            repo: "acme/mobile",
+            branch: "main",
+            path_pattern: "i18n/{locale}.json",
+            direction: "both",
+            status: "disconnected",
+            last_error: null,
+            last_synced_at: null,
+          }
+        : null,
+    );
     renderPage();
     const input = await screen.findByLabelText("Access token");
     expect(input).toHaveAttribute("type", "password");
     expect(screen.getByRole("button", { name: "Save token" })).toBeDisabled();
     fireEvent.change(input, { target: { value: "ghp_secretvalue" } });
     fireEvent.click(screen.getByRole("button", { name: "Save token" }));
-    await waitFor(() => expect(saveRepoTokenFn).toHaveBeenCalledWith({ data: { projectId: "p1", token: "ghp_secretvalue" } }));
+    await waitFor(() =>
+      expect(saveRepoTokenFn).toHaveBeenCalledWith({
+        data: { projectId: "p1", token: "ghp_secretvalue" },
+      }),
+    );
     await waitFor(() => expect(screen.getByLabelText("Access token")).toHaveValue(""));
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
-    await waitFor(() => expect(testRepoConnectionFn).toHaveBeenCalledWith({ data: { projectId: "p1" } }));
+    await waitFor(() =>
+      expect(testRepoConnectionFn).toHaveBeenCalledWith({ data: { projectId: "p1" } }),
+    );
   });
 
   it("deletes only archived projects, only after typing the exact name", async () => {
@@ -145,10 +246,17 @@ describe("project detail", () => {
     const dialog = await screen.findByRole("dialog");
     const confirmBtn = within(dialog).getByRole("button", { name: "Delete permanently" });
     expect(confirmBtn).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText("Project name"), { target: { value: "mobile-app" } });
+    fireEvent.change(within(dialog).getByLabelText("Project name"), {
+      target: { value: "mobile-app" },
+    });
     expect(confirmBtn).toBeEnabled();
     fireEvent.click(confirmBtn);
-    await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "delete_project", args: { _id: "p1", _confirm: "mobile-app" } }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls).toContainEqual({
+        name: "delete_project",
+        args: { _id: "p1", _confirm: "mobile-app" },
+      }),
+    );
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/projects" }));
   });
 

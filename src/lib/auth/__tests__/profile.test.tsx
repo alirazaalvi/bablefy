@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseMock } from "@/test/helpers/supabase-mock";
 
-vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ProfileDialog } from "@/lib/auth/ProfileDialog";
@@ -15,7 +17,9 @@ describe("profile", () => {
   beforeEach(() => {
     supabaseMock.reset();
     supabaseMock.onTable("organization_members", () => []);
-    supabaseMock.onTable("profiles", (c) => (c.op === "select" ? [{ display_name: "Maria" }] : null));
+    supabaseMock.onTable("profiles", (c) =>
+      c.op === "select" ? [{ display_name: "Maria" }] : null,
+    );
   });
 
   const renderDialog = (onOpenChange = vi.fn()) =>
@@ -35,7 +39,9 @@ describe("profile", () => {
     fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "  Maria S.  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(supabaseMock.calls.find((c) => c.op === "update")?.payload).toEqual({ display_name: "Maria S." });
+    expect(supabaseMock.calls.find((c) => c.op === "update")?.payload).toEqual({
+      display_name: "Maria S.",
+    });
   });
 
   it("rejects an empty or over-long name", async () => {

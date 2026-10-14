@@ -12,6 +12,13 @@ export const sendInvitationEmailFn = createServerFn({ method: "POST" })
     const { createEmailSender } = await import("@/server/email/sender");
     const { sendInvitationEmail } = await import("@/server/email/invitation");
     const origin = new URL(getRequest().url).origin;
-    const sender = createEmailSender({ EMAIL_API_KEY: process.env["EMAIL_API_KEY"], EMAIL_FROM: process.env["EMAIL_FROM"], EMAIL_API_URL: process.env["EMAIL_API_URL"] });
-    return sendInvitationEmail({ admin: supabaseAdmin as never, sender, userId: context.userId, origin }, data);
+    const sender = createEmailSender({
+      EMAIL_API_KEY: process.env["EMAIL_API_KEY"],
+      EMAIL_FROM: process.env["EMAIL_FROM"],
+      EMAIL_API_URL: process.env["EMAIL_API_URL"],
+    });
+    return sendInvitationEmail(
+      { admin: supabaseAdmin as never, sender, userId: context.userId, origin },
+      data,
+    );
   });

@@ -15,4 +15,10 @@ function formatFuture(s: number): string {
   return `in ${Math.floor(s / 86400)}d`;
 }
 
-export const initials = (name: string) => name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("") || "?";
+export const initials = (name: string) =>
+  name
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((x) => x[0]!.toUpperCase())
+    .join("") || "?";

@@ -1,19 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseGlossaryCsv, parseTbx, parseTmx, serializeGlossaryCsv, serializeTbx, serializeTmx } from "@/lib/glossary/formats";
+import {
+  parseCsv,
+  parseGlossaryCsv,
+  parseTbx,
+  parseTmx,
+  serializeGlossaryCsv,
+  serializeTbx,
+  serializeTmx,
+} from "@/lib/glossary/formats";
 
 // Covers GLS-2 (CSV/TBX) and TM-3 (TMX) parsing and export.
 describe("CSV", () => {
   it("handles quotes, embedded commas/newlines, CRLF and a BOM", () => {
     const rows = parseCsv('﻿a,b\r\n"x, y","say ""hi"""\r\n"multi\nline",z\r\n');
-    expect(rows.map((r) => r.cells)).toEqual([["a", "b"], ["x, y", 'say "hi"'], ["multi\nline", "z"]]);
+    expect(rows.map((r) => r.cells)).toEqual([
+      ["a", "b"],
+      ["x, y", 'say "hi"'],
+      ["multi\nline", "z"],
+    ]);
     expect(rows.map((r) => r.line)).toEqual([1, 2, 3]);
   });
 
   it("parses a glossary with locale columns and reports empty terms by file line", () => {
-    const r = parseGlossaryCsv("term,pos,dnt,notes,es,de\ncart,noun,,Never basket,carrito,Warenkorb\n,noun,,,,\nAcme Pay,noun,true,,,\n");
+    const r = parseGlossaryCsv(
+      "term,pos,dnt,notes,es,de\ncart,noun,,Never basket,carrito,Warenkorb\n,noun,,,,\nAcme Pay,noun,true,,,\n",
+    );
     expect(r.errors).toEqual([{ row: 3, reason: "Term is empty" }]);
     expect(r.rows).toEqual([
-      { line: 2, term: "cart", pos: "noun", dnt: false, notes: "Never basket", translations: { es: "carrito", de: "Warenkorb" } },
+      {
+        line: 2,
+        term: "cart",
+        pos: "noun",
+        dnt: false,
+        notes: "Never basket",
+        translations: { es: "carrito", de: "Warenkorb" },
+      },
       { line: 4, term: "Acme Pay", pos: "noun", dnt: true, notes: "", translations: {} },
     ]);
   });
@@ -25,7 +46,16 @@ describe("CSV", () => {
   });
 
   it("round-trips through export", () => {
-    const terms = [{ term: 'say "cart"', pos: "noun", dnt: false, notes: "a, b", translations: { es: "carrito" } }, { term: "Acme", pos: "", dnt: true, notes: "", translations: {} }];
+    const terms = [
+      {
+        term: 'say "cart"',
+        pos: "noun",
+        dnt: false,
+        notes: "a, b",
+        translations: { es: "carrito" },
+      },
+      { term: "Acme", pos: "", dnt: true, notes: "", translations: {} },
+    ];
     const csv = serializeGlossaryCsv(terms, ["es", "de"]);
     const back = parseGlossaryCsv(csv);
     expect(back.errors).toEqual([]);
@@ -35,7 +65,16 @@ describe("CSV", () => {
 
 describe("TBX", () => {
   it("round-trips terms, parts of speech, notes, do-not-translate and translations", () => {
-    const terms = [{ term: "cart", pos: "noun", dnt: false, notes: "Never <basket>", translations: { es: "carrito", de: "Warenkorb" } }, { term: "Acme Pay", pos: "", dnt: true, notes: "", translations: {} }];
+    const terms = [
+      {
+        term: "cart",
+        pos: "noun",
+        dnt: false,
+        notes: "Never <basket>",
+        translations: { es: "carrito", de: "Warenkorb" },
+      },
+      { term: "Acme Pay", pos: "", dnt: true, notes: "", translations: {} },
+    ];
     const xml = serializeTbx(terms, "en-US");
     const r = parseTbx(xml, "en-US");
     expect(r.errors).toEqual([]);
@@ -49,16 +88,33 @@ describe("TBX", () => {
   });
 
   it("flags entries with no term", () => {
-    const r = parseTbx('<martif><text><body><termEntry><langSet xml:lang="en"><tig><term> </term></tig></langSet></termEntry></body></text></martif>');
+    const r = parseTbx(
+      '<martif><text><body><termEntry><langSet xml:lang="en"><tig><term> </term></tig></langSet></termEntry></body></text></martif>',
+    );
     expect(r.errors).toEqual([{ row: 1, reason: "Term is empty" }]);
   });
 });
 
 describe("TMX", () => {
   const segs = [
-    { source_locale: "en-US", target_locale: "es", source_text: "Sign in", target_text: "Iniciar sesión" },
-    { source_locale: "en-US", target_locale: "de", source_text: "Sign in", target_text: "Anmelden" },
-    { source_locale: "en-US", target_locale: "es", source_text: "Cart & more", target_text: "Carrito y más" },
+    {
+      source_locale: "en-US",
+      target_locale: "es",
+      source_text: "Sign in",
+      target_text: "Iniciar sesión",
+    },
+    {
+      source_locale: "en-US",
+      target_locale: "de",
+      source_text: "Sign in",
+      target_text: "Anmelden",
+    },
+    {
+      source_locale: "en-US",
+      target_locale: "es",
+      source_text: "Cart & more",
+      target_text: "Carrito y más",
+    },
   ];
 
   it("exports valid TMX 1.4 grouped by source text and round-trips", () => {
@@ -71,13 +127,20 @@ describe("TMX", () => {
   });
 
   it("uses the header srclang and normalizes locale separators", () => {
-    const xml = '<tmx version="1.4"><header srclang="en_US"/><body><tu><tuv xml:lang="es_ES"><seg>Hola</seg></tuv><tuv xml:lang="en_US"><seg>Hello</seg></tuv></tu></body></tmx>';
-    expect(parseTmx(xml).segments).toEqual([{ source_locale: "en-US", target_locale: "es-ES", source_text: "Hello", target_text: "Hola" }]);
+    const xml =
+      '<tmx version="1.4"><header srclang="en_US"/><body><tu><tuv xml:lang="es_ES"><seg>Hola</seg></tuv><tuv xml:lang="en_US"><seg>Hello</seg></tuv></tu></body></tmx>';
+    expect(parseTmx(xml).segments).toEqual([
+      { source_locale: "en-US", target_locale: "es-ES", source_text: "Hello", target_text: "Hola" },
+    ]);
   });
 
   it("rejects invalid TMX and flags units without a source", () => {
     expect(parseTmx("<tmx><body>").segments).toEqual([]);
     expect(parseTmx("<tmx><body>").errors[0]?.reason).toMatch(/Invalid XML/);
-    expect(parseTmx('<tmx version="1.4"><body><tu><tuv xml:lang="en"><seg></seg></tuv></tu></body></tmx>').errors).toEqual([{ row: 1, reason: "Missing source segment" }]);
+    expect(
+      parseTmx(
+        '<tmx version="1.4"><body><tu><tuv xml:lang="en"><seg></seg></tuv></tu></body></tmx>',
+      ).errors,
+    ).toEqual([{ row: 1, reason: "Missing source segment" }]);
   });
 });

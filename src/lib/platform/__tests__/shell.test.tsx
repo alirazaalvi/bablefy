@@ -9,19 +9,38 @@ let pathname = "/";
 const navigate = vi.fn();
 const switchTenant = vi.fn();
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, ...rest }: { children: React.ReactNode; to: string } & Record<string, unknown>) => <a href={to} {...(rest as object)}>{children}</a>,
+  Link: ({
+    children,
+    to,
+    ...rest
+  }: { children: React.ReactNode; to: string } & Record<string, unknown>) => (
+    <a href={to} {...(rest as object)}>
+      {children}
+    </a>
+  ),
   useNavigate: () => navigate,
-  useRouterState: ({ select }: { select: (s: { location: { pathname: string } }) => unknown }) => select({ location: { pathname } }),
+  useRouterState: ({ select }: { select: (s: { location: { pathname: string } }) => unknown }) =>
+    select({ location: { pathname } }),
 }));
-vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
+}));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/lib/tenant", async (orig) => ({
   ...(await orig<typeof import("@/lib/tenant")>()),
   useTenant: () => ({
-    tenants: [{ id: "org1", name: "Acme Corp", region: "EU (Frankfurt)", plan: "Enterprise", role }, { id: "org2", name: "Globex", region: "US (Virginia)", plan: "Starter", role: "viewer" }],
+    tenants: [
+      { id: "org1", name: "Acme Corp", region: "EU (Frankfurt)", plan: "Enterprise", role },
+      { id: "org2", name: "Globex", region: "US (Virginia)", plan: "Starter", role: "viewer" },
+    ],
     current: { id: "org1", name: "Acme Corp", region: "EU (Frankfurt)", plan: "Enterprise", role },
-    userId: "me", email: "alex@acme.com", switchTenant, createTenant: vi.fn(), isLoading: false,
-    can: (r: string[]) => r.includes(role), hasPermission: (p: string) => perms.has(p),
+    userId: "me",
+    email: "alex@acme.com",
+    switchTenant,
+    createTenant: vi.fn(),
+    isLoading: false,
+    can: (r: string[]) => r.includes(role),
+    hasPermission: (p: string) => perms.has(p),
   }),
 }));
 
@@ -29,8 +48,20 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/tms/AppShell";
 import { getEnvironment } from "@/lib/projects/environment";
 
-const renderShell = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AppShell><div>page content</div></AppShell></QueryClientProvider>);
-const openMenu = (trigger: HTMLElement) => { fireEvent.keyDown(trigger, { key: "Enter" }); fireEvent.click(trigger); };
+const renderShell = () =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <AppShell>
+        <div>page content</div>
+      </AppShell>
+    </QueryClientProvider>,
+  );
+const openMenu = (trigger: HTMLElement) => {
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(trigger);
+};
 
 beforeEach(() => {
   supabaseMock.reset();
@@ -52,9 +83,26 @@ describe("navigation (UX-3, UX-4)", () => {
     pathname = "/projects";
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link").map((l) => l.getAttribute("aria-label"))).toEqual(["Dashboard", "Projects", "Strings", "AI Workflows", "Glossaries & Memory", "Team & RBAC", "Settings"]);
-    expect(within(nav).getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((l) => l.getAttribute("aria-label")),
+    ).toEqual([
+      "Dashboard",
+      "Projects",
+      "Strings",
+      "AI Workflows",
+      "Glossaries & Memory",
+      "Team & RBAC",
+      "Settings",
+    ]);
+    expect(within(nav).getByRole("link", { name: "Projects" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute(
+      "aria-current",
+    );
     expect(screen.getByText("Admin")).toBeInTheDocument();
     expect(screen.getByText("page content")).toBeInTheDocument();
   });
@@ -120,10 +168,19 @@ describe("top bar (UX-5, PRJ-6)", () => {
   it("toggles the environment and remembers it per tenant", () => {
     renderShell();
     const group = screen.getByRole("group", { name: "Environment" });
-    expect(within(group).getByRole("button", { name: "Production" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "Production" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     fireEvent.click(within(group).getByRole("button", { name: "Staging" }));
-    expect(within(group).getByRole("button", { name: "Staging" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(group).getByRole("button", { name: "Production" })).toHaveAttribute("aria-pressed", "false");
+    expect(within(group).getByRole("button", { name: "Staging" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(group).getByRole("button", { name: "Production" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     expect(getEnvironment("org1")).toBe("staging");
   });
 
@@ -157,7 +214,10 @@ describe("credits meter (AIW-8)", () => {
     renderShell();
     expect(await screen.findByText("7,200 / 10,000 credits")).toBeInTheDocument();
     expect(screen.getByText("72%")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: "MT credits used" })).toHaveAttribute("aria-valuenow", "72");
+    expect(screen.getByRole("progressbar", { name: "MT credits used" })).toHaveAttribute(
+      "aria-valuenow",
+      "72",
+    );
   });
 });
 
@@ -167,29 +227,54 @@ describe("global search (OPS-1)", () => {
   it("does not search for one character and finds grouped results from two", async () => {
     supabaseMock.onRpc("search_workspace", () => [
       { type: "project", id: "p1", title: "Checkout App", subtitle: "", project_id: "p1" },
-      { type: "key", id: "k1", title: "checkout.title", subtitle: "Review your order", project_id: "p1" },
-      { type: "string", id: "t1", title: "Resumen del checkout", subtitle: "checkout.title · es", project_id: "p1" },
+      {
+        type: "key",
+        id: "k1",
+        title: "checkout.title",
+        subtitle: "Review your order",
+        project_id: "p1",
+      },
+      {
+        type: "string",
+        id: "t1",
+        title: "Resumen del checkout",
+        subtitle: "checkout.title · es",
+        project_id: "p1",
+      },
     ]);
     renderShell();
     fireEvent.change(box(), { target: { value: "c" } });
-    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400));
+    });
     expect(supabaseMock.rpcCalls.some((c) => c.name === "search_workspace")).toBe(false);
     fireEvent.change(box(), { target: { value: "checkout" } });
     const list = await screen.findByRole("listbox", { name: "Search results" });
     expect(await within(list).findByRole("group", { name: "Projects" })).toBeInTheDocument();
     expect(within(list).getByRole("group", { name: "Keys" })).toBeInTheDocument();
     expect(within(list).getByRole("group", { name: "Strings" })).toBeInTheDocument();
-    expect(supabaseMock.rpcCalls.find((c) => c.name === "search_workspace")?.args).toEqual({ _org: "org1", _q: "checkout" });
+    expect(supabaseMock.rpcCalls.find((c) => c.name === "search_workspace")?.args).toEqual({
+      _org: "org1",
+      _q: "checkout",
+    });
     fireEvent.click(within(list).getByRole("option", { name: /checkout.title Review your order/ }));
-    expect(navigate).toHaveBeenCalledWith({ to: "/strings", search: { q: "checkout.title", project: "p1" } });
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/strings",
+      search: { q: "checkout.title", project: "p1" },
+    });
   });
 
   it("opens projects on their page and reports empty results", async () => {
-    supabaseMock.onRpc("search_workspace", () => [{ type: "project", id: "p9", title: "Checkout App", subtitle: "", project_id: "p9" }]);
+    supabaseMock.onRpc("search_workspace", () => [
+      { type: "project", id: "p9", title: "Checkout App", subtitle: "", project_id: "p9" },
+    ]);
     renderShell();
     fireEvent.change(box(), { target: { value: "check" } });
     fireEvent.click(await screen.findByRole("option", { name: /Checkout App/ }));
-    expect(navigate).toHaveBeenCalledWith({ to: "/projects/$projectId", params: { projectId: "p9" } });
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/projects/$projectId",
+      params: { projectId: "p9" },
+    });
     supabaseMock.onRpc("search_workspace", () => []);
     fireEvent.change(box(), { target: { value: "zzzz" } });
     expect(await screen.findByText(/No results for “zzzz”/)).toBeInTheDocument();
@@ -210,8 +295,24 @@ describe("global search (OPS-1)", () => {
 
 describe("notifications (OPS-2)", () => {
   const rows = [
-    { id: "n1", kind: "mention", title: "You were mentioned", body: "@alex please check", link: "/strings", read_at: null, created_at: new Date().toISOString() },
-    { id: "n2", kind: "run_finished", title: "Workflow run succeeded", body: "", link: "/workflows", read_at: new Date().toISOString(), created_at: new Date(Date.now() - 3600_000).toISOString() },
+    {
+      id: "n1",
+      kind: "mention",
+      title: "You were mentioned",
+      body: "@alex please check",
+      link: "/strings",
+      read_at: null,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: "n2",
+      kind: "run_finished",
+      title: "Workflow run succeeded",
+      body: "",
+      link: "/workflows",
+      read_at: new Date().toISOString(),
+      created_at: new Date(Date.now() - 3600_000).toISOString(),
+    },
   ];
 
   it("shows an unread dot only when something is unread", async () => {
@@ -220,7 +321,9 @@ describe("notifications (OPS-2)", () => {
     expect(await screen.findByTestId("unread-dot")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Notifications, 1 unread" })).toBeInTheDocument();
     cleanup();
-    supabaseMock.onTable("notifications", () => rows.map((r) => ({ ...r, read_at: "2026-10-15T00:00:00Z" })));
+    supabaseMock.onTable("notifications", () =>
+      rows.map((r) => ({ ...r, read_at: "2026-10-15T00:00:00Z" })),
+    );
     renderShell();
     await screen.findByRole("button", { name: "Notifications" });
     expect(screen.queryByTestId("unread-dot")).toBeNull();
@@ -231,7 +334,12 @@ describe("notifications (OPS-2)", () => {
     renderShell();
     openMenu(await screen.findByRole("button", { name: /Notifications/ }));
     fireEvent.click(await screen.findByRole("button", { name: /You were mentioned/ }));
-    await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "mark_notifications_read", args: { _ids: ["n1"] } }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls).toContainEqual({
+        name: "mark_notifications_read",
+        args: { _ids: ["n1"] },
+      }),
+    );
     expect(navigate).toHaveBeenCalledWith({ to: "/strings" });
   });
 
@@ -240,7 +348,12 @@ describe("notifications (OPS-2)", () => {
     renderShell();
     openMenu(await screen.findByRole("button", { name: /Notifications/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Mark all read" }));
-    await waitFor(() => expect(supabaseMock.rpcCalls).toContainEqual({ name: "mark_notifications_read", args: { _ids: null } }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls).toContainEqual({
+        name: "mark_notifications_read",
+        args: { _ids: null },
+      }),
+    );
     cleanup();
     supabaseMock.onTable("notifications", () => []);
     renderShell();

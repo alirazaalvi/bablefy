@@ -1,10 +1,25 @@
 // OPS-4: bearer API keys. The database stores only a hash; scopes decide whether a key may read or write.
-export interface ApiPrincipal { orgId: string; keyId: string; scopes: string[] }
+export interface ApiPrincipal {
+  orgId: string;
+  keyId: string;
+  scopes: string[];
+}
 
-interface Admin { rpc(name: "authenticate_api_key", args: { _key: string }): PromiseLike<{ data: { org_id: string; key_id: string; scopes: string[] }[] | null; error: { message: string } | null }> }
+interface Admin {
+  rpc(
+    name: "authenticate_api_key",
+    args: { _key: string },
+  ): PromiseLike<{
+    data: { org_id: string; key_id: string; scopes: string[] }[] | null;
+    error: { message: string } | null;
+  }>;
+}
 
 export class ApiAuthError extends Error {
-  constructor(readonly status: 401 | 403, message: string) {
+  constructor(
+    readonly status: 401 | 403,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -19,9 +34,14 @@ export async function authenticateApiKey(request: Request, admin: Admin): Promis
 }
 
 export function requireScope(p: ApiPrincipal, scope: "read" | "write") {
-  const allowed = scope === "read" ? p.scopes.includes("read") || p.scopes.includes("write") : p.scopes.includes("write");
+  const allowed =
+    scope === "read"
+      ? p.scopes.includes("read") || p.scopes.includes("write")
+      : p.scopes.includes("write");
   if (!allowed) throw new ApiAuthError(403, `This API key does not have the ${scope} scope`);
 }
 
 export const errorResponse = (e: unknown) =>
-  e instanceof ApiAuthError ? Response.json({ error: e.message }, { status: e.status }) : Response.json({ error: "Internal error" }, { status: 500 });
+  e instanceof ApiAuthError
+    ? Response.json({ error: e.message }, { status: e.status })
+    : Response.json({ error: "Internal error" }, { status: 500 });

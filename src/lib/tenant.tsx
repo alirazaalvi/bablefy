@@ -4,7 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
 export type OrgRole = Database["public"]["Enums"]["org_role"];
-export interface Tenant { id: string; name: string; region: string; plan: string; role: OrgRole }
+export interface Tenant {
+  id: string;
+  name: string;
+  region: string;
+  plan: string;
+  role: OrgRole;
+}
 
 interface TenantCtx {
   tenants: Tenant[];
@@ -31,7 +37,15 @@ export function tenantKey(domain: string, tenantId: string, ...rest: unknown[]) 
   return [domain, tenantId, ...rest] as const;
 }
 
-export function TenantProvider({ userId, email, children }: { userId: string; email: string; children: ReactNode }) {
+export function TenantProvider({
+  userId,
+  email,
+  children,
+}: {
+  userId: string;
+  email: string;
+  children: ReactNode;
+}) {
   const qc = useQueryClient();
   const { data: tenants = [], isLoading } = useQuery({
     queryKey: ["tenants", userId],
@@ -42,11 +56,15 @@ export function TenantProvider({ userId, email, children }: { userId: string; em
         .eq("user_id", userId)
         .order("created_at");
       if (error) throw error;
-      return (data ?? []).flatMap((m) => (m.organizations ? [{ ...m.organizations, role: m.role }] : []));
+      return (data ?? []).flatMap((m) =>
+        m.organizations ? [{ ...m.organizations, role: m.role }] : [],
+      );
     },
   });
   const [currentId, setCurrentId] = useState<string | null>(null);
-  useEffect(() => { setCurrentId(localStorage.getItem(KEY)); }, []);
+  useEffect(() => {
+    setCurrentId(localStorage.getItem(KEY));
+  }, []);
 
   const current = tenants.find((t) => t.id === currentId) ?? tenants[0] ?? null;
 
@@ -75,17 +93,25 @@ export function TenantProvider({ userId, email, children }: { userId: string; em
       setCurrentId(id);
     };
     return {
-      tenants, current, userId, email, isLoading,
+      tenants,
+      current,
+      userId,
+      email,
+      isLoading,
       switchTenant: select,
       createTenant: async (name, region) => {
-        const { data, error } = await supabase.rpc("create_organization", { _name: name.trim(), _region: region });
+        const { data, error } = await supabase.rpc("create_organization", {
+          _name: name.trim(),
+          _region: region,
+        });
         if (error) throw error;
         await qc.invalidateQueries({ queryKey: ["tenants", userId] });
         select(data);
         return data;
       },
       can: (roles) => !!current && roles.includes(current.role),
-      hasPermission: (permission) => !!current && (current.role === "owner" || !!allowed?.has(permission)),
+      hasPermission: (permission) =>
+        !!current && (current.role === "owner" || !!allowed?.has(permission)),
     };
   }, [tenants, current, userId, email, isLoading, qc, allowed]);
 
@@ -95,7 +121,12 @@ export function TenantProvider({ userId, email, children }: { userId: string; em
 /** Renders `fallback` (first-run) when the user has no organization; children otherwise (TEN-6). */
 export function TenantGate({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   const { current, isLoading } = useTenant();
-  if (isLoading) return <div className="grid h-dvh place-items-center text-sm text-muted-foreground">Loading organizations…</div>;
+  if (isLoading)
+    return (
+      <div className="grid h-dvh place-items-center text-sm text-muted-foreground">
+        Loading organizations…
+      </div>
+    );
   if (!current) return <>{fallback}</>;
   return <>{children}</>;
 }

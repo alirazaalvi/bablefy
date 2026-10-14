@@ -12,14 +12,22 @@ describe("DataState", () => {
 
   it("shows the error and re-issues the query on Retry", () => {
     const onRetry = vi.fn();
-    render(<DataState error={new Error("boom")} onRetry={onRetry}>content</DataState>);
+    render(
+      <DataState error={new Error("boom")} onRetry={onRetry}>
+        content
+      </DataState>,
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("boom");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it("shows the empty state with its message", () => {
-    render(<DataState isEmpty emptyTitle="No projects yet" emptyDescription="Create one to get started">content</DataState>);
+    render(
+      <DataState isEmpty emptyTitle="No projects yet" emptyDescription="Create one to get started">
+        content
+      </DataState>,
+    );
     expect(screen.getByText("No projects yet")).toBeInTheDocument();
     expect(screen.getByText("Create one to get started")).toBeInTheDocument();
   });
@@ -30,7 +38,11 @@ describe("DataState", () => {
   });
 
   it("prefers loading over error over empty", () => {
-    render(<DataState isLoading error={new Error("x")} isEmpty>c</DataState>);
+    render(
+      <DataState isLoading error={new Error("x")} isEmpty>
+        c
+      </DataState>,
+    );
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });

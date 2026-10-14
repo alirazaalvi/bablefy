@@ -2,29 +2,67 @@
 import { verifySignature } from "@/server/webhooks/delivery";
 
 type Resp<T = unknown> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
-interface Q extends Resp<unknown[]> { eq(c: string, v: unknown): Q; maybeSingle(): Resp<Record<string, unknown>> }
+interface Q extends Resp<unknown[]> {
+  eq(c: string, v: unknown): Q;
+  maybeSingle(): Resp<Record<string, unknown>>;
+}
 export interface TriggerAdmin {
-  from(table: string): { select(cols: string): Q; update(patch: Record<string, unknown>): { eq(c: string, v: unknown): Resp } };
+  from(table: string): {
+    select(cols: string): Q;
+    update(patch: Record<string, unknown>): { eq(c: string, v: unknown): Resp };
+  };
   rpc(name: string, args: Record<string, unknown>): Resp<unknown>;
 }
-export interface TriggerDeps { admin: TriggerAdmin; decrypt: (c: string) => Promise<string>; now?: () => number }
+export interface TriggerDeps {
+  admin: TriggerAdmin;
+  decrypt: (c: string) => Promise<string>;
+  now?: () => number;
+}
 
-interface Trigger { id: string; workflow_id: string; kind: string; enabled: boolean; config: Record<string, unknown>; secret_ciphertext: string | null; last_run_at: string | null }
+interface Trigger {
+  id: string;
+  workflow_id: string;
+  kind: string;
+  enabled: boolean;
+  config: Record<string, unknown>;
+  secret_ciphertext: string | null;
+  last_run_at: string | null;
+}
 const TRIGGER_COLS = "id, workflow_id, kind, enabled, config, secret_ciphertext, last_run_at";
 
-async function start(deps: TriggerDeps, t: Trigger, kind: "webhook" | "repo_push" | "schedule"): Promise<Response> {
-  const r = await deps.admin.rpc("start_workflow_run", { _workflow: t.workflow_id, _trigger: kind });
+async function start(
+  deps: TriggerDeps,
+  t: Trigger,
+  kind: "webhook" | "repo_push" | "schedule",
+): Promise<Response> {
+  const r = await deps.admin.rpc("start_workflow_run", {
+    _workflow: t.workflow_id,
+    _trigger: kind,
+  });
   if (r.error) {
     const conflict = /already active/i.test(r.error.message);
-    return Response.json({ error: conflict ? "A run is already active for this workflow" : "Could not start the run" }, { status: conflict ? 409 : 500 });
+    return Response.json(
+      { error: conflict ? "A run is already active for this workflow" : "Could not start the run" },
+      { status: conflict ? 409 : 500 },
+    );
   }
-  await deps.admin.from("workflow_triggers").update({ last_run_at: new Date(deps.now?.() ?? Date.now()).toISOString() }).eq("id", t.id);
+  await deps.admin
+    .from("workflow_triggers")
+    .update({ last_run_at: new Date(deps.now?.() ?? Date.now()).toISOString() })
+    .eq("id", t.id);
   return Response.json({ runId: r.data }, { status: 202 });
 }
 
-const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const hex = (buf: ArrayBuffer) =>
+  [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 async function hmacHex(secret: string, body: string) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
   return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
 }
 function safeEqual(a: string, b: string) {
@@ -35,13 +73,31 @@ function safeEqual(a: string, b: string) {
 }
 
 /** POST /api/public/hooks/workflow/:triggerId with `X-Lokalize-Signature: t=<unix>,v1=<hmac>` (same scheme as outgoing webhooks). */
-export async function handleWorkflowWebhook(request: Request, triggerId: string, deps: TriggerDeps): Promise<Response> {
-  const { data } = await deps.admin.from("workflow_triggers").select(TRIGGER_COLS).eq("id", triggerId).maybeSingle();
+export async function handleWorkflowWebhook(
+  request: Request,
+  triggerId: string,
+  deps: TriggerDeps,
+): Promise<Response> {
+  const { data } = await deps.admin
+    .from("workflow_triggers")
+    .select(TRIGGER_COLS)
+    .eq("id", triggerId)
+    .maybeSingle();
   const t = data as Trigger | null;
-  if (!t || !t.enabled || t.kind !== "webhook" || !t.secret_ciphertext) return Response.json({ error: "Not found" }, { status: 404 });
+  if (!t || !t.enabled || t.kind !== "webhook" || !t.secret_ciphertext)
+    return Response.json({ error: "Not found" }, { status: 404 });
   const body = await request.text();
   const secret = await deps.decrypt(t.secret_ciphertext);
-  if (!(await verifySignature(secret, request.headers.get("x-lokalize-signature") ?? "", body, 300, deps.now?.() ?? Date.now()))) return Response.json({ error: "Invalid signature" }, { status: 401 });
+  if (
+    !(await verifySignature(
+      secret,
+      request.headers.get("x-lokalize-signature") ?? "",
+      body,
+      300,
+      deps.now?.() ?? Date.now(),
+    ))
+  )
+    return Response.json({ error: "Invalid signature" }, { status: 401 });
   return start(deps, t, "webhook");
 }
 
@@ -49,21 +105,52 @@ export async function handleWorkflowWebhook(request: Request, triggerId: string,
 export async function handleRepoPush(request: Request, deps: TriggerDeps): Promise<Response> {
   const body = await request.text();
   let payload: Record<string, unknown>;
-  try { payload = JSON.parse(body); } catch { return Response.json({ error: "Invalid payload" }, { status: 400 }); }
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return Response.json({ error: "Invalid payload" }, { status: 400 });
+  }
   const github = request.headers.get("x-github-event");
   const gitlab = request.headers.get("x-gitlab-event");
-  if (github !== "push" && gitlab !== "Push Hook") return Response.json({ ignored: true }, { status: 202 });
-  const repo = String(github ? (payload["repository"] as { full_name?: string } | undefined)?.full_name : (payload["project"] as { path_with_namespace?: string } | undefined)?.path_with_namespace ?? "");
+  if (github !== "push" && gitlab !== "Push Hook")
+    return Response.json({ ignored: true }, { status: 202 });
+  const repo = String(
+    github
+      ? (payload["repository"] as { full_name?: string } | undefined)?.full_name
+      : ((payload["project"] as { path_with_namespace?: string } | undefined)
+          ?.path_with_namespace ?? ""),
+  );
   const branch = String(payload["ref"] ?? "").replace(/^refs\/heads\//, "");
-  const { data: cfg } = await deps.admin.from("repo_sync_configs").select("project_id, branch").eq("repo", repo).eq("provider", github ? "github" : "gitlab").maybeSingle();
-  if (!cfg || (cfg as { branch: string }).branch !== branch) return Response.json({ ignored: true }, { status: 202 });
-  const { data: wf } = await deps.admin.from("workflows").select("id").eq("project_id", (cfg as { project_id: string }).project_id).maybeSingle();
+  const { data: cfg } = await deps.admin
+    .from("repo_sync_configs")
+    .select("project_id, branch")
+    .eq("repo", repo)
+    .eq("provider", github ? "github" : "gitlab")
+    .maybeSingle();
+  if (!cfg || (cfg as { branch: string }).branch !== branch)
+    return Response.json({ ignored: true }, { status: 202 });
+  const { data: wf } = await deps.admin
+    .from("workflows")
+    .select("id")
+    .eq("project_id", (cfg as { project_id: string }).project_id)
+    .maybeSingle();
   if (!wf) return Response.json({ ignored: true }, { status: 202 });
-  const { data } = await deps.admin.from("workflow_triggers").select(TRIGGER_COLS).eq("workflow_id", (wf as { id: string }).id).eq("kind", "repo_push").maybeSingle();
+  const { data } = await deps.admin
+    .from("workflow_triggers")
+    .select(TRIGGER_COLS)
+    .eq("workflow_id", (wf as { id: string }).id)
+    .eq("kind", "repo_push")
+    .maybeSingle();
   const t = data as Trigger | null;
-  if (!t || !t.enabled || !t.secret_ciphertext) return Response.json({ ignored: true }, { status: 202 });
+  if (!t || !t.enabled || !t.secret_ciphertext)
+    return Response.json({ ignored: true }, { status: 202 });
   const secret = await deps.decrypt(t.secret_ciphertext);
-  const ok = github ? safeEqual(request.headers.get("x-hub-signature-256") ?? "", `sha256=${await hmacHex(secret, body)}`) : safeEqual(request.headers.get("x-gitlab-token") ?? "", secret);
+  const ok = github
+    ? safeEqual(
+        request.headers.get("x-hub-signature-256") ?? "",
+        `sha256=${await hmacHex(secret, body)}`,
+      )
+    : safeEqual(request.headers.get("x-gitlab-token") ?? "", secret);
   if (!ok) return Response.json({ error: "Invalid signature" }, { status: 401 });
   return start(deps, t, "repo_push");
 }
@@ -71,22 +158,34 @@ export async function handleRepoPush(request: Request, deps: TriggerDeps): Promi
 /** Start of the schedule period containing `now` (UTC): the hour, or the day at `hour`. */
 export function periodStart(config: { every?: string; hour?: number }, now: number): number {
   const d = new Date(now);
-  if (config.every === "hourly") return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours());
+  if (config.every === "hourly")
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours());
   const hour = Math.min(23, Math.max(0, Number(config.hour ?? 0)));
   const today = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hour);
   return today <= now ? today : today - 86_400_000;
 }
 
 /** Cron endpoint: starts one run per due schedule trigger, at most once per period. */
-export async function runDueSchedules(deps: TriggerDeps): Promise<{ started: number; skipped: number }> {
+export async function runDueSchedules(
+  deps: TriggerDeps,
+): Promise<{ started: number; skipped: number }> {
   const now = deps.now?.() ?? Date.now();
-  const { data } = await deps.admin.from("workflow_triggers").select(TRIGGER_COLS).eq("kind", "schedule").eq("enabled", true);
-  let started = 0, skipped = 0;
-  for (const t of ((data ?? []) as unknown as Trigger[])) {
+  const { data } = await deps.admin
+    .from("workflow_triggers")
+    .select(TRIGGER_COLS)
+    .eq("kind", "schedule")
+    .eq("enabled", true);
+  let started = 0,
+    skipped = 0;
+  for (const t of (data ?? []) as unknown as Trigger[]) {
     const start0 = periodStart(t.config as { every?: string; hour?: number }, now);
-    if (t.last_run_at && new Date(t.last_run_at).getTime() >= start0) { skipped++; continue; }
+    if (t.last_run_at && new Date(t.last_run_at).getTime() >= start0) {
+      skipped++;
+      continue;
+    }
     const res = await start(deps, t, "schedule");
-    if (res.status === 202) started++; else skipped++;
+    if (res.status === 202) started++;
+    else skipped++;
   }
   return { started, skipped };
 }

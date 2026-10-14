@@ -7,19 +7,51 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Pill, STATUS_META, StatusBadge, Tokenized } from "@/components/tms/status";
 import { AddKeyDialog } from "@/components/tms/editor/AddKeyDialog";
-import { AiPanel, AssetPanel, CommentsPanel, HistoryPanel, QaPanel, TmPanel } from "@/components/tms/editor/panels";
+import {
+  AiPanel,
+  AssetPanel,
+  CommentsPanel,
+  HistoryPanel,
+  QaPanel,
+  TmPanel,
+} from "@/components/tms/editor/panels";
 import { useTenant } from "@/lib/tenant";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { VersionConflict, reviewTranslation, saveTranslation, type KeyRow } from "@/lib/content/api";
+import {
+  VersionConflict,
+  reviewTranslation,
+  saveTranslation,
+  type KeyRow,
+} from "@/lib/content/api";
 import type { EnvironmentName } from "@/lib/projects/api";
 
-interface Props { row: KeyRow; projectId: string; sourceLocale: string; locales: string[]; env: EnvironmentName; initialLocale?: string; onClose: () => void; onChanged: () => void }
+interface Props {
+  row: KeyRow;
+  projectId: string;
+  sourceLocale: string;
+  locales: string[];
+  env: EnvironmentName;
+  initialLocale?: string;
+  onClose: () => void;
+  onChanged: () => void;
+}
 
 /** Editor drawer: per-locale translation, review decisions, QA, translation memory, AI, history and comments (CNT-2..CNT-8). */
-export function KeyEditor({ row, projectId, sourceLocale, locales, env, initialLocale, onClose, onChanged }: Props) {
+export function KeyEditor({
+  row,
+  projectId,
+  sourceLocale,
+  locales,
+  env,
+  initialLocale,
+  onClose,
+  onChanged,
+}: Props) {
   const { hasPermission } = useTenant();
-  const [locale, setLocale] = useState(initialLocale && locales.includes(initialLocale) ? initialLocale : locales[0] ?? "");
+  const [locale, setLocale] = useState(
+    initialLocale && locales.includes(initialLocale) ? initialLocale : (locales[0] ?? ""),
+  );
   const [editKey, setEditKey] = useState(false);
   const canManageKeys = hasPermission("keys.manage");
   return (
@@ -27,44 +59,108 @@ export function KeyEditor({ row, projectId, sourceLocale, locales, env, initialL
       <div className="flex items-start gap-3 border-b border-border p-4">
         <div className="flex-1">
           <SheetTitle className="font-mono text-sm">{row.name}</SheetTitle>
-          <p className="mt-1 text-sm text-foreground/90"><Tokenized text={row.source_text} /></p>
+          <p className="mt-1 text-sm text-foreground/90">
+            <Tokenized text={row.source_text} />
+          </p>
           {row.context && <p className="mt-1 text-xs text-muted-foreground">{row.context}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {row.tags.map((t) => <Pill key={t}>{t}</Pill>)}
+            {row.tags.map((t) => (
+              <Pill key={t}>{t}</Pill>
+            ))}
             {row.plural && <Pill>ICU plural</Pill>}
-            {canManageKeys && <Button variant="ghost" size="sm" aria-label="Edit key" onClick={() => setEditKey(true)} className="h-6 px-1.5 text-xs"><Pencil className="size-3" /> Edit key</Button>}
+            {canManageKeys && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Edit key"
+                onClick={() => setEditKey(true)}
+                className="h-6 px-1.5 text-xs"
+              >
+                <Pencil className="size-3" /> Edit key
+              </Button>
+            )}
           </div>
         </div>
         <AssetPanel keyId={row.key_id} projectId={projectId} canEdit={canManageKeys} />
-        <Button variant="ghost" size="sm" aria-label="Close editor" onClick={onClose} className="rounded p-1 text-muted-foreground hover:bg-accent"><X className="size-4" /></Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Close editor"
+          onClick={onClose}
+          className="rounded p-1 text-muted-foreground hover:bg-accent"
+        >
+          <X className="size-4" />
+        </Button>
       </div>
       <Tabs value={locale} onValueChange={setLocale} className="border-b border-border p-4">
         <TabsList className="h-8 bg-card">
           {locales.map((l) => (
             <TabsTrigger key={l} value={l} className="h-6 gap-1.5 text-xs">
-              <span className={cn("size-1.5 rounded-full", STATUS_META[row.translations[l]?.status ?? "untranslated"].dot)} />{l.toUpperCase()}
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  STATUS_META[row.translations[l]?.status ?? "untranslated"].dot,
+                )}
+              />
+              {l.toUpperCase()}
             </TabsTrigger>
           ))}
         </TabsList>
         {locales.map((l) => (
           <TabsContent key={l} value={l} className="mt-3">
-            <LocalePane row={row} locale={l} projectId={projectId} sourceLocale={sourceLocale} env={env} onChanged={onChanged} />
+            <LocalePane
+              row={row}
+              locale={l}
+              projectId={projectId}
+              sourceLocale={sourceLocale}
+              env={env}
+              onChanged={onChanged}
+            />
           </TabsContent>
         ))}
       </Tabs>
-      <AddKeyDialog open={editKey} onOpenChange={setEditKey} editing={{ id: row.key_id, name: row.name, source_text: row.source_text, max_length: row.max_length, tags: row.tags, plural: row.plural, context: row.context }} />
+      <AddKeyDialog
+        open={editKey}
+        onOpenChange={setEditKey}
+        editing={{
+          id: row.key_id,
+          name: row.name,
+          source_text: row.source_text,
+          max_length: row.max_length,
+          tags: row.tags,
+          plural: row.plural,
+          context: row.context,
+        }}
+      />
     </div>
   );
 }
 
-function LocalePane({ row, locale, projectId, sourceLocale, env, onChanged }: { row: KeyRow; locale: string; projectId: string; sourceLocale: string; env: EnvironmentName; onChanged: () => void }) {
+function LocalePane({
+  row,
+  locale,
+  projectId,
+  sourceLocale,
+  env,
+  onChanged,
+}: {
+  row: KeyRow;
+  locale: string;
+  projectId: string;
+  sourceLocale: string;
+  env: EnvironmentName;
+  onChanged: () => void;
+}) {
   const { hasPermission } = useTenant();
   const cell = row.translations[locale];
   const [value, setValue] = useState(cell?.value ?? "");
   const [conflict, setConflict] = useState<VersionConflict | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
-  useEffect(() => { setValue(cell?.value ?? ""); setConflict(null); }, [cell?.id, cell?.version, cell?.value]);
+  useEffect(() => {
+    setValue(cell?.value ?? "");
+    setConflict(null);
+  }, [cell?.id, cell?.version, cell?.value]);
 
   const canEdit = hasPermission("translations.edit");
   const canApprove = hasPermission("translations.approve");
@@ -74,74 +170,244 @@ function LocalePane({ row, locale, projectId, sourceLocale, env, onChanged }: { 
   const missing = placeholders.filter((t) => !value.includes(t));
   const over = row.max_length !== null && value.length > row.max_length;
 
-  const done = (msg: string) => { toast.success(msg); setConflict(null); setRejecting(false); setReason(""); onChanged(); };
-  const fail = (e: unknown) => { if (e instanceof VersionConflict) setConflict(e); else toast.error(errorMessage(e)); };
-  const save = useMutation({ mutationFn: (submit: boolean) => saveTranslation(row.key_id, locale, value, cell?.version ?? null, submit), onSuccess: (_d, submit) => done(submit ? "Submitted for review" : "Draft saved"), onError: fail });
+  const done = (msg: string) => {
+    toast.success(msg);
+    setConflict(null);
+    setRejecting(false);
+    setReason("");
+    onChanged();
+  };
+  const fail = (e: unknown) => {
+    if (e instanceof VersionConflict) setConflict(e);
+    else toast.error(errorMessage(e));
+  };
+  const save = useMutation({
+    mutationFn: (submit: boolean) =>
+      saveTranslation(row.key_id, locale, value, cell?.version ?? null, submit),
+    onSuccess: (_d, submit) => done(submit ? "Submitted for review" : "Draft saved"),
+    onError: fail,
+  });
   const decide = useMutation({
-    mutationFn: (d: "approve" | "reject") => reviewTranslation(cell!.id, d, d === "reject" ? reason : null, cell?.version ?? null),
+    mutationFn: (d: "approve" | "reject") =>
+      reviewTranslation(cell!.id, d, d === "reject" ? reason : null, cell?.version ?? null),
     onSuccess: (_d, d) => done(d === "approve" ? "Translation approved" : "Translation rejected"),
     onError: fail,
   });
-  const forceSave = () => { if (conflict?.latest) saveTranslation(row.key_id, locale, value, conflict.latest.version, false).then(() => done("Draft saved")).catch(fail); };
+  const forceSave = () => {
+    if (conflict?.latest)
+      saveTranslation(row.key_id, locale, value, conflict.latest.version, false)
+        .then(() => done("Draft saved"))
+        .catch(fail);
+  };
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between"><StatusBadge status={status} /><span className="font-mono text-xs text-muted-foreground">{locale}</span></div>
-      {cell?.outdated && <p className="rounded border border-warning/40 bg-warning/10 px-2 py-1.5 text-xs text-warning">The source text changed after this translation was written. Review it before approving.</p>}
+      <div className="flex items-center justify-between">
+        <StatusBadge status={status} />
+        <span className="font-mono text-xs text-muted-foreground">{locale}</span>
+      </div>
+      {cell?.outdated && (
+        <p className="rounded border border-warning/40 bg-warning/10 px-2 py-1.5 text-xs text-warning">
+          The source text changed after this translation was written. Review it before approving.
+        </p>
+      )}
       {conflict && (
         <div role="alert" className="rounded border border-danger/40 bg-danger/10 p-2.5 text-xs">
-          <div className="flex items-center gap-1.5 font-medium text-danger"><AlertTriangle className="size-3.5" />{conflict.message}</div>
-          {conflict.latest && <p className="mt-1">Latest saved version: <span className="font-mono">{conflict.latest.value || "(empty)"}</span></p>}
+          <div className="flex items-center gap-1.5 font-medium text-danger">
+            <AlertTriangle className="size-3.5" />
+            {conflict.message}
+          </div>
+          {conflict.latest && (
+            <p className="mt-1">
+              Latest saved version:{" "}
+              <span className="font-mono">{conflict.latest.value || "(empty)"}</span>
+            </p>
+          )}
           <div className="mt-2 flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => { setValue(conflict.latest?.value ?? ""); setConflict(null); onChanged(); }}>Use latest</Button>
-            <Button size="sm" variant="outline" onClick={forceSave}>Overwrite with mine</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setValue(conflict.latest?.value ?? "");
+                setConflict(null);
+                onChanged();
+              }}
+            >
+              Use latest
+            </Button>
+            <Button size="sm" variant="outline" onClick={forceSave}>
+              Overwrite with mine
+            </Button>
           </div>
         </div>
       )}
       <label className="block">
-        <span className="mb-1 block font-mono text-xs uppercase text-muted-foreground">translation</span>
-        <textarea rows={2} value={value} readOnly={!canEdit} onChange={(e) => setValue(e.target.value)} placeholder="Enter translation…" aria-label={`Translation (${locale})`}
-          className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary read-only:opacity-70" />
+        <span className="mb-1 block font-mono text-xs uppercase text-muted-foreground">
+          translation
+        </span>
+        <textarea
+          rows={2}
+          value={value}
+          readOnly={!canEdit}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Enter translation…"
+          aria-label={`Translation (${locale})`}
+          className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary read-only:opacity-70"
+        />
       </label>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Pill className={over ? "border-danger/40 text-danger" : ""}>{value.length}{row.max_length !== null ? `/${row.max_length}` : ""} chars</Pill>
+        <Pill className={over ? "border-danger/40 text-danger" : ""}>
+          {value.length}
+          {row.max_length !== null ? `/${row.max_length}` : ""} chars
+        </Pill>
         <div className="flex flex-wrap justify-end gap-2">
-          {canEdit && <>
-            <Button variant="ghost" size="sm" disabled={save.isPending} className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent" onClick={() => save.mutate(false)}>Save draft</Button>
-            <Button variant="ghost" size="sm" disabled={save.isPending || value.trim() === ""} className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent" onClick={() => save.mutate(true)}>Submit for review</Button>
-          </>}
-          {canApprove && status === "review" && cell && <>
-            <Button variant="ghost" size="sm" disabled={decide.isPending} className="rounded border border-danger/40 px-2.5 py-1 text-xs text-danger hover:bg-danger/10" onClick={() => setRejecting(true)}>Reject</Button>
-            <Button variant="ghost" size="sm" disabled={decide.isPending} className="flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-primary-foreground" onClick={() => decide.mutate("approve")}><Check className="size-3.5" /> Approve</Button>
-          </>}
+          {canEdit && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={save.isPending}
+                className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent"
+                onClick={() => save.mutate(false)}
+              >
+                Save draft
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={save.isPending || value.trim() === ""}
+                className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent"
+                onClick={() => save.mutate(true)}
+              >
+                Submit for review
+              </Button>
+            </>
+          )}
+          {canApprove && status === "review" && cell && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={decide.isPending}
+                className="rounded border border-danger/40 px-2.5 py-1 text-xs text-danger hover:bg-danger/10"
+                onClick={() => setRejecting(true)}
+              >
+                Reject
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={decide.isPending}
+                className="flex items-center gap-1 rounded bg-success px-2.5 py-1 text-xs font-medium text-primary-foreground"
+                onClick={() => decide.mutate("approve")}
+              >
+                <Check className="size-3.5" /> Approve
+              </Button>
+            </>
+          )}
         </div>
       </div>
       {rejecting && (
-        <form className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) decide.mutate("reject"); }}>
-          <textarea aria-label="Rejection reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this being rejected?" className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm" />
-          <div className="flex justify-end gap-2"><Button type="button" size="sm" variant="ghost" onClick={() => setRejecting(false)}>Cancel</Button><Button type="submit" size="sm" variant="destructive" disabled={!reason.trim() || decide.isPending}>Reject translation</Button></div>
+        <form
+          className="space-y-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (reason.trim()) decide.mutate("reject");
+          }}
+        >
+          <textarea
+            aria-label="Rejection reason"
+            rows={2}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Why is this being rejected?"
+            className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setRejecting(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              variant="destructive"
+              disabled={!reason.trim() || decide.isPending}
+            >
+              Reject translation
+            </Button>
+          </div>
         </form>
       )}
       {(missing.length > 0 || over) && value !== "" && (
         <div className="rounded border border-danger/40 bg-danger/10 p-2.5 text-xs">
           <ul className="space-y-0.5 text-foreground/80">
-            {missing.map((t) => <li key={t}>• Missing placeholder <span className="token-chip">{t}</span></li>)}
-            {over && <li>• Exceeds max UI length ({value.length}/{row.max_length})</li>}
+            {missing.map((t) => (
+              <li key={t}>
+                • Missing placeholder <span className="token-chip">{t}</span>
+              </li>
+            ))}
+            {over && (
+              <li>
+                • Exceeds max UI length ({value.length}/{row.max_length})
+              </li>
+            )}
           </ul>
         </div>
       )}
       <QaPanel cell={cell} />
       <Tabs defaultValue="tm" className="pt-3">
         <TabsList className="h-8 flex-wrap bg-card">
-          <TabsTrigger value="tm" className="h-6 text-xs">Translation Memory</TabsTrigger>
-          <TabsTrigger value="mt" className="h-6 text-xs">AI / Machine Translation</TabsTrigger>
-          <TabsTrigger value="history" className="h-6 text-xs">History</TabsTrigger>
-          <TabsTrigger value="comments" className="h-6 text-xs">Comments</TabsTrigger>
+          <TabsTrigger value="tm" className="h-6 text-xs">
+            Translation Memory
+          </TabsTrigger>
+          <TabsTrigger value="mt" className="h-6 text-xs">
+            AI / Machine Translation
+          </TabsTrigger>
+          <TabsTrigger value="history" className="h-6 text-xs">
+            History
+          </TabsTrigger>
+          <TabsTrigger value="comments" className="h-6 text-xs">
+            Comments
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="tm" className="mt-3"><TmPanel keyId={row.key_id} projectId={projectId} sourceLocale={sourceLocale} locale={locale} sourceText={row.source_text} cell={cell} canEdit={canEdit} onApplied={onChanged} /></TabsContent>
-        <TabsContent value="mt" className="mt-3"><AiPanel keyId={row.key_id} projectId={projectId} env={env} locale={locale} cell={cell} canRun={canAi} onDone={onChanged} /></TabsContent>
-        <TabsContent value="history" className="mt-3"><HistoryPanel translationId={cell?.id} version={cell?.version ?? null} canEdit={canEdit} onRestored={onChanged} /></TabsContent>
-        <TabsContent value="comments" className="mt-3"><CommentsPanel keyId={row.key_id} locale={locale} canComment={hasPermission("translations.edit") || hasPermission("translations.approve")} /></TabsContent>
+        <TabsContent value="tm" className="mt-3">
+          <TmPanel
+            keyId={row.key_id}
+            projectId={projectId}
+            sourceLocale={sourceLocale}
+            locale={locale}
+            sourceText={row.source_text}
+            cell={cell}
+            canEdit={canEdit}
+            onApplied={onChanged}
+          />
+        </TabsContent>
+        <TabsContent value="mt" className="mt-3">
+          <AiPanel
+            keyId={row.key_id}
+            projectId={projectId}
+            env={env}
+            locale={locale}
+            cell={cell}
+            canRun={canAi}
+            onDone={onChanged}
+          />
+        </TabsContent>
+        <TabsContent value="history" className="mt-3">
+          <HistoryPanel
+            translationId={cell?.id}
+            version={cell?.version ?? null}
+            canEdit={canEdit}
+            onRestored={onChanged}
+          />
+        </TabsContent>
+        <TabsContent value="comments" className="mt-3">
+          <CommentsPanel
+            keyId={row.key_id}
+            locale={locale}
+            canComment={hasPermission("translations.edit") || hasPermission("translations.approve")}
+          />
+        </TabsContent>
       </Tabs>
     </div>
   );

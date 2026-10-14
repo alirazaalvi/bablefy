@@ -9,7 +9,11 @@ import tseslint from "typescript-eslint";
 const lokalize = {
   rules: {
     "icon-button-needs-label": {
-      meta: { type: "problem", schema: [], messages: { missing: "Icon-only buttons need an aria-label, aria-labelledby or title." } },
+      meta: {
+        type: "problem",
+        schema: [],
+        messages: { missing: "Icon-only buttons need an aria-label, aria-labelledby or title." },
+      },
       create(context) {
         const NAMES = new Set(["Button", "button"]);
         const LABELS = new Set(["aria-label", "aria-labelledby", "title"]);
@@ -17,10 +21,22 @@ const lokalize = {
           JSXElement(node) {
             const open = node.openingElement;
             if (open.name.type !== "JSXIdentifier" || !NAMES.has(open.name.name)) return;
-            if (open.attributes.some((a) => a.type === "JSXSpreadAttribute" || (a.name && LABELS.has(a.name.name)))) return;
-            const meaningful = node.children.filter((c) => !(c.type === "JSXText" && c.value.trim() === ""));
+            if (
+              open.attributes.some(
+                (a) => a.type === "JSXSpreadAttribute" || (a.name && LABELS.has(a.name.name)),
+              )
+            )
+              return;
+            const meaningful = node.children.filter(
+              (c) => !(c.type === "JSXText" && c.value.trim() === ""),
+            );
             if (meaningful.length === 0) return;
-            const iconOnly = meaningful.every((c) => c.type === "JSXElement" && c.openingElement.selfClosing && /^[A-Z]/.test(c.openingElement.name.name ?? ""));
+            const iconOnly = meaningful.every(
+              (c) =>
+                c.type === "JSXElement" &&
+                c.openingElement.selfClosing &&
+                /^[A-Z]/.test(c.openingElement.name.name ?? ""),
+            );
             if (iconOnly) context.report({ node, messageId: "missing" });
           },
         };
@@ -63,7 +79,12 @@ export default tseslint.config(
   {
     // UX-1 / UX-2: colors come from design tokens and icon-only controls are named.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/styles.css", "src/lib/error-page.ts", "src/components/ui/chart.tsx", "src/test/**"],
+    ignores: [
+      "src/styles.css",
+      "src/lib/error-page.ts",
+      "src/components/ui/chart.tsx",
+      "src/test/**",
+    ],
     plugins: { lokalize },
     rules: {
       "no-restricted-syntax": [

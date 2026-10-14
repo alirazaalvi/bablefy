@@ -378,7 +378,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: DASH-1, DASH-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/dashboard/__tests__/page.test.tsx`
-- [ ] 10.5 Seeded 500k-translation aggregate benchmark
+- [x] 10.5 Seeded 500k-translation aggregate benchmark
   - Requirements: DASH-5
   - Owner: tester
   - Verification: `bun run test:perf src/lib/dashboard/__tests__/perf.test.ts`
@@ -434,27 +434,27 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** task groups 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
-- [ ] 12.1 Smoke suite (under 3 minutes): sign-in, org context, projects list, strings list, glossary list, team list, workflow page, settings page render with real data
+- [x] 12.1 Smoke suite (under 3 minutes): sign-in, org context, projects list, strings list, glossary list, team list, workflow page, settings page render with real data
   - Requirements: UX-6
   - Owner: tester
   - Verification: `bun run test src/test/smoke`
-- [ ] 12.2 E2E critical journey: sign-up → organization → invite → project → import → AI translate → review/approve → export
+- [x] 12.2 E2E critical journey: sign-up → organization → invite → project → import → AI translate → review/approve → export
   - Requirements: AUTH-1, TEAM-2, PRJ-1, CNT-11, CNT-4, CNT-12, AIW-2
   - Owner: tester
   - Verification: `bun run test src/test/e2e`
-- [ ] 12.3 Acceptance tests for the proposal success criteria (end-to-end persistence, audit coverage, no sample data)
+- [x] 12.3 Acceptance tests for the proposal success criteria (end-to-end persistence, audit coverage, no sample data)
   - Requirements: OPS-3, DASH-1, TEN-1
   - Owner: tester
   - Verification: `bun run test src/test/acceptance`
-- [ ] 12.4 Automated axe audit on every route, zero serious/critical violations
+- [x] 12.4 Automated axe audit on every route, zero serious/critical violations
   - Requirements: UX-2
   - Owner: tester, frontend-developer
   - Verification: `bun run test src/test/a11y`
-- [ ] 12.5 Performance suites for strings paging and dashboard aggregates on seeded data
+- [x] 12.5 Performance suites for strings paging and dashboard aggregates on seeded data
   - Requirements: CNT-14, DASH-5
   - Owner: tester
   - Verification: `bun run test:perf`
-- [ ] 12.6 Cross-tenant regression through API keys, storage and RPCs; delete `tms-data.ts`, assert no remaining imports, regenerate `routeTree.gen.ts`, update `roadmap.md` and `README.md`
+- [x] 12.6 Cross-tenant regression through API keys, storage and RPCs; delete `tms-data.ts`, assert no remaining imports, regenerate `routeTree.gen.ts`, update `roadmap.md` and `README.md`
   - Requirements: TEN-1
   - Owner: tester, team-lead
   - Verification: `bun run test && bun run lint && bun run build`

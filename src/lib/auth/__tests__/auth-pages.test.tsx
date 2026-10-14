@@ -5,12 +5,21 @@ import { supabaseMock } from "@/test/helpers/supabase-mock";
 const navigate = vi.fn();
 let search: Record<string, string> = {};
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: Record<string, unknown>) => ({ options, useSearch: () => search }),
+  createFileRoute: () => (options: Record<string, unknown>) => ({
+    options,
+    useSearch: () => search,
+  }),
   useNavigate: () => navigate,
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
+    <a href={to}>{children}</a>
+  ),
 }));
-vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
-vi.mock("@/integrations/lovable", () => ({ lovable: { auth: { signInWithOAuth: vi.fn(async () => ({ error: new Error("cancelled") })) } } }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
+}));
+vi.mock("@/integrations/lovable", () => ({
+  lovable: { auth: { signInWithOAuth: vi.fn(async () => ({ error: new Error("cancelled") })) } },
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { Route as AuthRoute } from "@/routes/auth";
@@ -18,12 +27,15 @@ import { Route as ResetRoute } from "@/routes/reset-password";
 import { toast } from "sonner";
 import { lovable } from "@/integrations/lovable";
 
-const AuthPage = (AuthRoute as unknown as { options: { component: React.ComponentType } }).options.component;
-const ResetPage = (ResetRoute as unknown as { options: { component: React.ComponentType } }).options.component;
+const AuthPage = (AuthRoute as unknown as { options: { component: React.ComponentType } }).options
+  .component;
+const ResetPage = (ResetRoute as unknown as { options: { component: React.ComponentType } }).options
+  .component;
 
 const fill = (email: string, pw?: string) => {
   fireEvent.change(screen.getByLabelText("Work email"), { target: { value: email } });
-  if (pw !== undefined) fireEvent.change(screen.getByLabelText("Password"), { target: { value: pw } });
+  if (pw !== undefined)
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: pw } });
 };
 const submit = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
@@ -44,7 +56,9 @@ describe("auth page", () => {
     render(<AuthPage />);
     fill("a@x.com", "password1");
     submit("Sign in");
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/strings?q=cart", replace: true }));
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith({ to: "/strings?q=cart", replace: true }),
+    );
   });
 
   it("prefills the email and opens sign-up when arriving from an invitation", async () => {
@@ -63,7 +77,10 @@ describe("auth page", () => {
   });
 
   it("shows a generic error for wrong credentials", async () => {
-    supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { message: "Invalid login credentials", code: "invalid_credentials" } });
+    supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({
+      data: {},
+      error: { message: "Invalid login credentials", code: "invalid_credentials" },
+    });
     render(<AuthPage />);
     fill("a@x.com", "wrong-password");
     submit("Sign in");
@@ -72,7 +89,10 @@ describe("auth page", () => {
   });
 
   it("offers to resend the confirmation email for unconfirmed accounts", async () => {
-    supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { message: "Email not confirmed", code: "email_not_confirmed" } });
+    supabaseMock.auth.signInWithPassword.mockResolvedValueOnce({
+      data: {},
+      error: { message: "Email not confirmed", code: "email_not_confirmed" },
+    });
     render(<AuthPage />);
     fill("a@x.com", "password1");
     submit("Sign in");
@@ -85,7 +105,9 @@ describe("auth page", () => {
     fireEvent.click(screen.getByRole("button", { name: "New here? Create an account" }));
     fill("new@x.com", "password1");
     submit("Create account");
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Check your email to confirm your account."));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Check your email to confirm your account."),
+    );
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -106,9 +128,14 @@ describe("auth page", () => {
   });
 
   it("routes organizations that require SSO to the identity provider", async () => {
-    supabaseMock.onRpc("sso_lookup", () => [{ org_id: "o1", connection_id: "c1", protocol: "saml", require_sso: true }]);
+    supabaseMock.onRpc("sso_lookup", () => [
+      { org_id: "o1", connection_id: "c1", protocol: "saml", require_sso: true },
+    ]);
     const assign = vi.fn();
-    Object.defineProperty(window, "location", { value: { ...window.location, origin: "http://localhost", hash: "", assign }, writable: true });
+    Object.defineProperty(window, "location", {
+      value: { ...window.location, origin: "http://localhost", hash: "", assign },
+      writable: true,
+    });
     render(<AuthPage />);
     fill("p@acme.com", "password1");
     submit("Sign in");
@@ -121,7 +148,10 @@ describe("reset password page", () => {
   beforeEach(() => {
     supabaseMock.reset();
     navigate.mockClear();
-    Object.defineProperty(window, "location", { value: { ...window.location, origin: "http://localhost", hash: "" }, writable: true });
+    Object.defineProperty(window, "location", {
+      value: { ...window.location, origin: "http://localhost", hash: "" },
+      writable: true,
+    });
   });
 
   it("explains expired links and offers a new request", async () => {
@@ -132,20 +162,34 @@ describe("reset password page", () => {
   });
 
   it("updates the password with a valid recovery session and returns to sign-in", async () => {
-    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: {} } as never }, error: null });
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { user: {} } as never },
+      error: null,
+    });
     render(<ResetPage />);
-    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "brand-new-pw" } });
-    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "brand-new-pw" } });
+    fireEvent.change(await screen.findByLabelText("New password"), {
+      target: { value: "brand-new-pw" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm password"), {
+      target: { value: "brand-new-pw" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/auth", replace: true }));
     expect(supabaseMock.auth.signOut).toHaveBeenCalledWith({ scope: "global" });
   });
 
   it("rejects mismatched passwords", async () => {
-    supabaseMock.auth.getSession.mockResolvedValue({ data: { session: { user: {} } as never }, error: null });
+    supabaseMock.auth.getSession.mockResolvedValue({
+      data: { session: { user: {} } as never },
+      error: null,
+    });
     render(<ResetPage />);
-    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "brand-new-pw" } });
-    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "different-pw" } });
+    fireEvent.change(await screen.findByLabelText("New password"), {
+      target: { value: "brand-new-pw" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm password"), {
+      target: { value: "different-pw" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Passwords do not match.");
     expect(supabaseMock.auth.updateUser).not.toHaveBeenCalled();

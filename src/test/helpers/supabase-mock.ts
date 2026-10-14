@@ -18,7 +18,8 @@ export interface QueryCall {
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 type Handler<A> = (arg: A) => Result | unknown | Promise<Result | unknown>;
 
-const isResult = (v: unknown): v is Result => !!v && typeof v === "object" && "data" in (v as object) && "error" in (v as object);
+const isResult = (v: unknown): v is Result =>
+  !!v && typeof v === "object" && "data" in (v as object) && "error" in (v as object);
 
 function createMock() {
   const tables = new Map<string, Handler<QueryCall>>();
@@ -42,36 +43,80 @@ function createMock() {
       return out;
     };
     const b: Record<string, unknown> = {};
-    for (const f of ["eq", "neq", "gt", "gte", "lt", "lte", "in", "is", "ilike", "like", "contains", "or", "not"]) {
-      b[f] = (col: string, val?: unknown) => ((call.filters.push([f, col, val]), b));
+    for (const f of [
+      "eq",
+      "neq",
+      "gt",
+      "gte",
+      "lt",
+      "lte",
+      "in",
+      "is",
+      "ilike",
+      "like",
+      "contains",
+      "or",
+      "not",
+    ]) {
+      b[f] = (col: string, val?: unknown) => (call.filters.push([f, col, val]), b);
     }
-    b["select"] = (cols?: string) => ((call.columns = cols ?? call.columns ?? undefined, b));
-    b["order"] = (column: string, o?: { ascending?: boolean }) => ((call.order ??= []).push({ column, ascending: o?.ascending ?? true }), b);
+    b["select"] = (cols?: string) => ((call.columns = cols ?? call.columns ?? undefined), b);
+    b["order"] = (column: string, o?: { ascending?: boolean }) => (
+      (call.order ??= []).push({ column, ascending: o?.ascending ?? true }),
+      b
+    );
     b["limit"] = (n: number) => ((call.limit = n), b);
     b["range"] = () => b;
     b["single"] = () => ((call.single = true), b);
     b["maybeSingle"] = () => ((call.single = true), b);
-    b["then"] = (res: (v: Result) => unknown, rej?: (e: unknown) => unknown) => run().then(res, rej);
+    b["then"] = (res: (v: Result) => unknown, rej?: (e: unknown) => unknown) =>
+      run().then(res, rej);
     return b;
   }
 
   const auth = {
     getUser: vi.fn(async () => ({ data: { user: null }, error: null })),
     getSession: vi.fn(async () => ({ data: { session: null }, error: null })),
-    signInWithPassword: vi.fn(async (_: { email: string; password: string }) => ({ data: {}, error: null as null | { message: string; code?: string } })),
-    signUp: vi.fn(async (_: unknown) => ({ data: {}, error: null as null | { message: string; code?: string } })),
+    signInWithPassword: vi.fn(async (_: { email: string; password: string }) => ({
+      data: {},
+      error: null as null | { message: string; code?: string },
+    })),
+    signUp: vi.fn(async (_: unknown) => ({
+      data: {},
+      error: null as null | { message: string; code?: string },
+    })),
     signOut: vi.fn(async (_?: unknown) => ({ error: null })),
-    resetPasswordForEmail: vi.fn(async (_e: string, _o?: unknown) => ({ data: {}, error: null as null | { message: string } })),
-    updateUser: vi.fn(async (_: unknown) => ({ data: {}, error: null as null | { message: string } })),
+    resetPasswordForEmail: vi.fn(async (_e: string, _o?: unknown) => ({
+      data: {},
+      error: null as null | { message: string },
+    })),
+    updateUser: vi.fn(async (_: unknown) => ({
+      data: {},
+      error: null as null | { message: string },
+    })),
     resend: vi.fn(async (_: unknown) => ({ data: {}, error: null as null | { message: string } })),
-    signInWithSSO: vi.fn(async (_: unknown) => ({ data: { url: "https://idp.example.com/sso" } as { url: string } | null, error: null as null | { message: string } })),
-    onAuthStateChange: vi.fn((_cb: unknown) => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    signInWithSSO: vi.fn(async (_: unknown) => ({
+      data: { url: "https://idp.example.com/sso" } as { url: string } | null,
+      error: null as null | { message: string },
+    })),
+    onAuthStateChange: vi.fn((_cb: unknown) => ({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    })),
   };
 
   const storageApi = {
-    upload: vi.fn(async (_path: string, _file: unknown, _opts?: unknown) => ({ data: { path: _path }, error: null as null | { message: string } })),
-    createSignedUrl: vi.fn(async (path: string, _ttl: number) => ({ data: { signedUrl: `https://storage.test/${path}?sig=1` } as { signedUrl: string } | null, error: null as null | { message: string } })),
-    remove: vi.fn(async (_paths: string[]) => ({ data: [], error: null as null | { message: string } })),
+    upload: vi.fn(async (_path: string, _file: unknown, _opts?: unknown) => ({
+      data: { path: _path },
+      error: null as null | { message: string },
+    })),
+    createSignedUrl: vi.fn(async (path: string, _ttl: number) => ({
+      data: { signedUrl: `https://storage.test/${path}?sig=1` } as { signedUrl: string } | null,
+      error: null as null | { message: string },
+    })),
+    remove: vi.fn(async (_paths: string[]) => ({
+      data: [],
+      error: null as null | { message: string },
+    })),
   };
   const buckets: string[] = [];
   const channelHandlers: { name: string; filter: unknown; cb: (payload: unknown) => void }[] = [];
@@ -82,7 +127,10 @@ function createMock() {
     storage: { from: (bucket: string) => (buckets.push(bucket), storageApi) },
     channel: (name: string) => {
       const ch = {
-        on: (_type: string, filter: unknown, cb: (payload: unknown) => void) => (channelHandlers.push({ name, filter, cb }), ch),
+        on: (_type: string, filter: unknown, cb: (payload: unknown) => void) => (
+          channelHandlers.push({ name, filter, cb }),
+          ch
+        ),
         subscribe: () => ch,
         unsubscribe: () => (removed.push(name), "ok"),
       };

@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseMock } from "@/test/helpers/supabase-mock";
 
-vi.mock("@/integrations/supabase/client", async () => ({ supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
+}));
 
 import { TenantProvider, tenantKey, useTenant } from "@/lib/tenant";
 
@@ -13,7 +15,11 @@ const B = { id: "bbbb", name: "Globex", region: "US (Virginia)", plan: "Growth" 
 
 function Probe() {
   const t = useTenant();
-  const { data } = useQuery({ queryKey: tenantKey("projects", t.current?.id ?? "none"), queryFn: async () => [t.current?.name], enabled: !!t.current });
+  const { data } = useQuery({
+    queryKey: tenantKey("projects", t.current?.id ?? "none"),
+    queryFn: async () => [t.current?.name],
+    enabled: !!t.current,
+  });
   return (
     <div>
       <span data-testid="current">{t.current?.id ?? "none"}</span>
@@ -33,7 +39,14 @@ function setup(roles: [string, string] = ["translator", "owner"]) {
     { role: roles[0], organizations: A },
     { role: roles[1], organizations: B },
   ]);
-  supabaseMock.onTable("role_permissions", (c) => (c.filters.some(([, col, v]) => col === "role" && v === "translator") ? [{ permission: "translations.ai", allowed: true }, { permission: "translations.approve", allowed: false }] : []));
+  supabaseMock.onTable("role_permissions", (c) =>
+    c.filters.some(([, col, v]) => col === "role" && v === "translator")
+      ? [
+          { permission: "translations.ai", allowed: true },
+          { permission: "translations.approve", allowed: false },
+        ]
+      : [],
+  );
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = (
     <QueryClientProvider client={qc}>

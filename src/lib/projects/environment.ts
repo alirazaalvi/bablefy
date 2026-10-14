@@ -10,7 +10,8 @@ export const ENVIRONMENTS: { value: EnvironmentName; label: string }[] = [
 
 const listeners = new Set<() => void>();
 const storageKey = (tenantId: string) => `lokalize.env.${tenantId}`;
-const isEnv = (v: unknown): v is EnvironmentName => v === "production" || v === "staging" || v === "dev";
+const isEnv = (v: unknown): v is EnvironmentName =>
+  v === "production" || v === "staging" || v === "dev";
 
 /** Selected environment for a tenant, remembered per browser (PRJ-6). */
 export function getEnvironment(tenantId: string): EnvironmentName {
@@ -40,7 +41,11 @@ const subscribe = (cb: () => void) => {
 export function useEnvironment() {
   const { current } = useTenant();
   const id = current?.id ?? "none";
-  const env = useSyncExternalStore(subscribe, () => getEnvironment(id), () => "production" as EnvironmentName);
+  const env = useSyncExternalStore(
+    subscribe,
+    () => getEnvironment(id),
+    () => "production" as EnvironmentName,
+  );
   const setEnv = useCallback((e: EnvironmentName) => setEnvironment(id, e), [id]);
   return { env, setEnv };
 }

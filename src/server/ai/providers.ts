@@ -12,22 +12,34 @@ export interface TranslateArgs {
   context: string;
   maxLength: number | null;
 }
-export interface Translator { translate(a: TranslateArgs): Promise<string> }
+export interface Translator {
+  translate(a: TranslateArgs): Promise<string>;
+}
 
 export class ProviderCallError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
     super(message);
   }
 }
 
-export function buildSystemPrompt(a: Pick<TranslateArgs, "sourceLocale" | "targetLocale" | "glossaryBlock" | "context" | "maxLength">): string {
+export function buildSystemPrompt(
+  a: Pick<
+    TranslateArgs,
+    "sourceLocale" | "targetLocale" | "glossaryBlock" | "context" | "maxLength"
+  >,
+): string {
   return [
     `You are a professional software localization translator. Translate from ${a.sourceLocale} to ${a.targetLocale}.`,
     "Rules: keep every placeholder exactly as written ({name}, %s, %d, ICU plural/select syntax); do not add quotes or explanations; reply with the translation only.",
     a.maxLength ? `The translation must be at most ${a.maxLength} characters.` : "",
     a.context ? `Context: ${a.context}` : "",
     a.glossaryBlock,
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 type F = typeof fetch;
@@ -42,32 +54,87 @@ export function createTranslator(f: F = fetch): Translator {
     async translate(a) {
       switch (a.provider) {
         case "anthropic": {
-          const r = await json(await f("https://api.anthropic.com/v1/messages", {
-            method: "POST", headers: { "x-api-key": a.apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-            body: JSON.stringify({ model: a.model, max_tokens: 1024, system: buildSystemPrompt(a), messages: [{ role: "user", content: a.text }] }),
-          }), "Anthropic");
-          return String(((r["content"] as { text?: string }[] | undefined)?.[0]?.text) ?? "").trim();
+          const r = await json(
+            await f("https://api.anthropic.com/v1/messages", {
+              method: "POST",
+              headers: {
+                "x-api-key": a.apiKey,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                model: a.model,
+                max_tokens: 1024,
+                system: buildSystemPrompt(a),
+                messages: [{ role: "user", content: a.text }],
+              }),
+            }),
+            "Anthropic",
+          );
+          return String((r["content"] as { text?: string }[] | undefined)?.[0]?.text ?? "").trim();
         }
         case "openai": {
-          const r = await json(await f("https://api.openai.com/v1/chat/completions", {
-            method: "POST", headers: { Authorization: `Bearer ${a.apiKey}`, "content-type": "application/json" },
-            body: JSON.stringify({ model: a.model || "gpt-4o-mini", messages: [{ role: "system", content: buildSystemPrompt(a) }, { role: "user", content: a.text }] }),
-          }), "OpenAI");
-          return String(((r["choices"] as { message?: { content?: string } }[] | undefined)?.[0]?.message?.content) ?? "").trim();
+          const r = await json(
+            await f("https://api.openai.com/v1/chat/completions", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${a.apiKey}`, "content-type": "application/json" },
+              body: JSON.stringify({
+                model: a.model || "gpt-4o-mini",
+                messages: [
+                  { role: "system", content: buildSystemPrompt(a) },
+                  { role: "user", content: a.text },
+                ],
+              }),
+            }),
+            "OpenAI",
+          );
+          return String(
+            (r["choices"] as { message?: { content?: string } }[] | undefined)?.[0]?.message
+              ?.content ?? "",
+          ).trim();
         }
         case "deepl": {
-          const r = await json(await f("https://api.deepl.com/v2/translate", {
-            method: "POST", headers: { Authorization: `DeepL-Auth-Key ${a.apiKey}`, "content-type": "application/json" },
-            body: JSON.stringify({ text: [a.text], source_lang: a.sourceLocale.split("-")[0]!.toUpperCase(), target_lang: a.targetLocale.toUpperCase(), preserve_formatting: true }),
-          }), "DeepL");
-          return String(((r["translations"] as { text?: string }[] | undefined)?.[0]?.text) ?? "").trim();
+          const r = await json(
+            await f("https://api.deepl.com/v2/translate", {
+              method: "POST",
+              headers: {
+                Authorization: `DeepL-Auth-Key ${a.apiKey}`,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                text: [a.text],
+                source_lang: a.sourceLocale.split("-")[0]!.toUpperCase(),
+                target_lang: a.targetLocale.toUpperCase(),
+                preserve_formatting: true,
+              }),
+            }),
+            "DeepL",
+          );
+          return String(
+            (r["translations"] as { text?: string }[] | undefined)?.[0]?.text ?? "",
+          ).trim();
         }
         case "google": {
-          const r = await json(await f(`https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(a.apiKey)}`, {
-            method: "POST", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ q: a.text, source: a.sourceLocale.split("-")[0], target: a.targetLocale.split("-")[0], format: "text" }),
-          }), "Google Translate");
-          return String(((r["data"] as { translations?: { translatedText?: string }[] } | undefined)?.translations?.[0]?.translatedText) ?? "").trim();
+          const r = await json(
+            await f(
+              `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(a.apiKey)}`,
+              {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  q: a.text,
+                  source: a.sourceLocale.split("-")[0],
+                  target: a.targetLocale.split("-")[0],
+                  format: "text",
+                }),
+              },
+            ),
+            "Google Translate",
+          );
+          return String(
+            (r["data"] as { translations?: { translatedText?: string }[] } | undefined)
+              ?.translations?.[0]?.translatedText ?? "",
+          ).trim();
         }
       }
     },
