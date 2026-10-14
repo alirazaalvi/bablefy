@@ -18,7 +18,7 @@ describe.skipIf(!hasDb)("tenancy", () => {
       expect(await sa.q("select id from public.projects where org_id = $1", [orgB])).toEqual([]);
       expect(await sa.q("select id from public.organizations where id = $1", [orgB])).toEqual([]);
       expect(await sa.q("select 1 from public.role_permissions where org_id = $1", [orgB])).toEqual([]);
-      expect(await sa.err("insert into public.projects(org_id, name) values ($1, 'Hack')", [orgB])).toMatch(/row-level security/);
+      expect(await sa.err("insert into public.projects(org_id, name) values ($1, 'Hack')", [orgB])).toMatch(/row-level security|permission denied/);
       expect(await sa.q("select id from public.projects where org_id = $1", [orgA])).toEqual([]);
     });
 

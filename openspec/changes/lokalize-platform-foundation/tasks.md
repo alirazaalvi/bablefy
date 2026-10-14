@@ -27,7 +27,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: TEAM-1, TEAM-2, TEAM-3, TEAM-4, TEAM-5, TEAM-6, TEAM-7, TEAM-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/team.test.ts`
-- [ ] 1.3 Projects migration: `project_locales`, `archived_at`, format constraint, name uniqueness, `project_stats` view, `environment` enum, single immutable source locale constraint, `promote_environment` RPC (Manager+), `repo_sync_configs`, `sync_jobs`, `jobs` table, and backfill of existing projects (source en-US, no targets)
+- [x] 1.3 Projects migration: `project_locales`, `archived_at`, format constraint, name uniqueness, `project_stats` view, `environment` enum, single immutable source locale constraint, `promote_environment` RPC (Manager+), `repo_sync_configs`, `sync_jobs`, `jobs` table, and backfill of existing projects (source en-US, no targets)
   - Requirements: PRJ-1, PRJ-2, PRJ-3, PRJ-4, PRJ-5, PRJ-6, PRJ-7, PRJ-8
   - Owner: backend-developer, tester
   - Verification: `bun run test src/test/db/projects.test.ts`
