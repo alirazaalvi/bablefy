@@ -65,23 +65,23 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 **Depends on:** none
 
-- [ ] 2.1 Define color, font and spacing tokens in `styles.css` (light theme, status semantics, 14px base) and load Sora, Manrope, JetBrains Mono in the root head
+- [x] 2.1 Define color, font and spacing tokens in `styles.css` (light theme, status semantics, 14px base) and load Sora, Manrope, JetBrains Mono in the root head
   - Requirements: UX-1
   - Owner: frontend-developer
   - Verification: `bun run test src/test/ui/tokens.test.ts`
-- [ ] 2.2 Update `status.tsx` primitives (PageHeader, Pill, StatusBadge) to tokens only, with focus ring, `aria-pressed` toggles and labelled icon buttons
+- [x] 2.2 Update `status.tsx` primitives (PageHeader, Pill, StatusBadge) to tokens only, with focus ring, `aria-pressed` toggles and labelled icon buttons
   - Requirements: UX-1, UX-2
   - Owner: frontend-developer
   - Verification: `bun run test src/test/ui/status.test.tsx`
-- [ ] 2.3 Build `DataState` (loading, empty, error + Retry) and root not-found page
+- [x] 2.3 Build `DataState` (loading, empty, error + Retry) and root not-found page
   - Requirements: UX-6
   - Owner: frontend-developer
   - Verification: `bun run test src/test/ui/data-state.test.tsx`
-- [ ] 2.4 Build `ResponsiveTable` wrapper (horizontal scroll, 44px rows) and control-size tokens
+- [x] 2.4 Build `ResponsiveTable` wrapper (horizontal scroll, 44px rows) and control-size tokens
   - Requirements: UX-3
   - Owner: frontend-developer
   - Verification: `bun run test src/test/ui/responsive-table.test.tsx`
-- [ ] 2.5 Add ESLint rules: no hex color literals outside `styles.css`, icon-only buttons require `aria-label`
+- [x] 2.5 Add ESLint rules: no hex color literals outside `styles.css`, icon-only buttons require `aria-label`
   - Requirements: UX-1, UX-2
   - Owner: frontend-developer
   - Verification: `bun run lint` fails on a fixture violating each rule

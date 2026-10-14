@@ -1,10 +1,14 @@
 import { cn } from "@/lib/utils";
-import type { Status } from "@/lib/tms-data";
+
+/** Lifecycle status of a translation (CNT-2). */
+export type Status = "untranslated" | "draft" | "ai" | "review" | "approved" | "rejected";
 
 export const STATUS_META: Record<Status, { label: string; text: string; bg: string; dot: string; bar: string }> = {
   approved: { label: "Approved", text: "text-success", bg: "bg-success/12 border-success/30", dot: "bg-success", bar: "bg-success" },
   review: { label: "In Review", text: "text-warning", bg: "bg-warning/12 border-warning/30", dot: "bg-warning", bar: "bg-warning" },
   untranslated: { label: "Untranslated", text: "text-danger", bg: "bg-danger/12 border-danger/30", dot: "bg-danger", bar: "bg-danger" },
+  draft: { label: "Draft", text: "text-muted-foreground", bg: "bg-secondary border-border", dot: "bg-muted-foreground", bar: "bg-muted-foreground" },
+  rejected: { label: "Rejected", text: "text-danger", bg: "bg-danger/12 border-danger/30", dot: "bg-danger", bar: "bg-danger" },
   ai: { label: "AI Translated", text: "text-ai", bg: "bg-ai/12 border-ai/30", dot: "bg-ai", bar: "bg-ai" },
 };
 
