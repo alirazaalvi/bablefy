@@ -69,11 +69,18 @@ async function keyInProject(ctx: Ctx, p: ProjectRow): Promise<KeyRow> {
 }
 
 const encodeCursor = (name: string, id: string) =>
-  Buffer.from(JSON.stringify([name, id])).toString("base64url");
+  btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([name, id]))))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 function decodeCursor(c: string | null): [string, string] | null {
   if (!c) return null;
   try {
-    const v = JSON.parse(Buffer.from(c, "base64url").toString("utf8"));
+    const v = JSON.parse(
+      new TextDecoder().decode(
+        Uint8Array.from(atob(c.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0)),
+      ),
+    );
     if (Array.isArray(v) && typeof v[0] === "string" && uuid.safeParse(v[1]).success)
       return [v[0], v[1]];
   } catch {

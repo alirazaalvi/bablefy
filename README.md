@@ -53,6 +53,17 @@ Server-only environment variables (never exposed to the browser):
 
 Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
 
+## Deploying to Cloudflare Workers
+
+`vite build` emits a Cloudflare Worker (`.output/server`, Nitro `cloudflare-module` preset, `nodejs_compat`) plus static assets (`.output/public`). Your root `wrangler.json` is merged into the generated one: worker name `lokalize`, a one-minute cron trigger, and a `SELF` service binding. `exports.cloudflare.ts` registers the cron handler, which calls the four scheduler endpoints through that binding, so no external scheduler is needed.
+
+1. `bunx wrangler login`
+2. Set the secrets listed in `.dev.vars.example` (`bunx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`, and so on). `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public and can be plain vars. The `VITE_SUPABASE_*` values are inlined at build time, so have them in `.env` or the CI environment when you build.
+3. Apply `drizzle/migrations/*.sql` to the Supabase project in order.
+4. `bun run cf:deploy`. To try it locally first: copy `.dev.vars.example` to `.dev.vars`, fill it in and run `bun run cf:dev`.
+
+Cron and the REST API run in the same worker, so one deploy covers the app, `/api/public/v1/*`, the webhook delivery and job workers. Cloudflare's free plan limits CPU time per request; the job endpoints process bounded batches for this reason (ADR-0003).
+
 ## REST API
 
 Everything the app does against the database is also available over HTTP at `/api/public/v1/*` (one stateless route, so it deploys as a serverless function). The route table lives in `src/server/rest/routes.ts`; `GET /api/public/v1/openapi.json` describes it.
