@@ -52,3 +52,11 @@ Server-only environment variables (never exposed to the browser):
 | `LOVABLE_CRON_SECRET` | Bearer secret for scheduler calls |
 
 Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
+
+## REST API
+
+Everything the app does against the database is also available over HTTP at `/api/public/v1/*` (one stateless route, so it deploys as a serverless function). The route table lives in `src/server/rest/routes.ts`; `GET /api/public/v1/openapi.json` describes it.
+
+- **Authentication:** `Authorization: Bearer <Supabase access token>` runs as that user, so RLS and the SQL permission matrix apply exactly as in the UI. `Authorization: Bearer lk_…` is an organization API key (`read`/`write` scopes) limited to endpoints marked `x-api-key-access` (projects, keys, translations as drafts, glossary terms, runs); `/projects` is shorthand for `/orgs/{org}/projects` for keys.
+- **Errors:** JSON `{ "error": string, "details"?: string[] }`. 400 validation, 401 auth, 403 permission, 404, 409 conflict, 500 generic (details are logged, never returned).
+- **Machine writes never approve:** an API key saving a translation stores a draft attributed to `api`; approval needs a reviewer's user token.

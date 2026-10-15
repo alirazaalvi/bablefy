@@ -25,7 +25,7 @@ import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
 import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
-import { Route as ApiPublicV1ProjectsRouteImport } from './routes/api/public/v1/projects'
+import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1/$'
 import { Route as ApiPublicWebhooksDeliverRouteImport } from './routes/api/public/webhooks.deliver'
 import { Route as ApiPublicHooksWorkflowTriggerIdRouteImport } from './routes/api/public/hooks/workflow.$triggerId'
 
@@ -109,9 +109,9 @@ const ApiPublicJobsKindRoute = ApiPublicJobsKindRouteImport.update({
   path: '/api/public/jobs/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicV1ProjectsRoute = ApiPublicV1ProjectsRouteImport.update({
-  id: '/api/public/v1/projects',
-  path: '/api/public/v1/projects',
+const ApiPublicV1SplatRoute = ApiPublicV1SplatRouteImport.update({
+  id: '/api/public/v1/$',
+  path: '/api/public/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicWebhooksDeliverRoute =
@@ -143,7 +143,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
-  '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
   '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
@@ -163,7 +163,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
-  '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
   '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
@@ -185,7 +185,7 @@ export interface FileRoutesById {
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
-  '/api/public/v1/projects': typeof ApiPublicV1ProjectsRoute
+  '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
   '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
@@ -207,7 +207,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
-    | '/api/public/v1/projects'
+    | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
     | '/api/public/hooks/workflow/$triggerId'
   fileRoutesByTo: FileRoutesByTo
@@ -227,7 +227,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
-    | '/api/public/v1/projects'
+    | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
     | '/api/public/hooks/workflow/$triggerId'
   id:
@@ -248,7 +248,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
-    | '/api/public/v1/projects'
+    | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
     | '/api/public/hooks/workflow/$triggerId'
   fileRoutesById: FileRoutesById
@@ -262,7 +262,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
-  ApiPublicV1ProjectsRoute: typeof ApiPublicV1ProjectsRoute
+  ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
   ApiPublicWebhooksDeliverRoute: typeof ApiPublicWebhooksDeliverRoute
   ApiPublicHooksWorkflowTriggerIdRoute: typeof ApiPublicHooksWorkflowTriggerIdRoute
 }
@@ -381,11 +381,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsKindRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/v1/projects': {
-      id: '/api/public/v1/projects'
-      path: '/api/public/v1/projects'
-      fullPath: '/api/public/v1/projects'
-      preLoaderRoute: typeof ApiPublicV1ProjectsRouteImport
+    '/api/public/v1/$': {
+      id: '/api/public/v1/$'
+      path: '/api/public/v1/$'
+      fullPath: '/api/public/v1/$'
+      preLoaderRoute: typeof ApiPublicV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/webhooks/deliver': {
@@ -450,7 +450,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,
-  ApiPublicV1ProjectsRoute: ApiPublicV1ProjectsRoute,
+  ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
   ApiPublicWebhooksDeliverRoute: ApiPublicWebhooksDeliverRoute,
   ApiPublicHooksWorkflowTriggerIdRoute: ApiPublicHooksWorkflowTriggerIdRoute,
 }

@@ -1,0 +1,929 @@
+import { z } from "zod";
+import { exportProject, FileError, importFile } from "@/server/import-export/files";
+import type { FileFormat } from "@/server/formats";
+import { created, HttpError, must, noContent, rpc, type Ctx, type Route } from "./core";
+
+const uuid = z.string().uuid();
+const locale = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "Invalid locale code");
+const env = z.enum(["production", "staging", "dev"]);
+const role = z.enum(["owner", "admin", "manager", "translator", "reviewer", "viewer"]);
+const FORMATS = ["json", "yaml", "xliff", "po", "android_xml", "ios_strings"] as const;
+
+const envParam = (ctx: Ctx) => {
+  const r = env.safeParse(ctx.query.get("environment") ?? "production");
+  if (!r.success) throw new HttpError(400, "environment must be production, staging or dev");
+  return r.data;
+};
+const intParam = (ctx: Ctx, name: string, def: number, min: number, max: number) => {
+  const raw = ctx.query.get(name);
+  if (raw === null) return def;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max)
+    throw new HttpError(400, `${name} must be an integer between ${min} and ${max}`);
+  return n;
+};
+const validId = (v: string, what: string) => {
+  if (!uuid.safeParse(v).success) throw new HttpError(400, `Invalid ${what} id`);
+  return v;
+};
+
+interface ProjectRow {
+  id: string;
+  org_id: string;
+  source_locale: string;
+  archived_at: string | null;
+  [k: string]: unknown;
+}
+/** Loads a project and makes sure it belongs to the organization in the path (also for service-role callers). */
+async function project(ctx: Ctx, write = false): Promise<ProjectRow> {
+  const id = validId(ctx.params["projectId"]!, "project");
+  const { data, error } = await ctx.db
+    .from("projects")
+    .select("id, org_id, name, format, source_locale, repo, archived_at, created_at")
+    .eq("id", id)
+    .eq("org_id", ctx.orgId)
+    .maybeSingle();
+  if (error) must({ data: null, error });
+  if (!data) throw new HttpError(404, "Project not found");
+  if (write && data.archived_at) throw new HttpError(409, "The project is archived and read-only");
+  return data as ProjectRow;
+}
+
+interface KeyRow {
+  id: string;
+  org_id: string;
+  project_id: string;
+  environment: string;
+}
+async function keyInProject(ctx: Ctx, p: ProjectRow): Promise<KeyRow> {
+  const id = validId(ctx.params["keyId"]!, "key");
+  const { data, error } = await ctx.db
+    .from("keys")
+    .select("id, org_id, project_id, environment")
+    .eq("id", id)
+    .eq("project_id", p.id)
+    .maybeSingle();
+  if (error) must({ data: null, error });
+  if (!data) throw new HttpError(404, "Key not found");
+  return data as KeyRow;
+}
+
+const encodeCursor = (name: string, id: string) =>
+  Buffer.from(JSON.stringify([name, id])).toString("base64url");
+function decodeCursor(c: string | null): [string, string] | null {
+  if (!c) return null;
+  try {
+    const v = JSON.parse(Buffer.from(c, "base64url").toString("utf8"));
+    if (Array.isArray(v) && typeof v[0] === "string" && uuid.safeParse(v[1]).success)
+      return [v[0], v[1]];
+  } catch {
+    /* fall through */
+  }
+  throw new HttpError(400, "Invalid cursor");
+}
+
+const KEY_COLS = "id, name, source_text, max_length, plural, tags, context, updated_at";
+const TR_COLS = "id, locale, status, value, version, outdated, updated_at";
+
+const keyBody = z.object({
+  environment: env.default("production"),
+  name: z.string().min(1).max(255),
+  source_text: z.string().default(""),
+  max_length: z.number().int().positive().nullable().optional(),
+  plural: z.boolean().optional(),
+  context: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+});
+
+export const routes: Route[] = [
+  // Organizations & team (TEN, TEAM) -------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs",
+    summary: "List the organizations you belong to",
+    async run(ctx) {
+      return {
+        organizations: must(
+          await ctx.db
+            .from("organizations")
+            .select("id, name, region, plan, created_at")
+            .order("name"),
+        ),
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs",
+    summary: "Create an organization",
+    body: z.object({ name: z.string().min(1).max(80), region: z.string().optional() }),
+    async run(ctx) {
+      const b = ctx.body as { name: string; region?: string };
+      const id = await rpc(ctx, "create_organization", {
+        _name: b.name,
+        ...(b.region ? { _region: b.region } : {}),
+      });
+      return created({ id });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/members",
+    summary: "List members",
+    async run(ctx) {
+      return { members: await rpc(ctx, "list_members", { _org: ctx.orgId }) };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/invitations",
+    summary: "Invite someone by email",
+    body: z.object({ email: z.string().email(), role }),
+    async run(ctx) {
+      const b = ctx.body as { email: string; role: string };
+      return created(
+        await rpc(ctx, "create_invitation", { _org: ctx.orgId, _email: b.email, _role: b.role }),
+      );
+    },
+  },
+  {
+    method: "PATCH",
+    pattern: "/orgs/:orgId/members/:userId",
+    summary: "Change a member's role",
+    body: z.object({ role }),
+    async run(ctx) {
+      await rpc(ctx, "change_member_role", {
+        _org: ctx.orgId,
+        _user: validId(ctx.params["userId"]!, "user"),
+        _role: (ctx.body as { role: string }).role,
+      });
+      return noContent();
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: "/orgs/:orgId/members/:userId",
+    summary: "Remove a member",
+    async run(ctx) {
+      await rpc(ctx, "remove_member", {
+        _org: ctx.orgId,
+        _user: validId(ctx.params["userId"]!, "user"),
+      });
+      return noContent();
+    },
+  },
+
+  // Projects (PRJ) -----------------------------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/projects",
+    summary: "List projects with key and locale counts and progress",
+    key: true,
+    async run(ctx) {
+      const includeArchived = ctx.query.get("archived") === "true";
+      let q = ctx.db
+        .from("projects")
+        .select("id, name, format, source_locale, repo, archived_at, created_at")
+        .eq("org_id", ctx.orgId)
+        .order("name");
+      if (!includeArchived) q = q.is("archived_at", null);
+      const projects = must<{ id: string }[]>(await q);
+      const stats = must<
+        { project_id: string; key_count: number; locale_count: number; progress: number }[]
+      >(await ctx.db.rpc("project_stats", { _org: ctx.orgId }));
+      const byId = new Map((stats ?? []).map((s) => [s.project_id, s]));
+      return {
+        projects: (projects ?? []).map((p) => {
+          const s = byId.get(p.id);
+          return {
+            ...p,
+            key_count: s?.key_count ?? 0,
+            locale_count: s?.locale_count ?? 0,
+            progress: s?.progress ?? 0,
+          };
+        }),
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects",
+    summary: "Create a project",
+    body: z.object({
+      name: z.string().min(1).max(80),
+      repo: z.string().default(""),
+      format: z.enum(FORMATS),
+      source_locale: locale,
+      target_locales: z.array(locale).default([]),
+    }),
+    async run(ctx) {
+      const b = ctx.body as {
+        name: string;
+        repo: string;
+        format: string;
+        source_locale: string;
+        target_locales: string[];
+      };
+      const id = await rpc(ctx, "create_project", {
+        _org: ctx.orgId,
+        _name: b.name,
+        _repo: b.repo,
+        _format: b.format,
+        _source: b.source_locale,
+        _targets: b.target_locales,
+      });
+      return created({ id });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/projects/:projectId",
+    summary: "Get a project with its locales",
+    key: true,
+    async run(ctx) {
+      const p = await project(ctx);
+      const locales = must(
+        await ctx.db
+          .from("project_locales")
+          .select("locale, is_source")
+          .eq("project_id", p.id)
+          .order("locale"),
+      );
+      return { ...p, locales };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/archive",
+    summary: "Archive a project",
+    async run(ctx) {
+      const p = await project(ctx);
+      await rpc(ctx, "archive_project", { _id: p.id });
+      return noContent();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/restore",
+    summary: "Restore an archived project",
+    async run(ctx) {
+      const p = await project(ctx);
+      await rpc(ctx, "restore_project", { _id: p.id });
+      return noContent();
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: "/orgs/:orgId/projects/:projectId",
+    summary: "Delete a project (body: the project name as confirmation)",
+    body: z.object({ confirm: z.string() }),
+    async run(ctx) {
+      const p = await project(ctx);
+      await rpc(ctx, "delete_project", {
+        _id: p.id,
+        _confirm: (ctx.body as { confirm: string }).confirm,
+      });
+      return noContent();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/locales",
+    summary: "Add a target locale",
+    body: z.object({ locale }),
+    async run(ctx) {
+      const p = await project(ctx);
+      await rpc(ctx, "add_project_locale", {
+        _project: p.id,
+        _locale: (ctx.body as { locale: string }).locale,
+      });
+      return created({ locale: (ctx.body as { locale: string }).locale });
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: "/orgs/:orgId/projects/:projectId/locales/:locale",
+    summary: "Remove a target locale",
+    async run(ctx) {
+      const p = await project(ctx);
+      await rpc(ctx, "remove_project_locale", { _project: p.id, _locale: ctx.params["locale"]! });
+      return noContent();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/promote",
+    summary: "Promote keys between environments (dev→staging→production)",
+    body: z.object({ from: env, to: env }),
+    async run(ctx) {
+      const p = await project(ctx);
+      const b = ctx.body as { from: string; to: string };
+      return rpc(ctx, "promote_environment", { _project: p.id, _from: b.from, _to: b.to });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/projects/:projectId/status-counts",
+    summary: "Translation counts by status",
+    async run(ctx) {
+      const p = await project(ctx);
+      const locales = ctx.query.get("locales");
+      return {
+        counts: await rpc(ctx, "status_counts", {
+          _project: p.id,
+          _env: envParam(ctx),
+          ...(locales ? { _locales: locales.split(",") } : {}),
+        }),
+      };
+    },
+  },
+
+  // Keys & translations (CNT) -----------------------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/projects/:projectId/keys",
+    summary: "List keys with translations (cursor pagination)",
+    key: true,
+    async run(ctx) {
+      const p = await project(ctx);
+      const limit = intParam(ctx, "limit", 50, 1, 200);
+      const after = decodeCursor(ctx.query.get("cursor"));
+      const environment = envParam(ctx);
+      let rows: { name: string; id?: string | undefined; key_id?: string }[];
+      if (ctx.actor.kind === "user") {
+        const status = ctx.query.get("status");
+        rows = await rpc(ctx, "list_keys", {
+          _project: p.id,
+          _env: environment,
+          _limit: limit + 1,
+          ...(status ? { _status: status } : {}),
+          ...(ctx.query.get("locale") ? { _locale: ctx.query.get("locale") } : {}),
+          ...(ctx.query.get("tag") ? { _tag: ctx.query.get("tag") } : {}),
+          ...(ctx.query.get("q") ? { _q: ctx.query.get("q") } : {}),
+          ...(after ? { _after_name: after[0], _after_id: after[1] } : {}),
+        });
+        rows = rows.map((r) => ({ ...r, id: r.key_id }));
+      } else {
+        // Service-role path: same shape, scoped to the key's organization and ordered by name.
+        let q = ctx.db
+          .from("keys")
+          .select(`${KEY_COLS}, translations(${TR_COLS})`)
+          .eq("org_id", ctx.orgId)
+          .eq("project_id", p.id)
+          .eq("environment", environment)
+          .order("name")
+          .limit(limit + 1);
+        if (after) q = q.gt("name", after[0]);
+        rows = must(await q);
+      }
+      const page = rows.slice(0, limit);
+      const last = page[page.length - 1];
+      return {
+        keys: page,
+        next_cursor: rows.length > limit && last ? encodeCursor(last.name, String(last.id)) : null,
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/keys",
+    summary: "Create a key",
+    key: true,
+    body: keyBody,
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const row = must<{ id: string }>(
+        await ctx.db
+          .from("keys")
+          .insert({ ...(ctx.body as object), org_id: ctx.orgId, project_id: p.id })
+          .select("id")
+          .single(),
+      );
+      return created({ id: row.id });
+    },
+  },
+  {
+    method: "PATCH",
+    pattern: "/orgs/:orgId/projects/:projectId/keys/:keyId",
+    summary: "Edit a key's source text and metadata",
+    body: keyBody.omit({ environment: true }).partial(),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const k = await keyInProject(ctx, p);
+      const patch = ctx.body as Record<string, unknown>;
+      if (Object.keys(patch).length === 0) throw new HttpError(400, "Nothing to update");
+      must(await ctx.db.from("keys").update(patch).eq("id", k.id).eq("org_id", ctx.orgId));
+      return noContent();
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: "/orgs/:orgId/projects/:projectId/keys/:keyId",
+    summary: "Delete a key",
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const k = await keyInProject(ctx, p);
+      must(await ctx.db.from("keys").delete().eq("id", k.id).eq("org_id", ctx.orgId));
+      return noContent();
+    },
+  },
+  {
+    method: "PUT",
+    pattern: "/orgs/:orgId/projects/:projectId/keys/:keyId/translations/:locale",
+    summary: "Save a translation (user: draft or submit; API key: stored as draft)",
+    key: true,
+    body: z.object({
+      value: z.string(),
+      expected_version: z.number().int().optional(),
+      submit: z.boolean().optional(),
+    }),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const k = await keyInProject(ctx, p);
+      const loc = ctx.params["locale"]!;
+      const b = ctx.body as { value: string; expected_version?: number; submit?: boolean };
+      if (ctx.actor.kind === "user") {
+        return rpc(ctx, "save_translation", {
+          _key: k.id,
+          _locale: loc,
+          _value: b.value,
+          ...(b.expected_version !== undefined ? { _expected: b.expected_version } : {}),
+          ...(b.submit ? { _submit: true } : {}),
+        });
+      }
+      // Machine writes never skip review: they are drafts attributed to the API.
+      if (!b.value.trim()) throw new HttpError(400, "Translation value must not be empty");
+      if (loc === p.source_locale)
+        throw new HttpError(400, "The source locale is edited on the key");
+      const { data: row } = await ctx.db
+        .from("translations")
+        .select("id")
+        .eq("key_id", k.id)
+        .eq("locale", loc)
+        .maybeSingle();
+      if (!row) throw new HttpError(404, "Locale is not a target of this project");
+      await rpc(ctx, "system_set_translation", {
+        _key: k.id,
+        _locale: loc,
+        _value: b.value,
+        _status: "draft",
+        _source: "api",
+      });
+      return { id: row.id, status: "draft" };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/translations/:translationId/review",
+    summary: "Approve or reject a translation",
+    body: z.object({
+      decision: z.enum(["approve", "reject"]),
+      reason: z.string().optional(),
+      expected_version: z.number().int().optional(),
+    }),
+    async run(ctx) {
+      const b = ctx.body as { decision: string; reason?: string; expected_version?: number };
+      return rpc(ctx, "review_translation", {
+        _id: validId(ctx.params["translationId"]!, "translation"),
+        _decision: b.decision,
+        ...(b.reason ? { _reason: b.reason } : {}),
+        ...(b.expected_version !== undefined ? { _expected: b.expected_version } : {}),
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/translations/bulk-submit",
+    summary: "Submit many drafts for review",
+    body: z.object({ ids: z.array(uuid).min(1).max(500) }),
+    async run(ctx) {
+      return rpc(ctx, "bulk_submit_translations", { _ids: (ctx.body as { ids: string[] }).ids });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/translations/bulk-review",
+    summary: "Approve or reject many translations",
+    body: z.object({
+      ids: z.array(uuid).min(1).max(500),
+      decision: z.enum(["approve", "reject"]),
+      reason: z.string().optional(),
+    }),
+    async run(ctx) {
+      const b = ctx.body as { ids: string[]; decision: string; reason?: string };
+      return rpc(ctx, "bulk_review_translations", {
+        _ids: b.ids,
+        _decision: b.decision,
+        ...(b.reason ? { _reason: b.reason } : {}),
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/history/:historyId/restore",
+    summary: "Restore a previous revision",
+    body: z.object({ expected_version: z.number().int().optional() }),
+    async run(ctx) {
+      const b = ctx.body as { expected_version?: number };
+      return rpc(ctx, "restore_revision", {
+        _history: validId(ctx.params["historyId"]!, "history"),
+        ...(b.expected_version !== undefined ? { _expected: b.expected_version } : {}),
+      });
+    },
+  },
+
+  // Import & export (CNT-11, CNT-12) -----------------------------------------------------------------
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/import",
+    summary: "Import a localization file for one locale",
+    body: z.object({
+      environment: env.default("production"),
+      locale,
+      format: z.enum(FORMATS),
+      filename: z.string().min(1),
+      text: z.string(),
+      strategy: z.enum(["keep", "overwrite"]).default("keep"),
+    }),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const b = ctx.body as {
+        environment: string;
+        locale: string;
+        format: FileFormat;
+        filename: string;
+        text: string;
+        strategy: "keep" | "overwrite";
+      };
+      try {
+        return await importFile(ctx.db as never, {
+          projectId: p.id,
+          env: b.environment,
+          locale: b.locale,
+          format: b.format,
+          filename: b.filename,
+          text: b.text,
+          strategy: b.strategy,
+        });
+      } catch (e) {
+        if (e instanceof FileError) throw new HttpError(400, e.message);
+        throw e;
+      }
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/projects/:projectId/export",
+    summary: "Export a locale as a localization file",
+    async run(ctx) {
+      const p = await project(ctx);
+      if (ctx.actor.kind !== "user")
+        throw new HttpError(403, "Exports require a user access token");
+      const l = locale.safeParse(ctx.query.get("locale"));
+      if (!l.success) throw new HttpError(400, "locale is required");
+      const fmt = ctx.query.get("format");
+      if (fmt && !(FORMATS as readonly string[]).includes(fmt))
+        throw new HttpError(400, "Unsupported format");
+      try {
+        return await exportProject(ctx.db as never, ctx.actor.userId, {
+          projectId: p.id,
+          env: envParam(ctx),
+          locale: l.data,
+          format: (fmt as FileFormat | null) ?? undefined,
+          includeAll: ctx.query.get("all") === "true",
+        });
+      } catch (e) {
+        if (e instanceof FileError)
+          throw new HttpError(/permission/i.test(e.message) ? 403 : 400, e.message);
+        throw e;
+      }
+    },
+  },
+
+  // Glossary & translation memory (GLS, TM) -----------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/glossary/terms",
+    summary: "List glossary terms with translations",
+    key: true,
+    async run(ctx) {
+      let q = ctx.db
+        .from("glossary_terms")
+        .select(
+          "id, project_id, term, part_of_speech, do_not_translate, notes, glossary_term_translations(locale, translation)",
+        )
+        .eq("org_id", ctx.orgId)
+        .order("term")
+        .limit(intParam(ctx, "limit", 200, 1, 1000));
+      const pid = ctx.query.get("project_id");
+      if (pid) q = q.eq("project_id", validId(pid, "project"));
+      return { terms: must(await q) };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/glossary/import",
+    summary: "Import glossary terms",
+    body: z.object({
+      project_id: uuid.nullable().optional(),
+      rows: z.array(z.record(z.string(), z.unknown())).min(1).max(5000),
+    }),
+    async run(ctx) {
+      const b = ctx.body as { project_id?: string | null; rows: unknown[] };
+      return rpc(ctx, "import_glossary_terms", {
+        _org: ctx.orgId,
+        _project: b.project_id ?? null,
+        _rows: b.rows,
+      });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/tm/lookup",
+    summary: "Fuzzy translation-memory lookup",
+    async run(ctx) {
+      const text = ctx.query.get("text");
+      const s = locale.safeParse(ctx.query.get("source_locale"));
+      const t = locale.safeParse(ctx.query.get("target_locale"));
+      if (!text || !s.success || !t.success)
+        throw new HttpError(400, "source_locale, target_locale and text are required");
+      return {
+        matches: await rpc(ctx, "tm_lookup", {
+          _org: ctx.orgId,
+          _source_locale: s.data,
+          _target_locale: t.data,
+          _text: text,
+          _threshold: intParam(ctx, "threshold", 70, 0, 100),
+          _limit: intParam(ctx, "limit", 5, 1, 50),
+        }),
+      };
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/tm/stats",
+    summary: "Translation-memory statistics",
+    async run(ctx) {
+      return rpc(ctx, "tm_stats", { _org: ctx.orgId });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/tm/import",
+    summary: "Import translation-memory segments",
+    body: z.object({
+      project_id: uuid.nullable().optional(),
+      segments: z.array(z.record(z.string(), z.unknown())).min(1).max(20000),
+    }),
+    async run(ctx) {
+      const b = ctx.body as { project_id?: string | null; segments: unknown[] };
+      return rpc(ctx, "import_tm_segments", {
+        _org: ctx.orgId,
+        _project: b.project_id ?? null,
+        _segments: b.segments,
+      });
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: "/orgs/:orgId/tm",
+    summary: "Clear the translation memory",
+    async run(ctx) {
+      await rpc(ctx, "clear_translation_memory", { _org: ctx.orgId });
+      return noContent();
+    },
+  },
+
+  // Workflows (AIW) ----------------------------------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/workflows",
+    summary: "List workflows with their steps",
+    async run(ctx) {
+      return {
+        workflows: must(
+          await ctx.db
+            .from("workflows")
+            .select("id, project_id, name, enabled, created_at, workflow_steps(*)")
+            .eq("org_id", ctx.orgId)
+            .order("name"),
+        ),
+      };
+    },
+  },
+  {
+    method: "PUT",
+    pattern: "/orgs/:orgId/workflows/:workflowId/steps",
+    summary: "Replace a workflow's steps",
+    body: z.object({ steps: z.array(z.record(z.string(), z.unknown())).min(1).max(20) }),
+    async run(ctx) {
+      await rpc(ctx, "save_workflow_steps", {
+        _workflow: validId(ctx.params["workflowId"]!, "workflow"),
+        _steps: (ctx.body as { steps: unknown[] }).steps,
+      });
+      return noContent();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/workflows/:workflowId/runs",
+    summary: "Start a workflow run",
+    async run(ctx) {
+      const id = await rpc(ctx, "start_workflow_run", {
+        _workflow: validId(ctx.params["workflowId"]!, "workflow"),
+        _trigger: "manual",
+      });
+      return created({ id });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/runs",
+    summary: "List recent workflow runs",
+    key: true,
+    async run(ctx) {
+      let q = ctx.db
+        .from("workflow_runs")
+        .select(
+          "id, workflow_id, project_id, status, trigger, retry_of, error, counts, created_at, started_at, finished_at",
+        )
+        .eq("org_id", ctx.orgId)
+        .order("created_at", { ascending: false })
+        .limit(intParam(ctx, "limit", 50, 1, 200));
+      const wf = ctx.query.get("workflow_id");
+      if (wf) q = q.eq("workflow_id", validId(wf, "workflow"));
+      return { runs: must(await q) };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/runs/:runId/retry",
+    summary: "Retry a failed run",
+    async run(ctx) {
+      const id = await rpc(ctx, "retry_workflow_run", {
+        _run: validId(ctx.params["runId"]!, "run"),
+      });
+      return created({ id });
+    },
+  },
+
+  // Platform (DASH, OPS) -----------------------------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/search",
+    summary: "Search keys, projects and glossary terms",
+    async run(ctx) {
+      const q = ctx.query.get("q")?.trim();
+      if (!q) throw new HttpError(400, "q is required");
+      return { results: await rpc(ctx, "search_workspace", { _org: ctx.orgId, _q: q }) };
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/usage",
+    summary: "AI credit usage for the current period",
+    async run(ctx) {
+      return rpc(ctx, "usage_summary", { _org: ctx.orgId });
+    },
+  },
+  ...(["kpis", "completion", "throughput"] as const).map((name): Route => ({
+    method: "GET",
+    pattern: `/orgs/:orgId/dashboard/${name}`,
+    summary: `Dashboard ${name}`,
+    async run(ctx) {
+      const pid = ctx.query.get("project_id");
+      return rpc(ctx, `dashboard_${name}`, {
+        _org: ctx.orgId,
+        ...(pid ? { _project: validId(pid, "project") } : {}),
+        _env: envParam(ctx),
+        ...(name === "throughput" ? { _weeks: intParam(ctx, "weeks", 8, 1, 52) } : {}),
+      });
+    },
+  })),
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/dashboard/activity",
+    summary: "Recent activity",
+    async run(ctx) {
+      return rpc(ctx, "dashboard_activity", {
+        _org: ctx.orgId,
+        _limit: intParam(ctx, "limit", 20, 1, 100),
+      });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/audit",
+    summary: "Audit log",
+    async run(ctx) {
+      return {
+        entries: must(
+          await ctx.db
+            .from("audit_log")
+            .select("*")
+            .eq("org_id", ctx.orgId)
+            .order("created_at", { ascending: false })
+            .limit(intParam(ctx, "limit", 50, 1, 200)),
+        ),
+      };
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/notifications",
+    summary: "Your notifications",
+    async run(ctx) {
+      return {
+        notifications: must(
+          await ctx.db
+            .from("notifications")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(intParam(ctx, "limit", 50, 1, 200)),
+        ),
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/notifications/read",
+    summary: "Mark notifications read (all when ids is omitted)",
+    body: z.object({ ids: z.array(uuid).optional() }),
+    async run(ctx) {
+      const ids = (ctx.body as { ids?: string[] }).ids;
+      await rpc(ctx, "mark_notifications_read", ids ? { _ids: ids } : {});
+      return noContent();
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/api-keys",
+    summary: "List API keys (never the secret)",
+    async run(ctx) {
+      return {
+        api_keys: must(
+          await ctx.db
+            .from("api_keys")
+            .select("id, name, prefix, scopes, last_used_at, revoked_at, created_at")
+            .eq("org_id", ctx.orgId)
+            .order("created_at", { ascending: false }),
+        ),
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/api-keys",
+    summary: "Create an API key; the secret is shown once",
+    body: z.object({
+      name: z.string().min(1).max(80),
+      scopes: z.array(z.enum(["read", "write"])).min(1),
+    }),
+    async run(ctx) {
+      const b = ctx.body as { name: string; scopes: string[] };
+      return created(
+        await rpc(ctx, "create_api_key", { _org: ctx.orgId, _name: b.name, _scopes: b.scopes }),
+      );
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: "/orgs/:orgId/api-keys/:keyId",
+    summary: "Revoke an API key",
+    async run(ctx) {
+      await rpc(ctx, "revoke_api_key", { _id: validId(ctx.params["keyId"]!, "api key") });
+      return noContent();
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/webhooks",
+    summary: "List webhooks (never the signing secret)",
+    async run(ctx) {
+      return {
+        webhooks: must(
+          await ctx.db
+            .from("webhooks")
+            .select("id, url, events, enabled, created_at")
+            .eq("org_id", ctx.orgId)
+            .order("created_at"),
+        ),
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/webhooks",
+    summary: "Create a webhook; the signing secret is shown once",
+    body: z.object({
+      url: z.string().url(),
+      events: z.array(z.enum(["translation.approved", "run.finished", "import.completed"])).min(1),
+    }),
+    async run(ctx) {
+      const b = ctx.body as { url: string; events: string[] };
+      return created(
+        await rpc(ctx, "create_webhook", { _org: ctx.orgId, _url: b.url, _events: b.events }),
+      );
+    },
+  },
+];
