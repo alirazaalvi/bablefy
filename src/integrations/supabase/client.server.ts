@@ -6,10 +6,7 @@ import { getDatabase } from "@/server/db/instance";
 import type { Database } from "./types";
 
 export function createServiceClient() {
-  return createDbClient(async (req) => {
-    return { data: null, error: { message: "Not supported", code: "PGRST000" } };
-    return getDatabase().execute({ role: "service_role" }, req);
-  });
+  return createDbClient((req) => getDatabase().execute({ role: "service_role" }, req));
 }
 
 let admin: ReturnType<typeof createServiceClient> | undefined;

@@ -77,6 +77,10 @@ export async function handleDb(request: Request, deps: DbHttpDeps): Promise<Resp
   }
   const who = await deps.identity(request);
   if (!who) {
+    // Signed-out visitors may call functions, but only as the `anon` database role, which has execute rights on
+    // exactly the pre-sign-in lookups (password_signin_allowed, sso_lookup, preview_invitation). Tables stay closed.
+    if (parsed.kind === "rpc")
+      return json(200, await deps.database.execute({ role: "anon" }, parsed as DbRequest));
     const r: DbResult = {
       data: null,
       error: { message: "JWT expired or missing", code: "PGRST301" },
