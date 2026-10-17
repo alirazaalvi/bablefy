@@ -51,7 +51,15 @@ const NAV = [
 /** Workspace chrome: role-aware navigation, organization/environment switchers, search, notifications and account menu (UX-4, UX-5). */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
-  const { tenants, current: tenant, switchTenant, email, can, hasPermission } = useTenant();
+  const {
+    tenants,
+    current: tenant,
+    switchTenant,
+    email,
+    can,
+    hasPermission,
+    isPlatformAdmin,
+  } = useTenant();
   const [newOpen, setNewOpen] = useState(false);
   const [addKey, setAddKey] = useState(false);
   const [profile, setProfile] = useState(false);
@@ -226,6 +234,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuLabel className="font-normal">{email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setProfile(true)}>Profile</DropdownMenuItem>
+                {isPlatformAdmin && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/admin">Platform admin</Link>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={signOut}>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

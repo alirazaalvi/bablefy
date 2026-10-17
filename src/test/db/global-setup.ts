@@ -14,8 +14,11 @@ declare module "vitest" {
 
 const MIGRATIONS = path.resolve(__dirname, "../../../drizzle/migrations");
 
-// Minimal stand-in for the parts of Supabase the migrations rely on.
-const BOOTSTRAP = readFileSync(path.resolve(__dirname, "bootstrap.sql"), "utf8");
+// The same platform bootstrap production uses (roles, auth/storage stand-ins), so tests match the deployed schema.
+const BOOTSTRAP = readFileSync(
+  path.resolve(__dirname, "../../../drizzle/bootstrap/00_platform.sql"),
+  "utf8",
+);
 
 function findPgBin(): string | null {
   const candidates = [

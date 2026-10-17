@@ -11,7 +11,7 @@ trap cleanup EXIT
 "$PGBIN/initdb" -D "$DIR" -U postgres --auth=trust -E UTF8 >/dev/null
 "$PGBIN/pg_ctl" -D "$DIR" -o "-p $PORT -c listen_addresses=127.0.0.1 -c unix_socket_directories=$DIR" -w -l "$DIR/log" start >/dev/null
 URL="postgres://postgres@127.0.0.1:$PORT/postgres?sslmode=disable"
-psql "$URL" -q -v ON_ERROR_STOP=1 -f "$ROOT/src/test/db/bootstrap.sql"
+psql "$URL" -q -v ON_ERROR_STOP=1 -f "$ROOT/drizzle/bootstrap/00_platform.sql"
 for f in "$ROOT"/drizzle/migrations/*.sql; do psql "$URL" -q -v ON_ERROR_STOP=1 -f "$f"; done
 cd "$ROOT"
 bunx supabase gen types typescript --db-url "$URL" --schema public > "$ROOT/src/integrations/supabase/types.ts.new"

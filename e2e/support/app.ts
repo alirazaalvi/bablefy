@@ -111,3 +111,29 @@ export async function accessToken(
   expect(res.ok()).toBeTruthy();
   return (await res.json()).access_token as string;
 }
+
+/** Direct database access for arranging state the UI cannot (promoting an admin, ageing an organization, failing a job). */
+export async function sql<T = Record<string, unknown>>(
+  query: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  const { readFileSync } = await import("node:fs");
+  const { databaseUrl } = JSON.parse(
+    readFileSync(new URL("../.runtime.json", import.meta.url), "utf8"),
+  ) as { databaseUrl: string };
+  const { default: pg } = await import("pg");
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    return (await client.query(query, params)).rows as T[];
+  } finally {
+    await client.end();
+  }
+}
+
+export async function makePlatformAdmin(email: string) {
+  await sql(
+    "insert into public.platform_admins(user_id) select id from auth.users where lower(email) = lower($1) on conflict do nothing",
+    [email],
+  );
+}

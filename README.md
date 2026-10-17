@@ -69,9 +69,18 @@ Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (ever
 
 Cron and the REST API run in the same worker, so one deploy covers the app, `/api/public/v1/*`, the webhook delivery and job workers. Cloudflare's free plan limits CPU time per request; the job endpoints process bounded batches for this reason (ADR-0003).
 
+## Platform admin (super admin)
+
+Bablefy staff get a separate area at `/admin` to run the platform: an overview (organizations, users, 1/7/30-day active users, weekly signups, plan mix, MT usage, health), **tenants** (search, usage against plan limits, change plan, suspend/unsuspend, add or remove members, delete), **users** (search, disable/enable, sign out everywhere, send a password reset, delete), **onboarding** (activation funnel and stalled organizations with a one-click reminder email), **issues** (failed or stuck jobs, workflow runs and webhook deliveries with retry/cancel/requeue, organizations without an owner), **plans** (edit limits for every tenant on a plan) and an **audit log** of every admin action.
+
+- **Granting access:** there is deliberately no UI for it. The person signs up normally, then run `DATABASE_URL=… scripts/make-super-admin.sh person@company.com` (add `--revoke` to remove). Access is checked in the database on every request, so a revoke is immediate. Admins see a "Platform admin" item in their account menu.
+- **How it is enforced:** `/api/admin/*` requires a valid access token _and_ a row in `public.platform_admins`; the work runs as the database service role through `admin_*` SQL functions (migration `0014`) that also write `platform_audit_log`. Ordinary users get 403 and the admin pages redirect them away.
+- **Suspension** makes an organization read-only (every permission check fails; members can still read). **Disabling a user** revokes their sessions and blocks sign-in.
+- Reminder emails need the `EMAIL_*` provider settings; without them the action explains that nothing was sent.
+
 ## End-to-end tests (Playwright)
 
-`bun run test:e2e` drives the real app in a browser: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, and cross-tenant isolation.
+`bun run test:e2e` drives the real app in a browser: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, cross-tenant isolation, and the platform admin area.
 
 - `e2e/serve.mjs` is started by Playwright. It boots a throwaway local Postgres (needs PostgreSQL 14+ binaries; set `PG_BIN` if they are not in a standard location), applies the bootstrap and every migration, runs a tiny mailbox that captures outgoing emails (so tests can follow invitation and reset links), and starts `vite dev` pointed at them. Everything is deleted afterwards.
 - The app uses a Node-only `pg` driver for this (`DATABASE_DRIVER=pg`, development builds only); production builds always use the Neon driver.

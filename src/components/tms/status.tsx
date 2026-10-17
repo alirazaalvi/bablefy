@@ -104,7 +104,7 @@ export function PageHeader({
   actions,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: string | undefined;
   actions?: React.ReactNode;
 }) {
   return (

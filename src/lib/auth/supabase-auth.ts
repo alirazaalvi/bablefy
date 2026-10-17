@@ -7,7 +7,7 @@ const asUser = (s: TokenSession) => ({
   email: s.user.email,
   aud: "authenticated",
   role: "authenticated",
-  app_metadata: {},
+  app_metadata: { is_platform_admin: !!s.user.is_platform_admin },
   user_metadata: { full_name: s.user.display_name ?? "" },
   created_at: new Date(0).toISOString(),
 });

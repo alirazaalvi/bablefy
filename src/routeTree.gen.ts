@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
@@ -20,8 +21,18 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedStringsRouteImport } from './routes/_authenticated/strings'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminIssuesRouteImport } from './routes/admin.issues'
+import { Route as AdminOnboardingRouteImport } from './routes/admin.onboarding'
+import { Route as AdminPlansRouteImport } from './routes/admin.plans'
 import { Route as ApiDbRouteImport } from './routes/api/db'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects_.$projectId'
+import { Route as AdminTenantsIndexRouteImport } from './routes/admin.tenants.index'
+import { Route as AdminTenantsOrgIdRouteImport } from './routes/admin.tenants.$orgId'
+import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
+import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
+import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
 import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
@@ -38,6 +49,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AcceptInviteRoute = AcceptInviteRouteImport.update({
   id: '/accept-invite',
   path: '/accept-invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -85,6 +101,31 @@ const AuthenticatedWorkflowsRoute = AuthenticatedWorkflowsRouteImport.update({
   path: '/workflows',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminIssuesRoute = AdminIssuesRouteImport.update({
+  id: '/issues',
+  path: '/issues',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOnboardingRoute = AdminOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPlansRoute = AdminPlansRouteImport.update({
+  id: '/plans',
+  path: '/plans',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiDbRoute = ApiDbRouteImport.update({
   id: '/api/db',
   path: '/api/db',
@@ -96,6 +137,31 @@ const AuthenticatedProjectsProjectIdRoute =
     path: '/projects/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AdminTenantsIndexRoute = AdminTenantsIndexRouteImport.update({
+  id: '/tenants/',
+  path: '/tenants/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTenantsOrgIdRoute = AdminTenantsOrgIdRouteImport.update({
+  id: '/tenants/$orgId',
+  path: '/tenants/$orgId',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
+  id: '/users/$userId',
+  path: '/users/$userId',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ApiAdminSplatRoute = ApiAdminSplatRouteImport.update({
+  id: '/api/admin/$',
+  path: '/api/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiTranslateRoute = ApiAiTranslateRouteImport.update({
   id: '/api/ai/translate',
   path: '/api/ai/translate',
@@ -142,6 +208,7 @@ const ApiPublicHooksWorkflowTriggerIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/accept-invite': typeof AcceptInviteRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
@@ -150,10 +217,20 @@ export interface FileRoutesByFullPath {
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/issues': typeof AdminIssuesRoute
+  '/admin/onboarding': typeof AdminOnboardingRoute
+  '/admin/plans': typeof AdminPlansRoute
   '/api/db': typeof ApiDbRoute
+  '/admin/': typeof AdminIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/tenants/': typeof AdminTenantsIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -171,11 +248,21 @@ export interface FileRoutesByTo {
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/issues': typeof AdminIssuesRoute
+  '/admin/onboarding': typeof AdminOnboardingRoute
+  '/admin/plans': typeof AdminPlansRoute
   '/api/db': typeof ApiDbRoute
   '/': typeof AuthenticatedIndexRoute
+  '/admin': typeof AdminIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/tenants': typeof AdminTenantsIndexRoute
+  '/admin/users': typeof AdminUsersIndexRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -187,6 +274,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/accept-invite': typeof AcceptInviteRoute
+  '/admin': typeof AdminRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/glossaries': typeof AuthenticatedGlossariesRoute
@@ -195,11 +283,21 @@ export interface FileRoutesById {
   '/_authenticated/strings': typeof AuthenticatedStringsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/issues': typeof AdminIssuesRoute
+  '/admin/onboarding': typeof AdminOnboardingRoute
+  '/admin/plans': typeof AdminPlansRoute
   '/api/db': typeof ApiDbRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/admin/': typeof AdminIndexRoute
   '/_authenticated/projects_/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
+  '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/tenants/': typeof AdminTenantsIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -212,6 +310,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accept-invite'
+    | '/admin'
     | '/auth'
     | '/reset-password'
     | '/glossaries'
@@ -220,10 +319,20 @@ export interface FileRouteTypes {
     | '/strings'
     | '/team'
     | '/workflows'
+    | '/admin/audit'
+    | '/admin/issues'
+    | '/admin/onboarding'
+    | '/admin/plans'
     | '/api/db'
+    | '/admin/'
     | '/projects/$projectId'
+    | '/admin/tenants/$orgId'
+    | '/admin/users/$userId'
+    | '/api/admin/$'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/admin/tenants/'
+    | '/admin/users/'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -241,11 +350,21 @@ export interface FileRouteTypes {
     | '/strings'
     | '/team'
     | '/workflows'
+    | '/admin/audit'
+    | '/admin/issues'
+    | '/admin/onboarding'
+    | '/admin/plans'
     | '/api/db'
     | '/'
+    | '/admin'
     | '/projects/$projectId'
+    | '/admin/tenants/$orgId'
+    | '/admin/users/$userId'
+    | '/api/admin/$'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/admin/tenants'
+    | '/admin/users'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -256,6 +375,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/accept-invite'
+    | '/admin'
     | '/auth'
     | '/reset-password'
     | '/_authenticated/glossaries'
@@ -264,11 +384,21 @@ export interface FileRouteTypes {
     | '/_authenticated/strings'
     | '/_authenticated/team'
     | '/_authenticated/workflows'
+    | '/admin/audit'
+    | '/admin/issues'
+    | '/admin/onboarding'
+    | '/admin/plans'
     | '/api/db'
     | '/_authenticated/'
+    | '/admin/'
     | '/_authenticated/projects_/$projectId'
+    | '/admin/tenants/$orgId'
+    | '/admin/users/$userId'
+    | '/api/admin/$'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/admin/tenants/'
+    | '/admin/users/'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -280,9 +410,11 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AcceptInviteRoute: typeof AcceptInviteRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiDbRoute: typeof ApiDbRoute
+  ApiAdminSplatRoute: typeof ApiAdminSplatRoute
   ApiAiTranslateRoute: typeof ApiAiTranslateRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
@@ -307,6 +439,13 @@ declare module '@tanstack/react-router' {
       path: '/accept-invite'
       fullPath: '/accept-invite'
       preLoaderRoute: typeof AcceptInviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -372,6 +511,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWorkflowsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/issues': {
+      id: '/admin/issues'
+      path: '/issues'
+      fullPath: '/admin/issues'
+      preLoaderRoute: typeof AdminIssuesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/onboarding': {
+      id: '/admin/onboarding'
+      path: '/onboarding'
+      fullPath: '/admin/onboarding'
+      preLoaderRoute: typeof AdminOnboardingRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/plans': {
+      id: '/admin/plans'
+      path: '/plans'
+      fullPath: '/admin/plans'
+      preLoaderRoute: typeof AdminPlansRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/db': {
       id: '/api/db'
       path: '/api/db'
@@ -385,6 +559,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectId'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/admin/tenants/': {
+      id: '/admin/tenants/'
+      path: '/tenants'
+      fullPath: '/admin/tenants/'
+      preLoaderRoute: typeof AdminTenantsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tenants/$orgId': {
+      id: '/admin/tenants/$orgId'
+      path: '/tenants/$orgId'
+      fullPath: '/admin/tenants/$orgId'
+      preLoaderRoute: typeof AdminTenantsOrgIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users/': {
+      id: '/admin/users/'
+      path: '/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminUsersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users/$userId': {
+      id: '/admin/users/$userId'
+      path: '/users/$userId'
+      fullPath: '/admin/users/$userId'
+      preLoaderRoute: typeof AdminUsersUserIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/api/admin/$': {
+      id: '/api/admin/$'
+      path: '/api/admin/$'
+      fullPath: '/api/admin/$'
+      preLoaderRoute: typeof ApiAdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/ai/translate': {
       id: '/api/ai/translate'
@@ -470,12 +679,40 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface AdminRouteChildren {
+  AdminAuditRoute: typeof AdminAuditRoute
+  AdminIssuesRoute: typeof AdminIssuesRoute
+  AdminOnboardingRoute: typeof AdminOnboardingRoute
+  AdminPlansRoute: typeof AdminPlansRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminTenantsOrgIdRoute: typeof AdminTenantsOrgIdRoute
+  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
+  AdminTenantsIndexRoute: typeof AdminTenantsIndexRoute
+  AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAuditRoute: AdminAuditRoute,
+  AdminIssuesRoute: AdminIssuesRoute,
+  AdminOnboardingRoute: AdminOnboardingRoute,
+  AdminPlansRoute: AdminPlansRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminTenantsOrgIdRoute: AdminTenantsOrgIdRoute,
+  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
+  AdminTenantsIndexRoute: AdminTenantsIndexRoute,
+  AdminUsersIndexRoute: AdminUsersIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AcceptInviteRoute: AcceptInviteRoute,
+  AdminRoute: AdminRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiDbRoute: ApiDbRoute,
+  ApiAdminSplatRoute: ApiAdminSplatRoute,
   ApiAiTranslateRoute: ApiAiTranslateRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,

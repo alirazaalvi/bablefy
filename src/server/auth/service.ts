@@ -23,6 +23,7 @@ export interface AuthUser {
   id: string;
   email: string;
   display_name: string | null;
+  is_platform_admin: boolean;
 }
 export interface Tokens {
   accessToken: string;
@@ -66,6 +67,7 @@ export function createAuthService(deps: AuthDeps) {
       id: String(row["id"]),
       email: String(row["email"]),
       display_name: (row["display_name"] as string | null) ?? null,
+      is_platform_admin: !!row["is_platform_admin"],
     };
   }
 
@@ -141,6 +143,13 @@ export function createAuthService(deps: AuthDeps) {
       await deps.sql("select auth.record_attempt($1, $2)", [email, !!cred && ok]);
       if (!cred || !ok)
         throw new AuthError(400, "invalid_credentials", "Invalid login credentials");
+      // Only revealed after the password checked out, so it cannot be used to probe for accounts.
+      if (cred["disabled_at"])
+        throw new AuthError(
+          403,
+          "account_disabled",
+          "This account has been disabled. Contact support.",
+        );
       return startSession(String(cred["user_id"]), userAgent);
     },
 
