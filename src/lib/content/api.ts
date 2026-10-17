@@ -280,16 +280,14 @@ export async function addComment(
 ) {
   if (!body.trim()) throw new Error("Write a comment first.");
   check(
-    await supabase
-      .from("comments")
-      .insert({
-        org_id: orgId,
-        key_id: keyId,
-        locale,
-        body: body.trim(),
-        mentions,
-        parent_id: parentId,
-      }),
+    await supabase.from("comments").insert({
+      org_id: orgId,
+      key_id: keyId,
+      locale,
+      body: body.trim(),
+      mentions,
+      parent_id: parentId,
+    }),
   );
 }
 export async function editComment(id: string, body: string) {

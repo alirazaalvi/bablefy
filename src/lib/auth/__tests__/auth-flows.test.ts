@@ -32,15 +32,13 @@ describe("auth flows", () => {
   });
 
   describe("sign-up (AUTH-1)", () => {
-    it("registers with an email redirect and asks for confirmation", async () => {
+    it("registers and reports that the new account is already signed in", async () => {
       const r = await signUpWithPassword("new@x.com", "password1");
-      expect(r).toEqual({ ok: true });
-      expect(supabaseMock.auth.signUp).toHaveBeenCalledWith(
-        expect.objectContaining({
-          email: "new@x.com",
-          options: { emailRedirectTo: window.location.origin },
-        }),
-      );
+      expect(r).toEqual({ ok: true, signedIn: true });
+      expect(supabaseMock.auth.signUp).toHaveBeenCalledWith({
+        email: "new@x.com",
+        password: "password1",
+      });
     });
 
     it("rejects weak passwords before calling the backend", async () => {
@@ -49,13 +47,13 @@ describe("auth flows", () => {
       expect(supabaseMock.auth.signUp).not.toHaveBeenCalled();
     });
 
-    it("does not reveal whether an email is registered", async () => {
+    it("tells the user when the address already has an account", async () => {
       supabaseMock.auth.signUp.mockResolvedValueOnce({
         data: {},
         error: { message: "User already registered" },
       });
       const r = await signUpWithPassword("dup@x.com", "password1");
-      expect(r).toEqual({ ok: true });
+      expect(r).toMatchObject({ ok: false, message: expect.stringMatching(/already exists/i) });
     });
   });
 
@@ -127,20 +125,18 @@ describe("auth flows", () => {
       await expect(requestPasswordReset("ghost@x.com")).resolves.toBeUndefined();
     });
 
-    it("updates the password and revokes every session", async () => {
-      expect(await completePasswordReset("new-password")).toEqual({ ok: true });
-      expect(supabaseMock.auth.updateUser).toHaveBeenCalledWith({ password: "new-password" });
-      expect(supabaseMock.auth.signOut).toHaveBeenCalledWith({ scope: "global" });
+    it("sets the new password with the emailed token", async () => {
+      expect(await completePasswordReset("new-password", "tok")).toEqual({ ok: true });
+      expect(supabaseMock.auth.resetPassword).toHaveBeenCalledWith("tok", "new-password");
     });
 
     it("rejects short passwords and surfaces expired links", async () => {
-      expect(await completePasswordReset("short")).toMatchObject({ ok: false });
-      expect(supabaseMock.auth.updateUser).not.toHaveBeenCalled();
-      supabaseMock.auth.updateUser.mockResolvedValueOnce({
-        data: {},
-        error: { message: "Auth session missing!" },
+      expect(await completePasswordReset("short", "tok")).toMatchObject({ ok: false });
+      expect(supabaseMock.auth.resetPassword).not.toHaveBeenCalled();
+      supabaseMock.auth.resetPassword.mockResolvedValueOnce({
+        error: { message: "This reset link is invalid or has expired." },
       });
-      expect(await completePasswordReset("long-enough")).toMatchObject({
+      expect(await completePasswordReset("long-enough", "tok")).toMatchObject({
         ok: false,
         message: expect.stringMatching(/expired|invalid/i),
       });

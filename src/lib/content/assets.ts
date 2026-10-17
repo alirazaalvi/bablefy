@@ -35,16 +35,14 @@ export async function uploadAsset(
     .from(ASSET_BUCKET)
     .upload(path, file, { contentType: file.type, upsert: false });
   if (up.error) throw new Error(errorMessage(up.error, "Upload failed"));
-  const row = await supabase
-    .from("key_assets")
-    .insert({
-      org_id: orgId,
-      project_id: projectId,
-      key_id: keyId,
-      path,
-      content_type: file.type,
-      size_bytes: file.size,
-    });
+  const row = await supabase.from("key_assets").insert({
+    org_id: orgId,
+    project_id: projectId,
+    key_id: keyId,
+    path,
+    content_type: file.type,
+    size_bytes: file.size,
+  });
   if (row.error) {
     await supabase.storage.from(ASSET_BUCKET).remove([path]);
     throw new Error(errorMessage(row.error));

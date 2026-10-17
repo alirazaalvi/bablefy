@@ -17,15 +17,11 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/integrations/supabase/client", async () => ({
   supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,
 }));
-vi.mock("@/integrations/lovable", () => ({
-  lovable: { auth: { signInWithOAuth: vi.fn(async () => ({ error: new Error("cancelled") })) } },
-}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { Route as AuthRoute } from "@/routes/auth";
 import { Route as ResetRoute } from "@/routes/reset-password";
 import { toast } from "sonner";
-import { lovable } from "@/integrations/lovable";
 
 const AuthPage = (AuthRoute as unknown as { options: { component: React.ComponentType } }).options
   .component;
@@ -100,22 +96,27 @@ describe("auth page", () => {
     await waitFor(() => expect(supabaseMock.auth.resend).toHaveBeenCalled());
   });
 
-  it("creates an account and asks the user to confirm their email", async () => {
+  it("creates an account and continues straight into the app", async () => {
     render(<AuthPage />);
     fireEvent.click(screen.getByRole("button", { name: "New here? Create an account" }));
     fill("new@x.com", "password1");
     submit("Create account");
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Check your email to confirm your account."),
-    );
-    expect(navigate).not.toHaveBeenCalled();
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/", replace: true }));
   });
 
-  it("reports Google failures", async () => {
+  it("explains when the address already has an account", async () => {
+    supabaseMock.auth.signUp.mockResolvedValueOnce({
+      data: {},
+      error: { message: "User already registered" },
+    });
     render(<AuthPage />);
-    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Google sign-in failed"));
-    expect(lovable.auth.signInWithOAuth).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "New here? Create an account" }));
+    fill("dup@x.com", "password1");
+    submit("Create account");
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/already exists/i)),
+    );
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("shows the same confirmation for any address on the forgot-password form", async () => {
@@ -149,23 +150,19 @@ describe("reset password page", () => {
     supabaseMock.reset();
     navigate.mockClear();
     Object.defineProperty(window, "location", {
-      value: { ...window.location, origin: "http://localhost", hash: "" },
+      value: { ...window.location, origin: "http://localhost", search: "", hash: "" },
       writable: true,
     });
   });
 
   it("explains expired links and offers a new request", async () => {
-    window.location.hash = "#error=access_denied&error_code=otp_expired";
-    render(<ResetPage />);
+    render(<ResetPage />); // no token in the URL
     expect(await screen.findByRole("alert")).toHaveTextContent(/invalid or has expired/i);
     expect(screen.getByRole("link", { name: "Request a new link" })).toBeInTheDocument();
   });
 
   it("updates the password with a valid recovery session and returns to sign-in", async () => {
-    supabaseMock.auth.getSession.mockResolvedValue({
-      data: { session: { user: {} } as never },
-      error: null,
-    });
+    window.location.search = "?token=reset-token";
     render(<ResetPage />);
     fireEvent.change(await screen.findByLabelText("New password"), {
       target: { value: "brand-new-pw" },
@@ -175,14 +172,11 @@ describe("reset password page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/auth", replace: true }));
-    expect(supabaseMock.auth.signOut).toHaveBeenCalledWith({ scope: "global" });
+    expect(supabaseMock.auth.resetPassword).toHaveBeenCalledWith("reset-token", "brand-new-pw");
   });
 
   it("rejects mismatched passwords", async () => {
-    supabaseMock.auth.getSession.mockResolvedValue({
-      data: { session: { user: {} } as never },
-      error: null,
-    });
+    window.location.search = "?token=reset-token";
     render(<ResetPage />);
     fireEvent.change(await screen.findByLabelText("New password"), {
       target: { value: "brand-new-pw" },
@@ -192,6 +186,6 @@ describe("reset password page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Passwords do not match.");
-    expect(supabaseMock.auth.updateUser).not.toHaveBeenCalled();
+    expect(supabaseMock.auth.resetPassword).not.toHaveBeenCalled();
   });
 });

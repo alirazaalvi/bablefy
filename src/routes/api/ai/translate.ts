@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Runs as the configured owner account (authentication is disabled); permissions are still checked in the database.
+// Authenticated with the caller's access token; permissions are re-checked in the database.
 export const Route = createFileRoute("/api/ai/translate")({
   server: {
     handlers: {
@@ -10,22 +10,26 @@ export const Route = createFileRoute("/api/ai/translate")({
           { supabaseAdmin },
           { createTranslator },
           { decryptSecret },
-          { defaultIdentity, getDatabase },
+          { getDatabase },
+          { identityFromRequest },
+          { jwtSecret },
         ] = await Promise.all([
           import("@/server/ai/http"),
           import("@/integrations/supabase/client.server"),
           import("@/server/ai/providers"),
           import("@/server/secrets/crypto"),
           import("@/server/db/instance"),
+          import("@/server/auth/http"),
+          import("@/server/auth/instance"),
         ]);
         return handleTranslate(request, {
           admin: supabaseAdmin as never,
           translator: createTranslator(),
           decrypt: (c) => decryptSecret(c),
           platformKey: process.env["PLATFORM_AI_API_KEY"],
-          // Authentication is disabled for now: the configured owner account is the caller.
-          authenticate: async () => {
-            const who = defaultIdentity();
+          authenticate: async (req) => {
+            const who = await identityFromRequest(req, jwtSecret());
+            if (!who) return null;
             return {
               userId: who.sub,
               can: async (orgId, permission) =>

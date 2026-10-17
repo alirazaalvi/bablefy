@@ -82,8 +82,11 @@ function createMock() {
       error: null as null | { message: string; code?: string },
     })),
     signUp: vi.fn(async (_: unknown) => ({
-      data: {},
+      data: { session: { access_token: "t" } as unknown } as { session?: unknown },
       error: null as null | { message: string; code?: string },
+    })),
+    resetPassword: vi.fn(async (_t: string, _p: string) => ({
+      error: null as null | { message: string },
     })),
     signOut: vi.fn(async (_?: unknown) => ({ error: null })),
     resetPasswordForEmail: vi.fn(async (_e: string, _o?: unknown) => ({

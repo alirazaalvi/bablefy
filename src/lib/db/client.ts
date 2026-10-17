@@ -3,10 +3,9 @@
 // so all existing call sites keep working without PostgREST, GoTrue or Storage.
 import type { DbRequest, DbResult, Filter, QueryRequest } from "@/server/db/types";
 
-export type Transport = (req: DbRequest | { kind: "session" }) => Promise<DbResult>;
+export type Transport = (req: DbRequest) => Promise<DbResult>;
 type Op = QueryRequest["op"];
 
-const NO_AUTH = "Sign-in is turned off for now: the app runs as a single owner account.";
 const NO_STORAGE = "File storage is not configured, so screenshots cannot be uploaded.";
 
 interface ApiError {
@@ -188,75 +187,31 @@ class Query implements PromiseLike<{ data: unknown; error: ApiError | null }> {
   }
 }
 
-export interface SessionUser {
-  id: string;
-  email: string;
-}
+/** supabase-js style `auth` surface; the browser supplies one backed by /api/auth (src/lib/auth/supabase-auth.ts). */
+export type AuthApi = Record<string, unknown>;
 
-export function createDbClient(transport: Transport) {
-  let session: Promise<SessionUser | null> | undefined;
-  const user = () =>
-    (session ??= transport({ kind: "session" })
-      .then((r) => (r.error ? null : (r.data as SessionUser)))
-      .catch(() => null));
-  const toSession = (u: SessionUser) => ({
-    access_token: "no-auth",
-    refresh_token: "no-auth",
-    token_type: "bearer",
-    expires_in: 3600,
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-    user: {
-      id: u.id,
-      email: u.email,
-      aud: "authenticated",
-      role: "authenticated",
-      app_metadata: {},
-      user_metadata: {},
-      created_at: new Date(0).toISOString(),
-    },
-  });
-  const refuse = async () => ({
-    data: {},
-    error: { message: NO_AUTH, name: "AuthApiError", status: 400 },
-  });
+const refuse = async () => ({
+  data: {},
+  error: { message: "Authentication is not available here", name: "AuthApiError", status: 400 },
+});
+const noAuth: AuthApi = {
+  getSession: async () => ({ data: { session: null }, error: null }),
+  getUser: async () => ({
+    data: { user: null },
+    error: { message: "Not signed in", name: "AuthSessionMissingError", status: 401 },
+  }),
+  onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+  signOut: async () => ({ error: null }),
+  signUp: refuse,
+  signInWithPassword: refuse,
+  signInWithOAuth: refuse,
+  signInWithSSO: refuse,
+  resetPasswordForEmail: refuse,
+  updateUser: refuse,
+  resend: refuse,
+};
 
-  const auth = {
-    async getSession() {
-      const u = await user();
-      return { data: { session: u ? toSession(u) : null }, error: null };
-    },
-    async getUser() {
-      const u = await user();
-      return u
-        ? { data: { user: toSession(u).user }, error: null }
-        : {
-            data: { user: null },
-            error: { message: "Not signed in", name: "AuthSessionMissingError", status: 401 },
-          };
-    },
-    async getClaims() {
-      const u = await user();
-      return {
-        data: u ? { claims: { sub: u.id, email: u.email, role: "authenticated" } } : null,
-        error: null,
-      };
-    },
-    onAuthStateChange(cb: (event: string, session: unknown) => void) {
-      void user().then((u) => cb("INITIAL_SESSION", u ? toSession(u) : null));
-      return { data: { subscription: { unsubscribe() {} } } };
-    },
-    async signOut() {
-      return { error: null };
-    },
-    signUp: refuse,
-    signInWithPassword: refuse,
-    signInWithOAuth: refuse,
-    signInWithSSO: refuse,
-    resetPasswordForEmail: refuse,
-    updateUser: refuse,
-    resend: refuse,
-  };
-
+export function createDbClient(transport: Transport, auth: AuthApi = noAuth) {
   const storage = {
     from: (_bucket?: string) => {
       const fail = async () => ({ data: null, error: { message: NO_STORAGE } });
@@ -270,17 +225,15 @@ export function createDbClient(transport: Transport) {
       };
     },
   };
-
   const channel = () => {
     const ch = { on: () => ch, subscribe: () => ch, unsubscribe: async () => "ok" };
     return ch;
   };
-
   return {
     from: (table: string) => new Query(transport, table),
     rpc: (name: string, args: Record<string, unknown> = {}) =>
       new Query(transport, "", { name, args }),
-    auth,
+    auth: auth as AuthApi & Record<string, (...a: never[]) => unknown>,
     storage,
     channel,
     removeChannel: async () => "ok",

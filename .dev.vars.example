@@ -1,6 +1,8 @@
 # Copy to .dev.vars for `wrangler dev`; in production set these with `wrangler secret put <NAME>`.
 # Postgres (Neon) connection string. Use the pooled host; keep the password out of git.
 DATABASE_URL=
+# Signs access tokens (openssl rand -hex 32). Rotating it signs everyone out.
+JWT_SECRET=
 # 32-byte key, base64 (openssl rand -base64 32). Encrypts provider and repo tokens at rest.
 APP_ENCRYPTION_KEY=
 # Shared secret for the cron-protected endpoints (openssl rand -hex 32).
@@ -9,6 +11,3 @@ PLATFORM_AI_API_KEY=
 EMAIL_API_URL=
 EMAIL_API_KEY=
 EMAIL_FROM=
-# Optional: the account every request acts as while authentication is disabled (defaults are seeded by db:migrate).
-APP_USER_ID=
-APP_USER_EMAIL=

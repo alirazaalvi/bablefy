@@ -16,18 +16,20 @@ export function safeRedirect(target: string | undefined): string {
   return target;
 }
 
-export async function signUpWithPassword(email: string, password: string): Promise<Ok | Fail> {
+/** Accounts are active immediately, so a successful sign-up also starts the session (`signedIn`). */
+export async function signUpWithPassword(
+  email: string,
+  password: string,
+): Promise<{ ok: true; signedIn: boolean } | Fail> {
   const weak = validatePassword(password);
   if (weak) return { ok: false, message: weak };
-  const { error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo: window.location.origin },
-  });
-  // Never reveal whether an address is already registered: both outcomes ask to check email (AUTH-1).
-  if (error && !/already registered|already exists/i.test(error.message))
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  if (error) {
+    if (/already registered|already exists/i.test(error.message))
+      return { ok: false, message: "An account with this email already exists. Sign in instead." };
     return { ok: false, message: errorMessage(error) };
-  return { ok: true };
+  }
+  return { ok: true, signedIn: !!data?.session };
 }
 
 export async function signInWithPassword(
@@ -76,13 +78,17 @@ export async function requestPasswordReset(email: string): Promise<void> {
   }
 }
 
-export async function completePasswordReset(password: string): Promise<Ok | Fail> {
+/** Sets a new password with the token from the emailed link; every existing session is signed out. */
+export async function completePasswordReset(password: string, token: string): Promise<Ok | Fail> {
   const weak = validatePassword(password);
   if (weak) return { ok: false, message: weak };
-  const { error } = await supabase.auth.updateUser({ password });
+  const { error } = await (
+    supabase.auth as unknown as {
+      resetPassword(t: string, p: string): Promise<{ error: { message: string } | null }>;
+    }
+  ).resetPassword(token, password);
   if (error)
     return { ok: false, message: "This reset link is invalid or has expired. Request a new one." };
-  await supabase.auth.signOut({ scope: "global" });
   return { ok: true };
 }
 

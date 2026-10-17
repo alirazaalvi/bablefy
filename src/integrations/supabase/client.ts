@@ -1,26 +1,64 @@
 // Data client for the browser and server rendering. It keeps the supabase-js call surface, but talks to this app's
-// own /api/db endpoint (compiled to SQL on the server) because the database is plain Postgres with no PostgREST,
-// Auth or Storage service. Authentication is disabled for now: the client reports one fixed owner session.
+// own endpoints because the database is plain Postgres with no PostgREST, GoTrue or Storage service:
+//   /api/db    – queries compiled to SQL on the server and run under the signed-in user's database role (RLS applies)
+//   /api/auth  – JWT access tokens (kept in memory) and rotating refresh tokens (HttpOnly cookie)
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDbClient, type Transport } from "@/lib/db/client";
+import { createAuthApi } from "@/lib/auth/supabase-auth";
+import { createTokenClient, type Post } from "@/lib/auth/token-client";
 import type { Database } from "./types";
 
-const browserTransport: Transport = async (req) => {
-  const res = await fetch("/api/db", {
+const JSON_HEADERS = { "content-type": "application/json", "x-lokalize-client": "1" };
+
+const browserPost: Post = async (path, body, accessToken) => {
+  const res = await fetch(path, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-lokalize-client": "1" },
-    body: JSON.stringify(req),
+    headers: {
+      ...JSON_HEADERS,
+      ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify(body),
+    credentials: "same-origin",
   });
+  return {
+    status: res.status,
+    body: (await res.json().catch(() => ({}))) as Record<string, unknown>,
+  };
+};
+// Server rendering has no browser session: it never signs anyone in and never reaches the database.
+const ssrPost: Post = async () => ({
+  status: 401,
+  body: { error: "Not signed in", code: "not_authenticated" },
+});
+
+const tokens = createTokenClient(import.meta.env.SSR ? ssrPost : browserPost);
+export const authTokens = tokens;
+
+const transport: Transport = async (req) => {
+  const send = async () => {
+    const token = await tokens.accessToken();
+    return fetch("/api/db", {
+      method: "POST",
+      headers: { ...JSON_HEADERS, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(req),
+      credentials: "same-origin",
+    });
+  };
+  if (import.meta.env.SSR)
+    return { data: null, error: { message: "Not signed in", code: "PGRST301" } };
+  let res = await send();
+  if (res.status === 401) {
+    // The access token expired mid-flight (or was revoked): rotate once and retry.
+    await tokens.refresh();
+    res = await send();
+  }
+  if (res.status === 401)
+    return {
+      data: null,
+      error: { message: "Your session has expired. Sign in again.", code: "PGRST301" },
+    };
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.json();
-};
-
-// During server rendering there is no browser origin to call, so run the same requests in-process.
-const serverTransport: Transport = async (req) => {
-  const { getDatabase, defaultIdentity } = await import("@/server/db/instance");
-  const who = defaultIdentity();
-  if (req.kind === "session") return { data: { id: who.sub, email: who.email }, error: null };
-  return getDatabase().execute(who, req);
 };
 
 let client: ReturnType<typeof createDbClient> | undefined;
@@ -28,7 +66,7 @@ let client: ReturnType<typeof createDbClient> | undefined;
 // import { supabase } from "@/integrations/supabase/client";
 export const supabase = new Proxy({} as SupabaseClient<Database>, {
   get(_, prop) {
-    client ??= createDbClient(import.meta.env.SSR ? serverTransport : browserTransport);
+    client ??= createDbClient(transport, createAuthApi(tokens));
     return Reflect.get(client, prop);
   },
 });

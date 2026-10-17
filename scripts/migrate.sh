@@ -2,7 +2,7 @@
 # Applies drizzle/migrations/*.sql to a Postgres/Supabase database, once each and in order.
 #   DATABASE_URL=postgresql://... scripts/migrate.sh            apply pending migrations
 #   DATABASE_URL=... BASELINE=0000_migration.sql scripts/migrate.sh   mark files as already applied (no SQL run)
-# Runs drizzle/bootstrap/00_platform.sql first (auth/storage stand-ins, roles; idempotent) and 99_seed.sql last.
+# Runs drizzle/bootstrap/00_platform.sql first (auth/storage stand-ins, roles; idempotent).
 # Use the direct (non-pooled) connection string from Supabase: Project settings → Database.
 set -euo pipefail
 : "${DATABASE_URL:?Set DATABASE_URL to the database connection string}"
@@ -29,5 +29,4 @@ for file in drizzle/migrations/*.sql; do
   psql_ --single-transaction -c "set search_path = public, extensions" -f "$file" -c "insert into public.schema_migrations(name) values ('$name')"
   applied=$((applied + 1))
 done
-psql_ -f drizzle/bootstrap/99_seed.sql
 echo "done: $applied applied"

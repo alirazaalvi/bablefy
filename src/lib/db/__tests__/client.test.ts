@@ -1,9 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { DbRequest, DbResult } from "@/server/db/types";
 import { createDbClient } from "../client";
 
-function setup(result: DbResult | ((r: DbRequest | { kind: "session" }) => DbResult)) {
-  const calls: (DbRequest | { kind: "session" })[] = [];
+function setup(result: DbResult | ((r: DbRequest) => DbResult)) {
+  const calls: DbRequest[] = [];
   const client = createDbClient(async (req) => {
     calls.push(req);
     return typeof result === "function" ? result(req) : result;
@@ -107,25 +107,12 @@ describe("rpc", () => {
   });
 });
 
-describe("disabled auth, storage and realtime", () => {
-  const session = { data: { id: "u1", email: "a@b.c" }, error: null };
-  it("reports the configured owner as the signed-in user", async () => {
-    const { client, calls } = setup(session);
-    expect((await client.auth.getUser()).data.user).toMatchObject({ id: "u1", email: "a@b.c" });
-    expect((await client.auth.getSession()).data.session?.access_token).toBe("no-auth");
-    expect(calls).toHaveLength(1); // the session is fetched once
-    const cb = vi.fn();
-    client.auth.onAuthStateChange(cb);
-    await vi.waitFor(() =>
-      expect(cb).toHaveBeenCalledWith(
-        "INITIAL_SESSION",
-        expect.objectContaining({ user: expect.anything() }),
-      ),
-    );
-  });
+describe("without an auth backend, storage and realtime", () => {
   it("refuses sign-in flows and uploads with clear messages", async () => {
-    const { client } = setup(session);
-    expect((await client.auth.signInWithPassword()).error?.message).toMatch(/turned off/);
+    const { client } = setup({ data: null, error: null });
+    expect(
+      (await client.auth["signInWithPassword"]!()) as { error: { message: string } },
+    ).toMatchObject({ error: { message: expect.any(String) } });
     expect((await client.storage.from("b").upload()).error?.message).toMatch(/not configured/);
     expect(client.channel().on().subscribe()).toBeTruthy();
   });

@@ -2,7 +2,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Globe2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,22 +25,15 @@ function ResetPasswordPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // The emailed link carries a one-time token: `/reset-password?token=…`.
+  const [token] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : (new URLSearchParams(window.location.search).get("token") ?? ""),
+  );
   useEffect(() => {
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    if (hash.get("error") || hash.get("error_code")) {
-      setReady("invalid");
-      return;
-    }
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") setReady("ok");
-    });
-    supabase.auth
-      .getSession()
-      .then(({ data: s }) =>
-        setReady((r) => (s.session ? "ok" : r === "checking" ? "invalid" : r)),
-      );
-    return () => data.subscription.unsubscribe();
-  }, []);
+    setReady(token ? "ok" : "invalid");
+  }, [token]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -51,7 +43,7 @@ function ResetPasswordPage() {
     }
     setBusy(true);
     setProblem(null);
-    const r = await completePasswordReset(password);
+    const r = await completePasswordReset(password, token);
     setBusy(false);
     if (!r.ok) {
       setProblem(r.message);

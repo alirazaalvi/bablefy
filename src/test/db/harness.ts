@@ -39,6 +39,8 @@ export interface Db {
   admin: Session;
   /** Create an auth user and return its id. */
   user: (email?: string) => Promise<string>;
+  /** Email an auth user was created with (after any uniqueness alias). */
+  emailOf: (userId: string) => string;
   /** Connection acting as an authenticated user. */
   as: (userId: string) => Promise<Session>;
   /** Connection acting as the anon role. */
@@ -93,7 +95,11 @@ export function useDb(): Db {
     get admin() {
       return admin;
     },
-    user: async (email = `u${randomUUID().slice(0, 8)}@test.dev`) => {
+    user: async (wanted = `u${randomUUID().slice(0, 8)}@test.dev`) => {
+      // Emails are unique per database; suites that call their setup repeatedly get a +n alias.
+      const taken = new Set(emails.values());
+      let email = wanted;
+      for (let n = 2; taken.has(email); n++) email = wanted.replace("@", `+${n}@`);
       const [row] = await admin.q<{ id: string }>(
         "insert into auth.users(email) values ($1) returning id",
         [email],
@@ -101,6 +107,7 @@ export function useDb(): Db {
       emails.set(row.id, email);
       return row.id;
     },
+    emailOf: (userId) => emails.get(userId) ?? "",
     as: (userId) =>
       cached(`u:${userId}`, () =>
         track(

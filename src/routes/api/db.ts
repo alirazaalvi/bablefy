@@ -5,11 +5,17 @@ export const Route = createFileRoute("/api/db")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const [{ handleDb }, { getDatabase, defaultIdentity }] = await Promise.all([
-          import("@/server/db/http"),
-          import("@/server/db/instance"),
-        ]);
-        return handleDb(request, { database: getDatabase(), identity: defaultIdentity });
+        const [{ handleDb }, { getDatabase }, { identityFromRequest }, { jwtSecret }] =
+          await Promise.all([
+            import("@/server/db/http"),
+            import("@/server/db/instance"),
+            import("@/server/auth/http"),
+            import("@/server/auth/instance"),
+          ]);
+        return handleDb(request, {
+          database: getDatabase(),
+          identity: (req) => identityFromRequest(req, jwtSecret()),
+        });
       },
     },
   },

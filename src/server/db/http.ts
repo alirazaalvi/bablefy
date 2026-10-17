@@ -41,7 +41,7 @@ const rpc = z.object({
   name: z.string().max(100),
   args: z.record(z.string(), z.unknown()).optional(),
 });
-const body = z.union([query, rpc, z.object({ kind: z.literal("session") })]);
+const body = z.union([query, rpc]);
 
 const MAX_BODY = 12 * 1024 * 1024;
 const json = (status: number, payload: unknown) =>
@@ -52,11 +52,12 @@ const json = (status: number, payload: unknown) =>
 
 export interface DbHttpDeps {
   database: Database;
-  identity: () => Identity & { sub: string; email: string };
+  /** Resolves the caller from the request's access token, or null when it is missing or invalid. */
+  identity: (request: Request) => Promise<Identity | null>;
 }
 
 /**
- * POST /api/db — the browser's data channel. It runs the request as the configured identity under RLS.
+ * POST /api/db — the browser's data channel. It runs the request as the user named by the access token, under RLS.
  * The custom header plus JSON content type make it impossible to call from another site without a CORS preflight.
  */
 export async function handleDb(request: Request, deps: DbHttpDeps): Promise<Response> {
@@ -74,10 +75,13 @@ export async function handleDb(request: Request, deps: DbHttpDeps): Promise<Resp
   } catch {
     return json(400, { error: "Invalid request" });
   }
-  const who = deps.identity();
-  if (parsed.kind === "session") {
-    const r: DbResult = { data: { id: who.sub, email: who.email }, error: null };
-    return json(200, r);
+  const who = await deps.identity(request);
+  if (!who) {
+    const r: DbResult = {
+      data: null,
+      error: { message: "JWT expired or missing", code: "PGRST301" },
+    };
+    return json(401, r);
   }
   return json(200, await deps.database.execute(who, parsed as DbRequest));
 }

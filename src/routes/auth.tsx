@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Globe2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -103,7 +102,8 @@ function AuthPage() {
           toast.error(r.message);
           return;
         }
-        toast.success("Check your email to confirm your account.");
+        if (r.signedIn) navigate({ to: target, replace: true });
+        else toast.success("Account created. Sign in to continue.");
       }
     } catch (err) {
       toast.error(errorMessage(err));
@@ -116,18 +116,6 @@ function AuthPage() {
     const r = await resendConfirmation(email);
     if (r.ok) toast.success("Confirmation email sent.");
     else toast.error(r.message);
-  }
-
-  async function google() {
-    const r = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
-    });
-    if (r.error) {
-      toast.error("Google sign-in failed");
-      return;
-    }
-    if (r.redirected) return;
-    navigate({ to: target, replace: true });
   }
 
   return (
@@ -150,18 +138,6 @@ function AuthPage() {
             ? "We'll email you a link to choose a new password."
             : "Access every organization you belong to."}
         </p>
-        {mode !== "forgot" && (
-          <>
-            <Button variant="outline" className="mt-6 w-full" onClick={google}>
-              Continue with Google
-            </Button>
-            <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-              <div className="h-px flex-1 bg-border" />
-              or
-              <div className="h-px flex-1 bg-border" />
-            </div>
-          </>
-        )}
         {mode === "forgot" && sent ? (
           <p role="status" className="mt-6 text-sm">
             If an account exists for that address, a reset link is on its way.

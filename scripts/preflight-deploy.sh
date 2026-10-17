@@ -7,7 +7,7 @@ fail=0
 bad() { echo "✗ $1"; fail=1; }
 ok() { echo "✓ $1"; }
 
-REQUIRED="DATABASE_URL APP_ENCRYPTION_KEY LOVABLE_CRON_SECRET"
+REQUIRED="DATABASE_URL JWT_SECRET APP_ENCRYPTION_KEY LOVABLE_CRON_SECRET"
 OPTIONAL="PLATFORM_AI_API_KEY EMAIL_API_URL EMAIL_API_KEY EMAIL_FROM"
 have=$(npx --yes wrangler secret list --config wrangler.json --format json 2>/dev/null | grep -o '"name": *"[A-Z_]*"' | sed 's/.*"\([A-Z_]*\)"$/\1/')
 if [ -z "$have" ]; then

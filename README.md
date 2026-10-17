@@ -27,7 +27,7 @@ npm run dev
 
 - Multi-tenant: every tenant table has `org_id` and RLS; permissions are enforced in SQL from the editable role matrix (`docs/adr/0001`). Vocabulary lives in `CONTEXT.md`.
 - **Plain Postgres, no Supabase services.** The database is Neon (or any Postgres); there is no PostgREST, GoTrue or Storage. `src/integrations/supabase/client.ts` keeps the supabase-js call surface but sends requests to `POST /api/db`, where `src/server/db/` compiles them to parameterized SQL and runs them in one transaction under the caller's database role (`set local role`, claims in `request.jwt.claim.*`), so RLS and the SQL permission checks still apply. `drizzle/bootstrap/00_platform.sql` supplies the `auth` schema, roles and an empty `storage` schema the migrations expect.
-- **Authentication is disabled for now.** Every request acts as one seeded owner account (`APP_USER_ID`, default `00000000-0000-4000-8000-000000000001`). Anyone who can reach the deployment has full owner access, so put it behind Cloudflare Access (or similar) until real auth is added. API keys (`lk_…`) still work for `/api/public/v1`.
+- **Authentication** is built in (`src/server/auth`, `/api/auth/*`): email + password (PBKDF2-SHA256), short-lived HS256 **access tokens** (15 min, kept in memory and sent as `Authorization: Bearer`) and rotating **refresh tokens** (30 days, opaque, stored hashed, delivered only as an `HttpOnly; SameSite=Strict` cookie scoped to `/api/auth`). Replaying a rotated refresh token revokes the whole session family; sign-in is throttled after repeated failures; password reset emails need `EMAIL_*` (without a provider the request is accepted but nothing is sent). Set `JWT_SECRET` (32+ random characters) before deploying. Single sign-on and OAuth are not available.
 - **Not available without Supabase:** screenshot uploads (no object storage) and live notification updates (no realtime; the bell refreshes on load).
 - Database migrations are in `drizzle/migrations/` (apply with `bun run db:migrate`). `scripts/gen-types.sh` regenerates `src/integrations/supabase/types.ts` from them using a throwaway local Postgres.
 - Background work runs as job rows processed by authenticated worker endpoints (`docs/adr/0003`).
@@ -61,8 +61,8 @@ Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (ever
 `vite build` emits a Cloudflare Worker (`.output/server`, Nitro `cloudflare-module` preset, `nodejs_compat`) plus static assets (`.output/public`). Your root `wrangler.json` is merged into the generated one: worker name `lokalize`, a one-minute cron trigger, and a `SELF` service binding. `exports.cloudflare.ts` registers the cron handler, which calls the four scheduler endpoints through that binding, so no external scheduler is needed.
 
 1. `bunx wrangler login`
-2. Set the secrets listed in `.dev.vars.example` (`bunx wrangler secret put DATABASE_URL`, `APP_ENCRYPTION_KEY`, `LOVABLE_CRON_SECRET`, and so on). Nothing needs to be set at build time.
-3. Apply the migrations: `DATABASE_URL=<connection string> bun run db:migrate`. It creates the platform stand-ins, applies `drizzle/migrations/*.sql` once each and seeds the owner account; it records applied files in `public.schema_migrations`, so it is safe to re-run.
+2. Set the secrets listed in `.dev.vars.example` (`bunx wrangler secret put DATABASE_URL`, `JWT_SECRET`, `APP_ENCRYPTION_KEY`, `LOVABLE_CRON_SECRET`, and so on). Nothing needs to be set at build time.
+3. Apply the migrations: `DATABASE_URL=<connection string> bun run db:migrate`. It creates the platform stand-ins and applies `drizzle/migrations/*.sql` once each; it records applied files in `public.schema_migrations`, so it is safe to re-run.
 4. `bun run cf:preflight` checks the Worker secrets, then `bun run cf:deploy`. To try it locally first: copy `.dev.vars.example` to `.dev.vars`, fill it in and run `bun run cf:dev`.
 
 `.github/workflows/deploy.yml` does the same from CI (manual trigger; needs the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL`).
@@ -73,6 +73,6 @@ Cron and the REST API run in the same worker, so one deploy covers the app, `/ap
 
 Everything the app does against the database is also available over HTTP at `/api/public/v1/*` (one stateless route, so it deploys as a serverless function). The route table lives in `src/server/rest/routes.ts`; `GET /api/public/v1/openapi.json` describes it.
 
-- **Authentication:** With authentication disabled, requests without an API key act as the seeded owner account, with RLS and the SQL permission matrix applied. `Authorization: Bearer lk_…` is an organization API key (`read`/`write` scopes) limited to endpoints marked `x-api-key-access` (projects, keys, translations as drafts, glossary terms, runs); `/projects` is shorthand for `/orgs/{org}/projects` for keys.
+- **Authentication:** `Authorization: Bearer <access token from /api/auth/signin>` runs as that user, so RLS and the SQL permission matrix apply exactly as in the UI. `Authorization: Bearer lk_…` is an organization API key (`read`/`write` scopes) limited to endpoints marked `x-api-key-access` (projects, keys, translations as drafts, glossary terms, runs); `/projects` is shorthand for `/orgs/{org}/projects` for keys.
 - **Errors:** JSON `{ "error": string, "details"?: string[] }`. 400 validation, 401 auth, 403 permission, 404, 409 conflict, 500 generic (details are logged, never returned).
 - **Machine writes never approve:** an API key saving a translation stores a draft attributed to `api`; approval needs a reviewer's user token.

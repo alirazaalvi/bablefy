@@ -23,6 +23,7 @@ import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authentica
 import { Route as ApiDbRouteImport } from './routes/api/db'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects.$projectId'
 import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
 import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
@@ -100,6 +101,11 @@ const ApiAiTranslateRoute = ApiAiTranslateRouteImport.update({
   path: '/api/ai/translate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksRepoPushRoute = ApiPublicHooksRepoPushRouteImport.update({
   id: '/api/public/hooks/repo-push',
   path: '/api/public/hooks/repo-push',
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/api/db': typeof ApiDbRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/api/db'
     | '/projects/$projectId'
     | '/api/ai/translate'
+    | '/api/auth/$'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/'
     | '/projects/$projectId'
     | '/api/ai/translate'
+    | '/api/auth/$'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/_authenticated/projects/$projectId'
     | '/api/ai/translate'
+    | '/api/auth/$'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiDbRoute: typeof ApiDbRoute
   ApiAiTranslateRoute: typeof ApiAiTranslateRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
@@ -380,6 +393,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiTranslateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/repo-push': {
       id: '/api/public/hooks/repo-push'
       path: '/api/public/hooks/repo-push'
@@ -468,6 +488,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiDbRoute: ApiDbRoute,
   ApiAiTranslateRoute: ApiAiTranslateRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,

@@ -98,7 +98,9 @@ describe.skipIf(!hasDb)("team", () => {
       const t = await setup();
       expect((await invite(db, t.admin, t.org, "dup@x.com")).res).toBeNull();
       expect((await invite(db, t.admin, t.org, "dup@x.com")).res).toMatch(/pending/i);
-      expect((await invite(db, t.admin, t.org, "owner@x.dev")).res).toMatch(/already a member/i);
+      expect((await invite(db, t.admin, t.org, db.emailOf(t.owner))).res).toMatch(
+        /already a member/i,
+      );
       expect((await invite(db, t.admin, t.org, "a@x.com", "owner")).res).toMatch(/owner/i);
       expect((await invite(db, t.admin, t.org, "not-an-email")).res).toMatch(/email/i);
       expect((await invite(db, t.mgr, t.org, "m@x.com")).res).toMatch(/permission/i);

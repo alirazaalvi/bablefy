@@ -28,7 +28,6 @@ vi.mock("@/lib/auth/flows", async (orig) => ({
   ...(await orig<typeof import("@/lib/auth/flows")>()),
   lookupSso: vi.fn(async () => null),
 }));
-vi.mock("@/integrations/lovable", () => ({ lovable: { auth: { signInWithOAuth: vi.fn() } } }));
 vi.mock("@/lib/tenant", async (orig) => ({
   ...(await orig<typeof import("@/lib/tenant")>()),
   useTenant: () => ({

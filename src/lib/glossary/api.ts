@@ -109,16 +109,14 @@ export async function saveTerm(orgId: string, t: TermInput): Promise<void> {
   const filled = Object.entries(t.translations).filter(([, v]) => v.trim() !== "");
   if (filled.length) {
     check(
-      await supabase
-        .from("glossary_term_translations")
-        .upsert(
-          filled.map(([locale, translation]) => ({
-            term_id: id!,
-            org_id: orgId,
-            locale,
-            translation: translation.trim(),
-          })),
-        ),
+      await supabase.from("glossary_term_translations").upsert(
+        filled.map(([locale, translation]) => ({
+          term_id: id!,
+          org_id: orgId,
+          locale,
+          translation: translation.trim(),
+        })),
+      ),
     );
   }
   const cleared = Object.entries(t.translations)

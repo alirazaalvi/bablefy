@@ -192,15 +192,13 @@ export async function saveRepoSyncConfig(
 ) {
   const problem = validateRepoSyncConfig(c);
   if (problem) throw new Error(problem);
-  const { error } = await supabase
-    .from("repo_sync_configs")
-    .upsert({
-      org_id: orgId,
-      project_id: projectId,
-      ...c,
-      repo: c.repo.trim(),
-      branch: c.branch.trim(),
-    });
+  const { error } = await supabase.from("repo_sync_configs").upsert({
+    org_id: orgId,
+    project_id: projectId,
+    ...c,
+    repo: c.repo.trim(),
+    branch: c.branch.trim(),
+  });
   if (error) throw new Error(errorMessage(error));
 }
 
