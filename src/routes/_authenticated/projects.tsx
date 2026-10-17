@@ -32,12 +32,12 @@ export const Route = createFileRoute("/_authenticated/projects")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Projects · Lokalize Enterprise" },
+      { title: "Projects · Bablefy Enterprise" },
       {
         name: "description",
         content: "Connected repositories and their target language coverage.",
       },
-      { property: "og:title", content: "Projects · Lokalize Enterprise" },
+      { property: "og:title", content: "Projects · Bablefy Enterprise" },
       {
         property: "og:description",
         content: "Connected repositories and their target language coverage.",

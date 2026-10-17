@@ -13,7 +13,7 @@ describe("email sender", () => {
   it("posts the message to the provider with bearer auth and fails clearly on rejection", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 200 }));
     const s = createEmailSender(
-      { EMAIL_API_KEY: "key", EMAIL_FROM: "Lokalize <no-reply@x.dev>" },
+      { EMAIL_API_KEY: "key", EMAIL_FROM: "Bablefy <no-reply@x.dev>" },
       f as never,
     )!;
     await s.send({ to: "a@x.com", subject: "S", html: "<p>h</p>", text: "t" });
@@ -21,7 +21,7 @@ describe("email sender", () => {
     expect(url).toBe("https://api.resend.com/emails");
     expect((init.headers as Record<string, string>)["Authorization"]).toBe("Bearer key");
     expect(JSON.parse(init.body as string)).toMatchObject({
-      from: "Lokalize <no-reply@x.dev>",
+      from: "Bablefy <no-reply@x.dev>",
       to: ["a@x.com"],
       subject: "S",
     });
@@ -43,7 +43,7 @@ describe("email sender", () => {
     expect(m.html).toContain("&lt;b&gt;Evil&lt;/b&gt;");
     expect(m.html).toContain("a=1&amp;b=2");
     expect(m.text).toContain("https://app/x?a=1&b=2");
-    expect(m.subject).toBe("Join <b>Evil</b> on Lokalize");
+    expect(m.subject).toBe("Join <b>Evil</b> on Bablefy");
   });
 });
 

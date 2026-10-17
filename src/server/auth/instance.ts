@@ -19,7 +19,7 @@ export function getAuthService() {
       ? (to, link) =>
           sender.send({
             to,
-            subject: "Reset your Lokalize password",
+            subject: "Reset your Bablefy password",
             text: `Choose a new password: ${link}\n\nThis link expires in one hour. If you did not ask for it, ignore this email.`,
             html: `<p>Choose a new password:</p><p><a href="${link}">Reset password</a></p><p>This link expires in one hour. If you did not ask for it, ignore this email.</p>`,
           })

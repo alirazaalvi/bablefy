@@ -217,7 +217,7 @@ export function serializeTbx(terms: ExportTerm[], sourceLocale: string): string 
     ].filter(Boolean);
     return `    <termEntry id="c${i + 1}">\n${[...meta, ...sets].join("\n")}\n    </termEntry>`;
   };
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<martif type="TBX-Basic" xml:lang="${xmlEsc(sourceLocale)}">\n  <martifHeader><fileDesc><sourceDesc><p>Lokalize glossary export</p></sourceDesc></fileDesc></martifHeader>\n  <text><body>\n${terms.map(entry).join("\n")}\n  </body></text>\n</martif>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<martif type="TBX-Basic" xml:lang="${xmlEsc(sourceLocale)}">\n  <martifHeader><fileDesc><sourceDesc><p>Bablefy glossary export</p></sourceDesc></fileDesc></martifHeader>\n  <text><body>\n${terms.map(entry).join("\n")}\n  </body></text>\n</martif>\n`;
 }
 
 /** TMX 1.4: every non-source `tuv` becomes a segment paired with the `srclang` (or first) `tuv`. */
@@ -274,5 +274,5 @@ export function serializeTmx(segments: TmSegment[]): string {
     (g) =>
       `    <tu>\n      <tuv xml:lang="${xmlEsc(g.source_locale)}"><seg>${xmlEsc(g.source_text)}</seg></tuv>\n${g.targets.map((x) => `      <tuv xml:lang="${xmlEsc(x.l)}"><seg>${xmlEsc(x.t)}</seg></tuv>`).join("\n")}\n    </tu>`,
   );
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<tmx version="1.4">\n  <header creationtool="Lokalize" creationtoolversion="1.0" segtype="sentence" o-tmf="Lokalize" adminlang="en-US" srclang="*all*" datatype="plaintext"/>\n  <body>\n${tus.join("\n")}\n  </body>\n</tmx>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<tmx version="1.4">\n  <header creationtool="Bablefy" creationtoolversion="1.0" segtype="sentence" o-tmf="Bablefy" adminlang="en-US" srclang="*all*" datatype="plaintext"/>\n  <body>\n${tus.join("\n")}\n  </body>\n</tmx>\n`;
 }

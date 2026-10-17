@@ -27,9 +27,9 @@ export const Route = createFileRoute("/auth")({
   }),
   head: () => ({
     meta: [
-      { title: "Sign in · Lokalize Enterprise" },
+      { title: "Sign in · Bablefy Enterprise" },
       { name: "description", content: "Sign in to manage localization for your organizations." },
-      { property: "og:title", content: "Sign in · Lokalize Enterprise" },
+      { property: "og:title", content: "Sign in · Bablefy Enterprise" },
       {
         property: "og:description",
         content: "Sign in to manage localization for your organizations.",
@@ -126,7 +126,7 @@ function AuthPage() {
             <Globe2 className="size-5" />
           </span>
           <div className="font-semibold">
-            Lokalize{" "}
+            Bablefy{" "}
             <span className="block text-xs font-normal text-muted-foreground">Enterprise</span>
           </div>
         </div>

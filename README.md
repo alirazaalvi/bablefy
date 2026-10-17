@@ -1,6 +1,6 @@
-# Pixel Perfect Pixels
+# Bablefy
 
-Implement exactly the screenshot and nothing else
+Team localization platform: projects, translation workflow, glossaries and memory, AI workflows, REST API.
 
 This project was built with [Lovable](https://lovable.dev).
 

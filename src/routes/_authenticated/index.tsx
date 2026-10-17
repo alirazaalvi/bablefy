@@ -25,12 +25,12 @@ export const Route = createFileRoute("/_authenticated/")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Dashboard · Lokalize Enterprise" },
+      { title: "Dashboard · Bablefy Enterprise" },
       {
         name: "description",
         content: "Localization overview: completion by language, QA health and AI throughput.",
       },
-      { property: "og:title", content: "Dashboard · Lokalize Enterprise" },
+      { property: "og:title", content: "Dashboard · Bablefy Enterprise" },
       {
         property: "og:description",
         content: "Localization overview: completion by language, QA health and AI throughput.",

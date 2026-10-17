@@ -30,13 +30,13 @@ export const Route = createFileRoute("/_authenticated/workflows")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "AI Workflows · Lokalize Enterprise" },
+      { title: "AI Workflows · Bablefy Enterprise" },
       {
         name: "description",
         content:
           "Automation pipelines connecting commits, extraction, machine translation and review.",
       },
-      { property: "og:title", content: "AI Workflows · Lokalize Enterprise" },
+      { property: "og:title", content: "AI Workflows · Bablefy Enterprise" },
       {
         property: "og:description",
         content:

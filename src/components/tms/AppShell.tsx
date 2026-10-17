@@ -81,14 +81,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link
           to="/"
           className="flex h-20 shrink-0 items-center gap-2.5 px-4 lg:px-5"
-          title="Lokalize Enterprise"
+          title="Bablefy Enterprise"
         >
           <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
             <Globe2 className="size-5" />
           </span>
           {!collapsed && (
             <span className="hidden text-sm font-semibold lg:block">
-              Lokalize{" "}
+              Bablefy{" "}
               <span className="block text-xs font-normal text-muted-foreground">Enterprise</span>
             </span>
           )}

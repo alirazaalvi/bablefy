@@ -17,12 +17,12 @@ export const Route = createFileRoute("/_authenticated/team")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Team & RBAC · Lokalize Enterprise" },
+      { title: "Team & RBAC · Bablefy Enterprise" },
       {
         name: "description",
         content: "Role permissions matrix and linguist language-pair assignments.",
       },
-      { property: "og:title", content: "Team & RBAC · Lokalize Enterprise" },
+      { property: "og:title", content: "Team & RBAC · Bablefy Enterprise" },
       {
         property: "og:description",
         content: "Role permissions matrix and linguist language-pair assignments.",

@@ -91,7 +91,7 @@ describe.skipIf(!hasDb)("glossary and translation memory", () => {
     it("returns org-wide and project-scoped terms that occur in a source text", async () => {
       const t = await setup();
       await term(t.mgr, t.org, "cart");
-      await term(t.mgr, t.org, "Lokalize", "noun", true, t.project);
+      await term(t.mgr, t.org, "Bablefy", "noun", true, t.project);
       await term(t.mgr, t.org, "invoice");
       const [c] = await db.admin.q<{ id: string }>(
         "select id from public.glossary_terms where term = 'cart' and org_id = $1",
@@ -104,12 +104,12 @@ describe.skipIf(!hasDb)("glossary and translation memory", () => {
       const rows = await (
         await db.as(t.u.translator)
       ).q<{ term: string; translation: string | null; do_not_translate: boolean }>(
-        "select * from public.glossary_terms_for($1, 'es', 'Add to cart in Lokalize')",
+        "select * from public.glossary_terms_for($1, 'es', 'Add to cart in Bablefy')",
         [t.project],
       );
-      expect(rows.map((r) => r.term).sort()).toEqual(["Lokalize", "cart"]);
+      expect(rows.map((r) => r.term).sort()).toEqual(["Bablefy", "cart"]);
       expect(rows.find((r) => r.term === "cart")?.translation).toBe("carrito");
-      expect(rows.find((r) => r.term === "Lokalize")?.do_not_translate).toBe(true);
+      expect(rows.find((r) => r.term === "Bablefy")?.do_not_translate).toBe(true);
     });
   });
 
@@ -117,7 +117,7 @@ describe.skipIf(!hasDb)("glossary and translation memory", () => {
     it("warns when the glossary translation or a do-not-translate term is missing from the target", async () => {
       const t = await setup();
       await term(t.mgr, t.org, "cart");
-      await term(t.mgr, t.org, "Lokalize", "noun", true);
+      await term(t.mgr, t.org, "Bablefy", "noun", true);
       const [c] = await db.admin.q<{ id: string }>(
         "select id from public.glossary_terms where term = 'cart' and org_id = $1",
         [t.org],
@@ -127,7 +127,7 @@ describe.skipIf(!hasDb)("glossary and translation memory", () => {
         [c.id, t.org],
       );
       const [{ id: key }] = await t.mgr.q<{ id: string }>(
-        "insert into public.keys(org_id, project_id, name, source_text) values ($1, $2, 'a.b', 'Your cart at Lokalize') returning id",
+        "insert into public.keys(org_id, project_id, name, source_text) values ($1, $2, 'a.b', 'Your cart at Bablefy') returning id",
         [t.org, t.project],
       );
       const tr = await db.as(t.u.translator);
@@ -146,10 +146,9 @@ describe.skipIf(!hasDb)("glossary and translation memory", () => {
         { rule: "glossary-term", severity: "warning" },
         { rule: "glossary-term", severity: "warning" },
       ]);
-      await tr.q(
-        "select public.save_translation($1, 'es', 'Tu carrito en Lokalize', null, false)",
-        [key],
-      );
+      await tr.q("select public.save_translation($1, 'es', 'Tu carrito en Bablefy', null, false)", [
+        key,
+      ]);
       expect(await tr.q("select * from public.qa_findings($1)", [id])).toEqual([]);
     });
   });

@@ -10,8 +10,8 @@ import { completePasswordReset } from "@/lib/auth/flows";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Reset password · Lokalize Enterprise" },
-      { name: "description", content: "Choose a new password for your Lokalize account." },
+      { title: "Reset password · Bablefy Enterprise" },
+      { name: "description", content: "Choose a new password for your Bablefy account." },
     ],
   }),
   component: ResetPasswordPage,
@@ -62,7 +62,7 @@ function ResetPasswordPage() {
             <Globe2 className="size-5" />
           </span>
           <div className="font-semibold">
-            Lokalize{" "}
+            Bablefy{" "}
             <span className="block text-xs font-normal text-muted-foreground">Enterprise</span>
           </div>
         </div>

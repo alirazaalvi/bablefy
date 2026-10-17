@@ -20,7 +20,7 @@ import { errorMessage } from "@/lib/errors";
 export const Route = createFileRoute("/_authenticated/projects/$projectId")({
   head: () => ({
     meta: [
-      { title: "Project · Lokalize Enterprise" },
+      { title: "Project · Bablefy Enterprise" },
       { name: "description", content: "Project settings, locales and repository sync." },
     ],
   }),

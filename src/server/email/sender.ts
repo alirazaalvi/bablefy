@@ -57,7 +57,7 @@ export function invitationEmail(p: {
   inviter?: string | null;
 }): Omit<EmailMessage, "to"> {
   const who = p.inviter ? `${p.inviter} invited you` : "You have been invited";
-  const subject = `Join ${p.orgName} on Lokalize`;
+  const subject = `Join ${p.orgName} on Bablefy`;
   const text = `${who} to join ${p.orgName} as ${p.role}.\n\nAccept the invitation: ${p.link}\n\nThe link expires in 7 days.`;
   const html = `<p>${esc(who)} to join <strong>${esc(p.orgName)}</strong> as ${esc(p.role)}.</p><p><a href="${esc(p.link)}">Accept the invitation</a></p><p>The link expires in 7 days.</p>`;
   return { subject, html, text };

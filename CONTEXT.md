@@ -1,4 +1,4 @@
-# Lokalize Enterprise
+# Bablefy Enterprise
 
 A multi-tenant translation management system: organizations manage localization projects, translate and review text with human and AI help, and ship the results back to their codebases.
 

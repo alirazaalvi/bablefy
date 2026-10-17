@@ -47,9 +47,9 @@ export const Route = createFileRoute("/_authenticated/glossaries")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Glossaries & Memory · Lokalize Enterprise" },
+      { title: "Glossaries & Memory · Bablefy Enterprise" },
       { name: "description", content: "Termbase entries and translation memory statistics." },
-      { property: "og:title", content: "Glossaries & Memory · Lokalize Enterprise" },
+      { property: "og:title", content: "Glossaries & Memory · Bablefy Enterprise" },
       {
         property: "og:description",
         content: "Termbase entries and translation memory statistics.",

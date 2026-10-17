@@ -56,12 +56,12 @@ export const Route = createFileRoute("/_authenticated/strings")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Strings Matrix · Lokalize Enterprise" },
+      { title: "Strings Matrix · Bablefy Enterprise" },
       {
         name: "description",
         content: "Translation grid with per-language status, AI translate and approvals.",
       },
-      { property: "og:title", content: "Strings Matrix · Lokalize Enterprise" },
+      { property: "og:title", content: "Strings Matrix · Bablefy Enterprise" },
       {
         property: "og:description",
         content: "Translation grid with per-language status, AI translate and approvals.",

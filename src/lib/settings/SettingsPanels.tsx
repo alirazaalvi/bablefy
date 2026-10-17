@@ -157,7 +157,7 @@ export function OrganizationSection() {
         >
           <Pill>{org.data?.region}</Pill>
         </Row>
-        <Row title="Plan" hint="Plan changes are handled by Lokalize.">
+        <Row title="Plan" hint="Plan changes are handled by Bablefy.">
           <Pill>{org.data?.plan}</Pill>
         </Row>
         {can(["owner"]) && (
@@ -334,7 +334,7 @@ export function SsoSection() {
         ) : !enterprise ? (
           <Row
             title="Single sign-on requires the Enterprise plan"
-            hint="Contact Lokalize to upgrade this organization."
+            hint="Contact Bablefy to upgrade this organization."
           />
         ) : (
           <form

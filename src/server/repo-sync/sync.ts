@@ -189,7 +189,7 @@ async function push(
   const branchName = `lokalize/translations-${now.toISOString().replace(/[-:T]/g, "").slice(0, 14)}`;
   const pr = await provider.openPullRequest({
     branchName,
-    title: "Update translations from Lokalize",
+    title: "Update translations from Bablefy",
     body: `Approved translations for ${files.length} locale file(s).`,
     files,
   });

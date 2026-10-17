@@ -13,8 +13,8 @@ export const Route = createFileRoute("/accept-invite")({
     typeof search["token"] === "string" ? { token: search["token"] } : {},
   head: () => ({
     meta: [
-      { title: "Accept invitation · Lokalize Enterprise" },
-      { name: "description", content: "Join an organization on Lokalize Enterprise." },
+      { title: "Accept invitation · Bablefy Enterprise" },
+      { name: "description", content: "Join an organization on Bablefy Enterprise." },
     ],
   }),
   component: AcceptInvitePage,
@@ -31,7 +31,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             <Globe2 className="size-5" />
           </span>
           <div className="font-semibold">
-            Lokalize{" "}
+            Bablefy{" "}
             <span className="block text-xs font-normal text-muted-foreground">Enterprise</span>
           </div>
         </div>

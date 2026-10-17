@@ -285,7 +285,7 @@ export function buildOpenApi(routes: Route[]) {
   }
   return {
     openapi: "3.1.0",
-    info: { title: "Lokalize API", version: "1.0.0" },
+    info: { title: "Bablefy API", version: "1.0.0" },
     servers: [{ url: "/api/public/v1" }],
     components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
     security: [{ bearer: [] }],

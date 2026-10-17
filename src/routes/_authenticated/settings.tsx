@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/settings")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "Settings · Lokalize Enterprise" },
+      { title: "Settings · Bablefy Enterprise" },
       { name: "description", content: "Tenant preferences, data residency and security controls." },
-      { property: "og:title", content: "Settings · Lokalize Enterprise" },
+      { property: "og:title", content: "Settings · Bablefy Enterprise" },
       {
         property: "og:description",
         content: "Tenant preferences, data residency and security controls.",
