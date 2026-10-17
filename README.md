@@ -59,8 +59,10 @@ Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (ever
 
 1. `bunx wrangler login`
 2. Set the secrets listed in `.dev.vars.example` (`bunx wrangler secret put SUPABASE_SERVICE_ROLE_KEY`, and so on). `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are public and can be plain vars. The `VITE_SUPABASE_*` values are inlined at build time, so have them in `.env` or the CI environment when you build.
-3. Apply `drizzle/migrations/*.sql` to the Supabase project in order.
-4. `bun run cf:deploy`. To try it locally first: copy `.dev.vars.example` to `.dev.vars`, fill it in and run `bun run cf:dev`.
+3. Apply the migrations: `DATABASE_URL=<direct connection string> bun run db:migrate`. It records applied files in `public.schema_migrations`, so it is safe to re-run. If your hosted project already has the original schema, first run it once with `BASELINE=0000_migration.sql` to mark that file as applied without running it.
+4. `bun run cf:preflight` checks the build env and Worker secrets, then `bun run cf:deploy`. To try it locally first: copy `.dev.vars.example` to `.dev.vars`, fill it in and run `bun run cf:dev`.
+
+`.github/workflows/deploy.yml` does the same from CI (manual trigger; needs the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL`, `VITE_SUPABASE_*`).
 
 Cron and the REST API run in the same worker, so one deploy covers the app, `/api/public/v1/*`, the webhook delivery and job workers. Cloudflare's free plan limits CPU time per request; the job endpoints process bounded batches for this reason (ADR-0003).
 
