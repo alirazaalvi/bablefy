@@ -58,7 +58,7 @@ Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (ever
 
 ## Deploying to Cloudflare Workers
 
-`vite build` emits a Cloudflare Worker (`.output/server`, Nitro `cloudflare-module` preset, `nodejs_compat`) plus static assets (`.output/public`). Your root `wrangler.json` is merged into the generated one: worker name `lokalize`, a one-minute cron trigger, and a `SELF` service binding. `exports.cloudflare.ts` registers the cron handler, which calls the four scheduler endpoints through that binding, so no external scheduler is needed.
+`vite build` emits a Cloudflare Worker (`.output/server`, Nitro `cloudflare-module` preset, `nodejs_compat`) plus static assets (`.output/public`). Your root `wrangler.json` is merged into the generated one: worker name `bablefy`, a one-minute cron trigger, and a `SELF` service binding. `exports.cloudflare.ts` registers the cron handler, which calls the four scheduler endpoints through that binding, so no external scheduler is needed.
 
 1. `bunx wrangler login`
 2. Set the secrets listed in `.dev.vars.example` (`bunx wrangler secret put DATABASE_URL`, `JWT_SECRET`, `APP_ENCRYPTION_KEY`, `LOVABLE_CRON_SECRET`, and so on). Nothing needs to be set at build time.
