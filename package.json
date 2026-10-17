@@ -16,6 +16,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:frontend": "vitest run src/components src/hooks src/routes src/test/ui src/test/a11y src/test/app-routing.test.tsx src/lib",
+    "test:backend": "vitest run src/server",
     "test:perf": "vitest run --config vitest.perf.config.ts"
   },
   "overrides": {

@@ -36,6 +36,8 @@ npm run dev
 
 ```sh
 bun run test        # unit, component, server logic and database tests (needs a local PostgreSQL install, e.g. brew install postgresql@14; DB suites skip without it)
+bun run test:frontend  # components, hooks, routes and src/lib client logic
+bun run test:backend   # src/server logic (AI, REST, webhooks, jobs, auth, ...)
 bun run test:perf   # performance targets at 1M translations (several minutes)
 bun run lint
 ```
