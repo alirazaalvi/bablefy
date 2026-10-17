@@ -17,7 +17,7 @@ import {
 } from "@/lib/projects/ProjectPanels";
 import { errorMessage } from "@/lib/errors";
 
-export const Route = createFileRoute("/_authenticated/projects/$projectId")({
+export const Route = createFileRoute("/_authenticated/projects_/$projectId")({
   head: () => ({
     meta: [
       { title: "Project · Bablefy Enterprise" },

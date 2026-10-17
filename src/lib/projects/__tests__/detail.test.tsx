@@ -33,7 +33,7 @@ vi.mock("@/lib/tenant", async (orig) => ({
   }),
 }));
 
-import { Route } from "@/routes/_authenticated/projects.$projectId";
+import { Route } from "@/routes/_authenticated/projects_.$projectId";
 const Detail = (Route as unknown as { options: { component: React.ComponentType } }).options
   .component;
 const renderPage = () =>

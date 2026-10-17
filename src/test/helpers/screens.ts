@@ -4,7 +4,7 @@ export const SCREENS = [
   { name: "Projects", load: () => import("@/routes/_authenticated/projects"), heading: "Projects" },
   {
     name: "Project detail",
-    load: () => import("@/routes/_authenticated/projects.$projectId"),
+    load: () => import("@/routes/_authenticated/projects_.$projectId"),
     heading: "mobile-app",
   },
   { name: "Strings", load: () => import("@/routes/_authenticated/strings"), heading: "Strings" },

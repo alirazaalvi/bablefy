@@ -34,3 +34,6 @@ dist-ssr
 supabase/.temp
 
 bun.lockb
+e2e/.runtime.json
+test-results/
+playwright-report/

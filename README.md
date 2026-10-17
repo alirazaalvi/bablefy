@@ -69,6 +69,15 @@ Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (ever
 
 Cron and the REST API run in the same worker, so one deploy covers the app, `/api/public/v1/*`, the webhook delivery and job workers. Cloudflare's free plan limits CPU time per request; the job endpoints process bounded batches for this reason (ADR-0003).
 
+## End-to-end tests (Playwright)
+
+`bun run test:e2e` drives the real app in a browser: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, and cross-tenant isolation.
+
+- `e2e/serve.mjs` is started by Playwright. It boots a throwaway local Postgres (needs PostgreSQL 14+ binaries; set `PG_BIN` if they are not in a standard location), applies the bootstrap and every migration, runs a tiny mailbox that captures outgoing emails (so tests can follow invitation and reset links), and starts `vite dev` pointed at them. Everything is deleted afterwards.
+- The app uses a Node-only `pg` driver for this (`DATABASE_DRIVER=pg`, development builds only); production builds always use the Neon driver.
+- First run: `bunx playwright install chromium`. To use an installed Chrome instead, run with `PW_CHANNEL=chrome`.
+- Tests create their own users and organizations with unique emails, so they run in parallel and can be re-run freely. `bun run test:e2e:ui` opens Playwright's UI mode; failures keep a trace and screenshot under `test-results/`.
+
 ## REST API
 
 Everything the app does against the database is also available over HTTP at `/api/public/v1/*` (one stateless route, so it deploys as a serverless function). The route table lives in `src/server/rest/routes.ts`; `GET /api/public/v1/openapi.json` describes it.

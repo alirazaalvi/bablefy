@@ -9,7 +9,14 @@ export function getRunner(): Runner {
   if (!runner) {
     const url = process.env["DATABASE_URL"];
     if (!url) throw new Error("DATABASE_URL is not set");
-    runner = createNeonRunner(url);
+    // Local development and end-to-end tests run on Node against a plain Postgres (TCP). The branch is removed
+    // from production builds, so the Worker bundle never contains the `pg` driver.
+    if (import.meta.env.DEV && process.env["DATABASE_DRIVER"] === "pg") {
+      runner = {
+        run: async (identity, statements) =>
+          (await import("./pg-dev")).getPoolRunner(url).run(identity, statements),
+      };
+    } else runner = createNeonRunner(url);
   }
   return runner;
 }
