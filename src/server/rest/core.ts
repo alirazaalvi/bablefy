@@ -21,6 +21,8 @@ export interface RestDeps {
   /** Verifies a Supabase access token and returns a client acting as that user, or null. */
   verifyUser(token: string): Promise<{ userId: string; db: Db } | null>;
   authenticateKey(request: Request): Promise<ApiPrincipal>;
+  /** When set, requests without an API key act as this user (authentication is disabled). */
+  defaultUser?: () => { userId: string; db: Db };
 }
 
 export class HttpError extends Error {
@@ -164,6 +166,7 @@ async function authenticate(request: Request, deps: RestDeps): Promise<Actor> {
     const principal = await deps.authenticateKey(request);
     return { kind: "key", principal, db: deps.admin };
   }
+  if (deps.defaultUser) return { kind: "user", ...deps.defaultUser() };
   const token = /^Bearer (.+)$/.exec(auth)?.[1];
   if (!token) throw new ApiAuthError(401, "Missing bearer token");
   const user = await deps.verifyUser(token);

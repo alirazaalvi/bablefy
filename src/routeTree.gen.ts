@@ -20,6 +20,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedStringsRouteImport } from './routes/_authenticated/strings'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedWorkflowsRouteImport } from './routes/_authenticated/workflows'
+import { Route as ApiDbRouteImport } from './routes/api/db'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects.$projectId'
 import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
@@ -83,6 +84,11 @@ const AuthenticatedWorkflowsRoute = AuthenticatedWorkflowsRouteImport.update({
   path: '/workflows',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiDbRoute = ApiDbRouteImport.update({
+  id: '/api/db',
+  path: '/api/db',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedProjectsProjectIdRoute =
   AuthenticatedProjectsProjectIdRouteImport.update({
     id: '/$projectId',
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
+  '/api/db': typeof ApiDbRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
   '/workflows': typeof AuthenticatedWorkflowsRoute
+  '/api/db': typeof ApiDbRoute
   '/': typeof AuthenticatedIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/_authenticated/strings': typeof AuthenticatedStringsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/workflows': typeof AuthenticatedWorkflowsRoute
+  '/api/db': typeof ApiDbRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
     | '/strings'
     | '/team'
     | '/workflows'
+    | '/api/db'
     | '/projects/$projectId'
     | '/api/ai/translate'
     | '/api/public/hooks/repo-push'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/strings'
     | '/team'
     | '/workflows'
+    | '/api/db'
     | '/'
     | '/projects/$projectId'
     | '/api/ai/translate'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/_authenticated/strings'
     | '/_authenticated/team'
     | '/_authenticated/workflows'
+    | '/api/db'
     | '/_authenticated/'
     | '/_authenticated/projects/$projectId'
     | '/api/ai/translate'
@@ -258,6 +270,7 @@ export interface RootRouteChildren {
   AcceptInviteRoute: typeof AcceptInviteRoute
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiDbRoute: typeof ApiDbRoute
   ApiAiTranslateRoute: typeof ApiAiTranslateRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
@@ -345,6 +358,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/workflows'
       preLoaderRoute: typeof AuthenticatedWorkflowsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/db': {
+      id: '/api/db'
+      path: '/api/db'
+      fullPath: '/api/db'
+      preLoaderRoute: typeof ApiDbRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/projects/$projectId': {
       id: '/_authenticated/projects/$projectId'
@@ -446,6 +466,7 @@ const rootRouteChildren: RootRouteChildren = {
   AcceptInviteRoute: AcceptInviteRoute,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiDbRoute: ApiDbRoute,
   ApiAiTranslateRoute: ApiAiTranslateRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,

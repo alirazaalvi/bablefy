@@ -33,6 +33,8 @@ async function open(url: string, setup: string[], params: unknown[][] = []): Pro
 }
 
 export interface Db {
+  /** Connection string of this suite's private database. */
+  readonly url: string;
   /** Superuser connection (bypasses RLS). */
   admin: Session;
   /** Create an auth user and return its id. */
@@ -85,6 +87,9 @@ export function useDb(): Db {
     return session;
   };
   const db: Db = {
+    get url() {
+      return url;
+    },
     get admin() {
       return admin;
     },

@@ -1,0 +1,83 @@
+import { z } from "zod";
+import type { Database } from "./runner";
+import type { DbRequest, DbResult, Identity } from "./types";
+
+const filter = z.object({
+  col: z.string().max(100),
+  op: z.string().max(20),
+  val: z.unknown(),
+  not: z.boolean().optional(),
+});
+const query = z.object({
+  kind: z.literal("query"),
+  table: z.string().max(100),
+  op: z.enum(["select", "insert", "update", "delete", "upsert"]),
+  select: z.string().max(2000).optional(),
+  filters: z.array(filter).max(50).optional(),
+  order: z
+    .array(
+      z.object({
+        col: z.string().max(100),
+        ascending: z.boolean(),
+        nullsFirst: z.boolean().optional(),
+      }),
+    )
+    .max(10)
+    .optional(),
+  limit: z.number().int().min(0).max(10000).optional(),
+  offset: z.number().int().min(0).optional(),
+  payload: z
+    .union([
+      z.record(z.string(), z.unknown()),
+      z.array(z.record(z.string(), z.unknown())).max(20000),
+    ])
+    .optional(),
+  onConflict: z.string().max(200).optional(),
+  ignoreDuplicates: z.boolean().optional(),
+  returning: z.boolean().optional(),
+});
+const rpc = z.object({
+  kind: z.literal("rpc"),
+  name: z.string().max(100),
+  args: z.record(z.string(), z.unknown()).optional(),
+});
+const body = z.union([query, rpc, z.object({ kind: z.literal("session") })]);
+
+const MAX_BODY = 12 * 1024 * 1024;
+const json = (status: number, payload: unknown) =>
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+
+export interface DbHttpDeps {
+  database: Database;
+  identity: () => Identity & { sub: string; email: string };
+}
+
+/**
+ * POST /api/db — the browser's data channel. It runs the request as the configured identity under RLS.
+ * The custom header plus JSON content type make it impossible to call from another site without a CORS preflight.
+ */
+export async function handleDb(request: Request, deps: DbHttpDeps): Promise<Response> {
+  if (request.method !== "POST") return json(405, { error: "Method not allowed" });
+  if (
+    request.headers.get("x-lokalize-client") !== "1" ||
+    !request.headers.get("content-type")?.includes("application/json")
+  )
+    return json(400, { error: "Invalid request" });
+  const text = await request.text();
+  if (text.length > MAX_BODY) return json(413, { error: "Request body is too large" });
+  let parsed: z.infer<typeof body>;
+  try {
+    parsed = body.parse(JSON.parse(text));
+  } catch {
+    return json(400, { error: "Invalid request" });
+  }
+  const who = deps.identity();
+  if (parsed.kind === "session") {
+    const r: DbResult = { data: { id: who.sub, email: who.email }, error: null };
+    return json(200, r);
+  }
+  return json(200, await deps.database.execute(who, parsed as DbRequest));
+}
