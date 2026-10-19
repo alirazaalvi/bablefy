@@ -20,7 +20,12 @@ import { DataState } from "@/components/tms/DataState";
 import { PageHeader, Pill, STATUS_META, Tokenized, type Status } from "@/components/tms/status";
 import { AddKeyDialog } from "@/components/tms/editor/AddKeyDialog";
 import { KeyEditor } from "@/components/tms/editor/KeyEditor";
-import { BulkDialog, ExportDialog, ImportDialog } from "@/components/tms/editor/FileDialogs";
+import {
+  BulkDialog,
+  ExportDialog,
+  ImportDialog,
+  PreTranslateDialog,
+} from "@/components/tms/editor/FileDialogs";
 import { tenantKey, useTenant } from "@/lib/tenant";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -114,7 +119,7 @@ function StringsPage() {
   const [tag, setTag] = useState<string | null>(null);
   const [open, setOpen] = useState<{ id: string; locale?: string } | null>(null);
   const [dialog, setDialog] = useState<
-    null | "add" | "import" | "export" | "ai" | "submit" | "approve"
+    null | "add" | "import" | "export" | "pretranslate" | "ai" | "submit" | "approve"
   >(null);
   const [bulk, setBulk] = useState<{
     count: number | null;
@@ -351,6 +356,16 @@ function StringsPage() {
                 className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
               >
                 <Download className="size-3.5" /> Export
+              </Button>
+            )}
+            {hasPermission("translations.edit") && pid && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDialog("pretranslate")}
+                className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
+              >
+                Pre-translate
               </Button>
             )}
             {hasPermission("translations.edit") && pid && (
@@ -684,6 +699,14 @@ function StringsPage() {
             locales={[sourceLocale, ...allTargets]}
             format={project!.format as FileFormat}
             onImported={refresh}
+          />
+          <PreTranslateDialog
+            open={dialog === "pretranslate"}
+            onOpenChange={(o) => !o && setDialog(null)}
+            projectId={pid}
+            env={env}
+            locales={allTargets}
+            onDone={refresh}
           />
           <ExportDialog
             open={dialog === "export"}

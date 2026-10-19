@@ -1,4 +1,8 @@
 import { android } from "./android";
+import { arb } from "./arb";
+import { csv } from "./csv";
+import { properties } from "./properties";
+import { resx } from "./resx";
 import { ios } from "./ios";
 import { json } from "./json";
 import { po } from "./po";
@@ -15,6 +19,10 @@ export const ADAPTERS: Record<FileFormat, FormatAdapter> = {
   po,
   android_xml: android,
   ios_strings: ios,
+  properties,
+  arb,
+  csv,
+  resx,
 };
 
 export function getAdapter(format: string): FormatAdapter {

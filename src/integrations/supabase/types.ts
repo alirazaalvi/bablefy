@@ -159,6 +159,67 @@ export type Database = {
           },
         ];
       };
+      distributions: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          environment: Database["public"]["Enums"]["environment"];
+          id: string;
+          include_unapproved: boolean;
+          last_used_at: string | null;
+          name: string;
+          org_id: string;
+          prefix: string;
+          project_id: string;
+          revoked_at: string | null;
+          token_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          environment?: Database["public"]["Enums"]["environment"];
+          id?: string;
+          include_unapproved?: boolean;
+          last_used_at?: string | null;
+          name: string;
+          org_id: string;
+          prefix: string;
+          project_id: string;
+          revoked_at?: string | null;
+          token_hash: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          environment?: Database["public"]["Enums"]["environment"];
+          id?: string;
+          include_unapproved?: boolean;
+          last_used_at?: string | null;
+          name?: string;
+          org_id?: string;
+          prefix?: string;
+          project_id?: string;
+          revoked_at?: string | null;
+          token_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "distributions_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "distributions_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       glossary_term_translations: {
         Row: {
           locale: string;
@@ -619,6 +680,42 @@ export type Database = {
           },
         ];
       };
+      onboarding_nudges: {
+        Row: {
+          created_at: string;
+          id: string;
+          kind: string;
+          org_id: string;
+          sent_by: string | null;
+          sent_to: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          kind: string;
+          org_id: string;
+          sent_by?: string | null;
+          sent_to: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          org_id?: string;
+          sent_by?: string | null;
+          sent_to?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_nudges_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       organization_members: {
         Row: {
           created_at: string;
@@ -664,6 +761,8 @@ export type Database = {
           plan: string;
           region: string;
           restrict_language_pairs: boolean;
+          suspended_at: string | null;
+          suspended_reason: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -674,6 +773,8 @@ export type Database = {
           plan?: string;
           region?: string;
           restrict_language_pairs?: boolean;
+          suspended_at?: string | null;
+          suspended_reason?: string | null;
         };
         Update: {
           created_at?: string;
@@ -683,6 +784,8 @@ export type Database = {
           plan?: string;
           region?: string;
           restrict_language_pairs?: boolean;
+          suspended_at?: string | null;
+          suspended_reason?: string | null;
         };
         Relationships: [];
       };
@@ -721,6 +824,62 @@ export type Database = {
           mt_credits?: number;
           plan?: string;
           projects?: number;
+        };
+        Relationships: [];
+      };
+      platform_admins: {
+        Row: {
+          created_at: string;
+          granted_by: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          granted_by?: string | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          granted_by?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      platform_audit_log: {
+        Row: {
+          action: string;
+          actor_email: string | null;
+          actor_id: string | null;
+          created_at: string;
+          id: string;
+          seq: number;
+          summary: NonNullable<Json>;
+          target_id: string | null;
+          target_type: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_email?: string | null;
+          actor_id?: string | null;
+          created_at?: string;
+          id?: string;
+          seq?: never;
+          summary?: NonNullable<Json>;
+          target_id?: string | null;
+          target_type: string;
+        };
+        Update: {
+          action?: string;
+          actor_email?: string | null;
+          actor_id?: string | null;
+          created_at?: string;
+          id?: string;
+          seq?: never;
+          summary?: NonNullable<Json>;
+          target_id?: string | null;
+          target_type?: string;
         };
         Relationships: [];
       };
@@ -1036,6 +1195,145 @@ export type Database = {
             columns: ["org_id"];
             isOneToOne: true;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      task_assignees: {
+        Row: {
+          org_id: string;
+          task_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          org_id: string;
+          task_id: string;
+          user_id: string;
+        };
+        Update: {
+          org_id?: string;
+          task_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "task_assignees_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_assignees_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      task_items: {
+        Row: {
+          org_id: string;
+          task_id: string;
+          translation_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          org_id: string;
+          task_id: string;
+          translation_id: string;
+        };
+        Update: {
+          org_id?: string;
+          task_id?: string;
+          translation_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "task_items_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_items_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "task_items_translation_id_fkey";
+            columns: ["translation_id"];
+            isOneToOne: false;
+            referencedRelation: "translations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tasks: {
+        Row: {
+          closed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          description: string;
+          due_date: string | null;
+          environment: Database["public"]["Enums"]["environment"];
+          id: string;
+          kind: string;
+          locale: string;
+          org_id: string;
+          project_id: string;
+          status: string;
+          title: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          closed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          due_date?: string | null;
+          environment?: Database["public"]["Enums"]["environment"];
+          id?: string;
+          kind: string;
+          locale: string;
+          org_id: string;
+          project_id: string;
+          status?: string;
+          title: string;
+        };
+        Update: {
+          closed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          description?: string;
+          due_date?: string | null;
+          environment?: Database["public"]["Enums"]["environment"];
+          id?: string;
+          kind?: string;
+          locale?: string;
+          org_id?: string;
+          project_id?: string;
+          status?: string;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tasks_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
             referencedColumns: ["id"];
           },
         ];
@@ -1681,6 +1979,69 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: string };
       add_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
+      admin_audit: { Args: { _limit?: number; _offset?: number }; Returns: Json };
+      admin_delete_org: {
+        Args: { _actor: string; _confirm: string; _org: string };
+        Returns: undefined;
+      };
+      admin_delete_user: {
+        Args: { _actor: string; _confirm: string; _user: string };
+        Returns: undefined;
+      };
+      admin_disable_user: {
+        Args: { _actor: string; _reason: string; _user: string };
+        Returns: undefined;
+      };
+      admin_enable_user: { Args: { _actor: string; _user: string }; Returns: undefined };
+      admin_is_platform_admin: { Args: { _user: string }; Returns: boolean };
+      admin_issues: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_tenants: {
+        Args: { _limit?: number; _offset?: number; _plan?: string; _q?: string; _status?: string };
+        Returns: Json;
+      };
+      admin_list_users: {
+        Args: { _limit?: number; _offset?: number; _q?: string; _status?: string };
+        Returns: Json;
+      };
+      admin_onboarding: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_onboarding_steps: { Args: { _org: string }; Returns: Json };
+      admin_org_summary: { Args: { _org: string }; Returns: Json };
+      admin_overview: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_record_nudge: {
+        Args: { _actor: string; _kind: string; _org: string; _sent_to: string };
+        Returns: undefined;
+      };
+      admin_remove_member: {
+        Args: { _actor: string; _org: string; _user: string };
+        Returns: undefined;
+      };
+      admin_resolve_issue: {
+        Args: { _action: string; _actor: string; _id: string; _type: string };
+        Returns: undefined;
+      };
+      admin_revoke_sessions: { Args: { _actor: string; _user: string }; Returns: undefined };
+      admin_set_member: {
+        Args: {
+          _actor: string;
+          _email: string;
+          _org: string;
+          _role: Database["public"]["Enums"]["org_role"];
+        };
+        Returns: undefined;
+      };
+      admin_set_plan: { Args: { _actor: string; _org: string; _plan: string }; Returns: undefined };
+      admin_set_plan_limits: {
+        Args: { _actor: string; _members: number; _mt: number; _plan: string; _projects: number };
+        Returns: undefined;
+      };
+      admin_suspend_org: {
+        Args: { _actor: string; _org: string; _reason: string };
+        Returns: undefined;
+      };
+      admin_tenant_detail: { Args: { _org: string }; Returns: Json };
+      admin_unsuspend_org: { Args: { _actor: string; _org: string }; Returns: undefined };
+      admin_user_detail: { Args: { _user: string }; Returns: Json };
+      admin_user_row: { Args: { _user: string }; Returns: Json };
       advance_run_step: {
         Args: { _counts: Json; _error: string; _position: number; _run: string; _status: string };
         Returns: undefined;
@@ -1779,6 +2140,15 @@ export type Database = {
         Returns: undefined;
       };
       create_api_key: { Args: { _name: string; _org: string; _scopes: string[] }; Returns: Json };
+      create_distribution: {
+        Args: {
+          _env: Database["public"]["Enums"]["environment"];
+          _include_unapproved?: boolean;
+          _name: string;
+          _project: string;
+        };
+        Returns: Json;
+      };
       create_invitation: {
         Args: { _email: string; _org: string; _role: Database["public"]["Enums"]["org_role"] };
         Returns: Json;
@@ -1797,6 +2167,20 @@ export type Database = {
       };
       create_run: {
         Args: { _by: string; _retry_of: string; _trigger: string; _workflow: string };
+        Returns: string;
+      };
+      create_task: {
+        Args: {
+          _assignees: string[];
+          _description: string;
+          _due: string;
+          _env: Database["public"]["Enums"]["environment"];
+          _key_ids?: string[];
+          _kind: string;
+          _locale: string;
+          _project: string;
+          _title: string;
+        };
         Returns: string;
       };
       create_webhook: { Args: { _events: string[]; _org: string; _url: string }; Returns: Json };
@@ -1857,6 +2241,20 @@ export type Database = {
       };
       delete_organization: { Args: { _confirm: string; _org: string }; Returns: undefined };
       delete_project: { Args: { _confirm: string; _id: string }; Returns: undefined };
+      distribution_by_token: {
+        Args: { _token: string };
+        Returns: {
+          environment: Database["public"]["Enums"]["environment"];
+          id: string;
+          include_unapproved: boolean;
+          locales: string[];
+          org_id: string;
+          project_id: string;
+          project_name: string;
+          source_locale: string;
+          version: string;
+        }[];
+      };
       enqueue_job: {
         Args: { _kind: string; _org: string; _payload?: Json; _project: string };
         Returns: string;
@@ -1944,7 +2342,25 @@ export type Database = {
           user_id: string;
         }[];
       };
+      list_tasks: {
+        Args: { _mine?: boolean; _org: string; _project?: string; _status?: string };
+        Returns: {
+          assignees: Json;
+          created_at: string;
+          done: number;
+          due_date: string;
+          id: string;
+          kind: string;
+          locale: string;
+          project_id: string;
+          project_name: string;
+          status: string;
+          title: string;
+          total: number;
+        }[];
+      };
       mark_notifications_read: { Args: { _ids?: string[] }; Returns: undefined };
+      my_org_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       new_token: { Args: Record<PropertyKey, never>; Returns: string };
       notify: {
         Args: {
@@ -1960,12 +2376,27 @@ export type Database = {
       };
       password_signin_allowed: { Args: { _email: string }; Returns: boolean };
       period_start: { Args: Record<PropertyKey, never>; Returns: string };
+      placeholder_signature: { Args: { _text: string }; Returns: string };
       placeholder_tokens: {
         Args: { _text: string };
         Returns: {
           n: number;
           token: string;
         }[];
+      };
+      platform_audit: {
+        Args: { _action: string; _actor: string; _summary?: Json; _target: string; _type: string };
+        Returns: undefined;
+      };
+      pre_translate_from_tm: {
+        Args: {
+          _env?: Database["public"]["Enums"]["environment"];
+          _limit?: number;
+          _locales?: string[];
+          _project: string;
+          _threshold?: number;
+        };
+        Returns: Json;
       };
       preview_invitation: {
         Args: { _token: string };
@@ -2071,6 +2502,7 @@ export type Database = {
         };
       };
       revoke_api_key: { Args: { _id: string }; Returns: undefined };
+      revoke_distribution: { Args: { _id: string }; Returns: undefined };
       revoke_invitation: { Args: { _id: string }; Returns: undefined };
       safe_uuid: { Args: { _t: string }; Returns: string };
       save_translation: {
@@ -2119,6 +2551,7 @@ export type Database = {
       };
       seed_default_workflow: { Args: { _project: string }; Returns: undefined };
       seed_org_permissions: { Args: { _org: string }; Returns: undefined };
+      set_task_status: { Args: { _status: string; _task: string }; Returns: undefined };
       sso_lookup: {
         Args: { _email: string };
         Returns: {
@@ -2155,6 +2588,11 @@ export type Database = {
         };
         Returns: undefined;
       };
+      task_detail: { Args: { _task: string }; Returns: Json };
+      task_item_done: {
+        Args: { _kind: string; _status: Database["public"]["Enums"]["translation_status"] };
+        Returns: boolean;
+      };
       tm_lookup: {
         Args: {
           _limit?: number;
@@ -2182,6 +2620,16 @@ export type Database = {
       };
       touch_last_active: { Args: { _org: string }; Returns: undefined };
       transfer_ownership: { Args: { _org: string; _to: string }; Returns: undefined };
+      update_task: {
+        Args: {
+          _assignees: string[];
+          _description: string;
+          _due: string;
+          _task: string;
+          _title: string;
+        };
+        Returns: undefined;
+      };
       usage_summary: {
         Args: { _org: string };
         Returns: {

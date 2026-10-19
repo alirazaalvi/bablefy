@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { CliError, parseArgs, UsageError } from "./args.mjs";
-import { init, projects, pull, push } from "./commands.mjs";
+import { init, pretranslate, projects, pull, push } from "./commands.mjs";
 import { loadConfig, resolveSettings } from "./config.mjs";
 
 const VERSION = JSON.parse(
@@ -14,14 +14,15 @@ Usage: bablefy <command> [options]
 Commands
   init        Write bablefy.json for a project         (--project <id> [--files "locales/{locale}.json"])
   projects    List the projects the API key can see
-  pull        Download translated files                 ([--locale es,de] [--all] [--include-source] [--dry-run])
+  pull        Download translated files                 ([--locale es,de] [--all] [--include-source] [--pseudo] [--dry-run])
+  pretranslate  Fill untranslated strings from translation memory ([--threshold 90] [--locale es])
   push        Upload the source file                    ([--overwrite] [--translations] [--locale es] [--dry-run])
 
 Options
   --project <id>     Project id (or BABLEFY_PROJECT)
   --env <name>       production (default), staging or dev
   --files <pattern>  Where files live, e.g. "locales/{locale}.json"
-  --format <name>    json, yaml, xliff, po, android_xml, ios_strings (default: the project's)
+  --format <name>    json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx (default: the project's)
   --api-url <url>    API base URL (or BABLEFY_API_URL)
   --key <key>        API key (prefer BABLEFY_API_KEY)
   --strict           push: exit 1 when any entry is invalid
@@ -35,7 +36,7 @@ pull writes approved translations only (--all adds drafts). push creates keys fr
 translations as drafts; nothing is ever approved by the CLI.
 `;
 
-const COMMANDS = { init, projects, pull, push };
+const COMMANDS = { init, pretranslate, projects, pull, push };
 
 /** Runs the CLI; returns the process exit code. `io` is injectable for tests. */
 export async function main(argv, io) {

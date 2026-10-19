@@ -26,12 +26,13 @@ npx bablefy --help          # or install: npm i -g bablefy   (once published)
 
 ## Commands
 
-| Command                                                                            | What it does                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bablefy projects [--json]`                                                        | Lists the projects the key can see (with ids).                                                                                                                                                                           |
-| `bablefy init --project <id> [--files <pattern>] [--env production] [--force]`     | Writes `bablefy.json` from the project's format and locales.                                                                                                                                                             |
-| `bablefy pull [--locale es,de] [--all] [--include-source] [--dry-run]`             | Writes one file per target locale. Only **approved** translations unless `--all`. Files that would not change are left alone; locales with nothing to write are skipped.                                                 |
-| `bablefy push [--overwrite] [--translations] [--locale es] [--dry-run] [--strict]` | Uploads the source-locale file. `--translations` (or `--locale`) also uploads existing target files. `--overwrite` replaces changed values; the default keeps existing ones. `--strict` exits 1 if any entry is invalid. |
+| Command                                                                            | What it does                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bablefy projects [--json]`                                                        | Lists the projects the key can see (with ids).                                                                                                                                                                                                                                |
+| `bablefy init --project <id> [--files <pattern>] [--env production] [--force]`     | Writes `bablefy.json` from the project's format and locales.                                                                                                                                                                                                                  |
+| `bablefy pull [--locale es,de] [--all] [--include-source] [--pseudo] [--dry-run]`  | Writes one file per target locale. Only **approved** translations unless `--all`. Files that would not change are left alone; locales with nothing to write are skipped. `--pseudo` writes the source strings pseudo-localized (accented, longer) as `en-XA` to test layouts. |
+| `bablefy push [--overwrite] [--translations] [--locale es] [--dry-run] [--strict]` | Uploads the source-locale file. `--translations` (or `--locale`) also uploads existing target files. `--overwrite` replaces changed values; the default keeps existing ones. `--strict` exits 1 if any entry is invalid.                                                      |
+| `bablefy pretranslate [--threshold 90] [--locale es]`                              | Fills untranslated strings from your translation memory (default: exact matches only) as drafts; placeholders are checked.                                                                                                                                                    |
 
 ## Configuration (`bablefy.json`)
 
@@ -47,7 +48,7 @@ npx bablefy --help          # or install: npm i -g bablefy   (once published)
 
 Precedence is flags, then environment (`BABLEFY_API_KEY`, `BABLEFY_API_URL`, `BABLEFY_PROJECT`), then the file. `files` must contain `{locale}` and stay inside the project directory. The default API URL is `https://bablefy.aliraza432.workers.dev`; set `apiUrl` or `BABLEFY_API_URL` to use another deployment.
 
-Formats: `json`, `yaml`, `xliff`, `po`, `android_xml`, `ios_strings` (the project's format by default).
+Formats: `json`, `yaml`, `xliff`, `po`, `android_xml`, `ios_strings`, `properties`, `arb`, `csv`, `resx` (the project's format by default).
 
 ## Safety
 

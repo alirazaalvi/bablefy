@@ -7,7 +7,18 @@ const uuid = z.string().uuid();
 const locale = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "Invalid locale code");
 const env = z.enum(["production", "staging", "dev"]);
 const role = z.enum(["owner", "admin", "manager", "translator", "reviewer", "viewer"]);
-const FORMATS = ["json", "yaml", "xliff", "po", "android_xml", "ios_strings"] as const;
+const FORMATS = [
+  "json",
+  "yaml",
+  "xliff",
+  "po",
+  "android_xml",
+  "ios_strings",
+  "properties",
+  "arb",
+  "csv",
+  "resx",
+] as const;
 
 const envParam = (ctx: Ctx) => {
   const r = env.safeParse(ctx.query.get("environment") ?? "production");
@@ -481,6 +492,27 @@ export const routes: Route[] = [
   },
   {
     method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/pre-translate",
+    summary: "Fill untranslated strings from translation memory as drafts",
+    key: true,
+    body: z.object({
+      environment: env.default("production"),
+      locales: z.array(locale).max(100).optional(),
+      threshold: z.number().int().min(50).max(100).default(100),
+    }),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const b = ctx.body as { environment: string; locales?: string[]; threshold: number };
+      return rpc(ctx, "pre_translate_from_tm", {
+        _project: p.id,
+        _env: b.environment,
+        _threshold: b.threshold,
+        ...(b.locales?.length ? { _locales: b.locales } : {}),
+      });
+    },
+  },
+  {
+    method: "POST",
     pattern: "/orgs/:orgId/translations/:translationId/review",
     summary: "Approve or reject a translation",
     body: z.object({
@@ -602,6 +634,7 @@ export const routes: Route[] = [
             locale: l.data,
             format: (fmt as FileFormat | null) ?? undefined,
             includeAll: ctx.query.get("all") === "true",
+            pseudo: ctx.query.get("pseudo") === "true",
           },
         );
       } catch (e) {
@@ -776,6 +809,175 @@ export const routes: Route[] = [
         _run: validId(ctx.params["runId"]!, "run"),
       });
       return created({ id });
+    },
+  },
+
+  // Tasks ---------------------------------------------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/tasks",
+    summary: "List tasks with progress (query: status=open|closed|all, project_id, mine=true)",
+    async run(ctx) {
+      const status = ctx.query.get("status") ?? "open";
+      if (!["open", "closed", "all"].includes(status))
+        throw new HttpError(400, "status must be open, closed or all");
+      const pid = ctx.query.get("project_id");
+      return {
+        tasks: await rpc(ctx, "list_tasks", {
+          _org: ctx.orgId,
+          ...(pid ? { _project: validId(pid, "project") } : {}),
+          _status: status === "all" ? null : status,
+          _mine: ctx.query.get("mine") === "true",
+        }),
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/tasks",
+    summary: "Create a translate or review task over the matching strings",
+    body: z.object({
+      project_id: uuid,
+      environment: env.default("production"),
+      kind: z.enum(["translate", "review"]),
+      locale,
+      title: z.string().min(1).max(120),
+      description: z.string().max(2000).default(""),
+      due_date: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullable()
+        .optional(),
+      assignees: z.array(uuid).max(50).default([]),
+      key_ids: z.array(uuid).max(5000).optional(),
+    }),
+    async run(ctx) {
+      const b = ctx.body as {
+        project_id: string;
+        environment: string;
+        kind: string;
+        locale: string;
+        title: string;
+        description: string;
+        due_date?: string | null;
+        assignees: string[];
+        key_ids?: string[];
+      };
+      const id = await rpc(ctx, "create_task", {
+        _project: b.project_id,
+        _env: b.environment,
+        _kind: b.kind,
+        _locale: b.locale,
+        _title: b.title,
+        _description: b.description,
+        _due: b.due_date ?? null,
+        _assignees: b.assignees,
+        ...(b.key_ids ? { _key_ids: b.key_ids } : {}),
+      });
+      return created({ id });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/tasks/:taskId",
+    summary: "Task detail with its strings and progress",
+    async run(ctx) {
+      return rpc(ctx, "task_detail", { _task: validId(ctx.params["taskId"]!, "task") });
+    },
+  },
+  {
+    method: "PUT",
+    pattern: "/orgs/:orgId/tasks/:taskId",
+    summary: "Edit a task's title, notes, due date and assignees",
+    body: z.object({
+      title: z.string().min(1).max(120),
+      description: z.string().max(2000).default(""),
+      due_date: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullable()
+        .optional(),
+      assignees: z.array(uuid).max(50).default([]),
+    }),
+    async run(ctx) {
+      const b = ctx.body as {
+        title: string;
+        description: string;
+        due_date?: string | null;
+        assignees: string[];
+      };
+      await rpc(ctx, "update_task", {
+        _task: validId(ctx.params["taskId"]!, "task"),
+        _title: b.title,
+        _description: b.description,
+        _due: b.due_date ?? null,
+        _assignees: b.assignees,
+      });
+      return noContent();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/tasks/:taskId/status",
+    summary: "Close or reopen a task",
+    body: z.object({ status: z.enum(["open", "closed"]) }),
+    async run(ctx) {
+      await rpc(ctx, "set_task_status", {
+        _task: validId(ctx.params["taskId"]!, "task"),
+        _status: (ctx.body as { status: string }).status,
+      });
+      return noContent();
+    },
+  },
+
+  // Reports -------------------------------------------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/reports/summary",
+    summary:
+      "Progress in words per language, contributors and daily activity (query: project_id, environment, from, to)",
+    key: true,
+    async run(ctx) {
+      const date = (name: string) => {
+        const v = ctx.query.get(name);
+        if (v === null) return {};
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(v))
+          throw new HttpError(400, `${name} must be a date like 2026-01-31`);
+        return { [name === "from" ? "_from" : "_to"]: v };
+      };
+      const pid = ctx.query.get("project_id");
+      return rpc(ctx, "report_summary", {
+        _org: ctx.orgId,
+        ...(pid ? { _project: validId(pid, "project") } : {}),
+        _env: envParam(ctx),
+        ...date("from"),
+        ...date("to"),
+      });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/reports/cost-estimate",
+    summary:
+      "Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment)",
+    key: true,
+    async run(ctx) {
+      const rate = (name: string) => {
+        const v = ctx.query.get(name);
+        if (v === null) return 0;
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0 || n > 1000)
+          throw new HttpError(400, `${name} must be a number from 0 to 1000`);
+        return n;
+      };
+      const pid = ctx.query.get("project_id");
+      return rpc(ctx, "report_cost_estimate", {
+        _org: ctx.orgId,
+        ...(pid ? { _project: validId(pid, "project") } : {}),
+        _env: envParam(ctx),
+        _rate_translate: rate("rate_translate"),
+        _rate_review: rate("rate_review"),
+      });
     },
   },
 

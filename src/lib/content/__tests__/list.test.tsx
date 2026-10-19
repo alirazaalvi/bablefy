@@ -408,7 +408,7 @@ describe("import and export (CNT-11, CNT-12)", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Language"), { target: { value: "es" } });
     fireEvent.change(within(dialog).getByLabelText("Format"), { target: { value: "xliff" } });
-    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByLabelText(/not approved yet/));
     fireEvent.click(within(dialog).getByRole("button", { name: "Download" }));
     await waitFor(() =>
       expect(exportFileFn).toHaveBeenCalledWith({
@@ -418,6 +418,7 @@ describe("import and export (CNT-11, CNT-12)", () => {
           locale: "es",
           format: "xliff",
           includeAll: true,
+          pseudo: false,
         },
       }),
     );

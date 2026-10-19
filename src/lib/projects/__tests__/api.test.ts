@@ -23,7 +23,7 @@ import {
 describe("projects api", () => {
   beforeEach(() => supabaseMock.reset());
 
-  it("lists the six supported file formats", () => {
+  it("lists the supported file formats", () => {
     expect(FORMAT_OPTIONS.map((f) => f.value)).toEqual([
       "json",
       "yaml",
@@ -31,6 +31,10 @@ describe("projects api", () => {
       "po",
       "android_xml",
       "ios_strings",
+      "properties",
+      "arb",
+      "csv",
+      "resx",
     ]);
   });
 

@@ -10,6 +10,7 @@ import { archiveProject, fetchProject, formatLabel, restoreProject } from "@/lib
 import {
   DangerPanel,
   DetailsPanel,
+  DistributionPanel,
   LocalesPanel,
   PromotePanel,
   RepoSyncPanel,
@@ -92,6 +93,7 @@ function ProjectDetail() {
               <DetailsPanel key={project.id + project.name} project={project} />
               <LocalesPanel project={project} />
               <PromotePanel project={project} />
+              <DistributionPanel project={project} />
               <RepoSyncPanel project={project} />
               <DangerPanel project={project} onGone={() => navigate({ to: "/projects" })} />
             </div>

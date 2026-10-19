@@ -174,4 +174,55 @@ describe.skipIf(!hasDb)("REST import/export with API keys", () => {
     const badLocale = await call(key, "GET", `/projects/${project}/export?locale=%24%24`);
     expect(badLocale.status).toBe(400);
   });
+
+  it("lets a key pre-translate from translation memory and read reports, with write scope only for the former", async () => {
+    const { org, project, key } = await setup();
+    await importFile(key, project, "en-US", {
+      "a.one": "Save your changes",
+      "a.two": "Save your changes",
+    });
+    await db.admin.q(
+      "insert into public.translation_memory(org_id, source_locale, target_locale, source_text, target_text) values ($1, 'en-US', 'es', 'Save your changes', 'Guarda tus cambios')",
+      [org],
+    );
+    const res = await call(key, "POST", `/projects/${project}/pre-translate`, {
+      threshold: 100,
+      locales: ["es"],
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ filled: 2, by_locale: { es: 2 } });
+    const exported = await (
+      await call(key, "GET", `/projects/${project}/export?locale=es&all=true`)
+    ).json();
+    expect(JSON.parse(exported.text)).toEqual({
+      "a.one": "Guarda tus cambios",
+      "a.two": "Guarda tus cambios",
+    });
+
+    const summary = await (await call(key, "GET", "/reports/summary")).json();
+    expect(summary).toMatchObject({
+      keys: 2,
+      source_words: 6,
+      by_status: { draft: 3 + 3, untranslated: 6 },
+    });
+    const cost = await (
+      await call(key, "GET", "/reports/cost-estimate?rate_translate=1&rate_review=0.5")
+    ).json();
+    expect(cost.locales.find((l: { locale: string }) => l.locale === "de")).toMatchObject({
+      new_words: 3,
+      cost_total: 3,
+    });
+    expect((await call(key, "GET", "/reports/summary?from=nope")).status).toBe(400);
+    expect((await call(key, "GET", "/reports/cost-estimate?rate_translate=-1")).status).toBe(400);
+  });
+
+  it("rejects pre-translation without the write scope and with a bad threshold", async () => {
+    const { project, key } = await setup(["read"]);
+    expect((await call(key, "POST", `/projects/${project}/pre-translate`, {})).status).toBe(403);
+    const rw = await setup();
+    expect(
+      (await call(rw.key, "POST", `/projects/${rw.project}/pre-translate`, { threshold: 10 }))
+        .status,
+    ).toBe(400);
+  });
 });

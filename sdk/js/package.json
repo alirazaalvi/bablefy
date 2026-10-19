@@ -1,0 +1,24 @@
+{
+  "name": "@bablefy/js",
+  "version": "0.1.0",
+  "description": "Over-the-air translations for web and React Native apps from a Bablefy distribution.",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "i18n",
+    "localization",
+    "ota",
+    "translations"
+  ]
+}

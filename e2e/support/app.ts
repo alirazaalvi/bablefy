@@ -80,11 +80,13 @@ export async function signUpWithOrg(page: Page, email: string, orgName = "Acme C
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
-export async function createProject(page: Page, name: string, targets = "es, de") {
+export async function createProject(page: Page, name: string, targets = "es, de", format?: string) {
   await page.goto("/projects");
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill(name);
   await page.getByRole("textbox", { name: "Target locales" }).fill(targets);
+  if (format)
+    await page.getByRole("combobox", { name: "File format" }).selectOption({ label: format });
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
 }

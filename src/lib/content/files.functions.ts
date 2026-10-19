@@ -2,7 +2,18 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const format = z.enum(["json", "yaml", "xliff", "po", "android_xml", "ios_strings"]);
+const format = z.enum([
+  "json",
+  "yaml",
+  "xliff",
+  "po",
+  "android_xml",
+  "ios_strings",
+  "properties",
+  "arb",
+  "csv",
+  "resx",
+]);
 const env = z.enum(["production", "staging", "dev"]);
 
 // Thin wrappers: logic and tests live in src/server/import-export/files.ts.
@@ -38,6 +49,7 @@ export const exportFileFn = createServerFn({ method: "POST" })
       locale: z.string().min(2).max(35),
       format: format.optional(),
       includeAll: z.boolean().optional(),
+      pseudo: z.boolean().optional(),
     }),
   )
   .handler(async ({ data, context }) => {

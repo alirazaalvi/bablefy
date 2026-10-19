@@ -338,3 +338,23 @@ export const STATUS_PROGRESS: Record<Status, number> = {
   review: 75,
   approved: 100,
 };
+
+export interface PreTranslateResult {
+  filled: number;
+  by_locale: Record<string, number>;
+  no_match: number;
+  placeholder_mismatch: number;
+}
+/** Fills untranslated strings from translation memory as drafts (matches at or above `threshold` percent). */
+export async function preTranslate(
+  projectId: string,
+  env: EnvironmentName,
+  opts: { locales?: string[] | null; threshold: number },
+): Promise<PreTranslateResult> {
+  return rpc<PreTranslateResult>("pre_translate_from_tm", {
+    _project: projectId,
+    _env: env,
+    ...(opts.locales?.length ? { _locales: opts.locales } : {}),
+    _threshold: opts.threshold,
+  });
+}

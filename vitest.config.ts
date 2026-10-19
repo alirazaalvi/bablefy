@@ -11,7 +11,11 @@ export default defineConfig({
     globalSetup: ["./src/test/db/global-setup.ts"],
     testTimeout: 20000,
     hookTimeout: 60000,
-    include: ["src/**/*.{test,spec}.{ts,tsx}", "cli/test/**/*.test.mjs"],
+    include: [
+      "src/**/*.{test,spec}.{ts,tsx}",
+      "cli/test/**/*.test.mjs",
+      "sdk/**/test/**/*.test.mjs",
+    ],
     exclude: [...configDefaults.exclude, "**/*.perf.test.ts"],
   },
   resolve: {

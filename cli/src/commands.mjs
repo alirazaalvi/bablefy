@@ -73,8 +73,11 @@ export async function pull({ settings, io, flags, config }) {
   const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
   const p = await loadProject(api, settings);
   const pattern = settings.files ?? DEFAULT_FILES[p.format];
-  const only = list(flags.locale);
-  const locales = only ?? [...(flags["include-source"] ? [p.sourceLocale] : []), ...p.targets];
+  const only = flags.pseudo ? null : list(flags.locale);
+  // --pseudo writes the source strings pseudo-localized (accented, longer) for layout testing, as locale en-XA.
+  const locales = flags.pseudo
+    ? [flags["pseudo-locale"] ?? "en-XA"]
+    : (only ?? [...(flags["include-source"] ? [p.sourceLocale] : []), ...p.targets]);
   if (locales.length === 0)
     throw new CliError("The project has no target locales yet. Add some in the Bablefy app.");
   let written = 0;
@@ -88,6 +91,7 @@ export async function pull({ settings, io, flags, config }) {
     const qs = new URLSearchParams({ locale, environment: settings.environment });
     if (settings.format) qs.set("format", settings.format);
     if (flags.all) qs.set("all", "true");
+    if (flags.pseudo) qs.set("pseudo", "true");
     const file = await api.get(`/projects/${settings.project}/export?${qs}`);
     const dest = localePath(config.root, pattern, locale);
     if (file.count === 0) {
@@ -178,4 +182,24 @@ export async function push({ settings, io, flags, config }) {
       : `Done${invalid ? ` with ${invalid} invalid entries (see above)` : ""}. Imported translations arrive as drafts for review.`,
   );
   return invalid > 0 && flags.strict ? 1 : 0;
+}
+
+export async function pretranslate({ settings, io, flags }) {
+  requireKey(settings);
+  requireProject(settings);
+  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const threshold = flags.threshold === undefined ? 100 : Number(flags.threshold);
+  if (!Number.isInteger(threshold) || threshold < 50 || threshold > 100)
+    throw new CliError("--threshold must be a whole number from 50 to 100.");
+  const locales = list(flags.locale);
+  const r = await api.post(`/projects/${settings.project}/pre-translate`, {
+    environment: settings.environment,
+    threshold,
+    ...(locales ? { locales } : {}),
+  });
+  for (const [locale, n] of Object.entries(r.by_locale ?? {}))
+    io.out(`${locale.padEnd(8)} filled ${n}`);
+  io.out(
+    `Filled ${r.filled} strings from translation memory (${r.no_match} without a match${r.placeholder_mismatch ? `, ${r.placeholder_mismatch} skipped for placeholder mismatch` : ""}). They are drafts until reviewed.`,
+  );
 }

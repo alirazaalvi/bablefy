@@ -1,5 +1,6 @@
 // Implements CNT-11 (import) and CNT-12 (export) on top of the format adapters, under the caller's permissions.
 import { ADAPTERS, getAdapter, type Entry, type FileFormat } from "@/server/formats";
+import { pseudoLocalize } from "@/server/formats/pseudo";
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
@@ -44,6 +45,10 @@ const EXTENSIONS: Record<FileFormat, string[]> = {
   po: ["po", "pot"],
   android_xml: ["xml"],
   ios_strings: ["strings"],
+  properties: ["properties"],
+  arb: ["arb"],
+  csv: ["csv"],
+  resx: ["resx"],
 };
 
 export function checkFileType(filename: string, format: FileFormat) {
@@ -104,6 +109,8 @@ export async function exportProject(
     locale: string;
     format?: FileFormat | undefined;
     includeAll?: boolean | undefined;
+    /** Export the source strings pseudo-localized (accented, longer) instead of a translation, to test layouts. */
+    pseudo?: boolean | undefined;
   },
 ): Promise<ExportResult> {
   const { data: project } = await supabase
@@ -126,7 +133,7 @@ export async function exportProject(
   const entries: Entry[] = [];
   const sourceByKey: Record<string, string> = {};
   const page = 1000;
-  if (input.locale === sourceLocale) {
+  if (input.locale === sourceLocale || input.pseudo) {
     for (let from = 0; ; from += page) {
       const { data, error } = await supabase
         .from("keys")
@@ -163,6 +170,7 @@ export async function exportProject(
       if ((data ?? []).length < page) break;
     }
   }
+  if (input.pseudo) for (const e of entries) e.value = pseudoLocalize(e.value);
   const text = adapter.serialize(entries, { locale: input.locale, sourceLocale, sourceByKey });
   return {
     filename: `${String(project["name"])}.${input.locale}.${adapter.extension}`,

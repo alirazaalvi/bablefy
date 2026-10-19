@@ -1,7 +1,17 @@
 import { supabase } from "@/integrations/supabase/client";
 import { errorMessage } from "@/lib/errors";
 
-export type FileFormat = "json" | "yaml" | "xliff" | "po" | "android_xml" | "ios_strings";
+export type FileFormat =
+  | "json"
+  | "yaml"
+  | "xliff"
+  | "po"
+  | "android_xml"
+  | "ios_strings"
+  | "properties"
+  | "arb"
+  | "csv"
+  | "resx";
 export type EnvironmentName = "production" | "staging" | "dev";
 
 export const FORMAT_OPTIONS: { value: FileFormat; label: string }[] = [
@@ -11,6 +21,10 @@ export const FORMAT_OPTIONS: { value: FileFormat; label: string }[] = [
   { value: "po", label: "PO" },
   { value: "android_xml", label: "Android XML" },
   { value: "ios_strings", label: "iOS strings" },
+  { value: "properties", label: "Java properties" },
+  { value: "arb", label: "Flutter ARB" },
+  { value: "csv", label: "CSV" },
+  { value: "resx", label: ".NET RESX" },
 ];
 export const formatLabel = (f: string) => FORMAT_OPTIONS.find((o) => o.value === f)?.label ?? f;
 
@@ -214,3 +228,38 @@ export async function requestRepoSync(
     _payload: { direction },
   });
 }
+
+export interface Distribution {
+  id: string;
+  name: string;
+  prefix: string;
+  environment: EnvironmentName;
+  include_unapproved: boolean;
+  created_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+}
+export async function fetchDistributions(projectId: string): Promise<Distribution[]> {
+  const { data, error } = await supabase
+    .from("distributions")
+    .select(
+      "id, name, prefix, environment, include_unapproved, created_at, revoked_at, last_used_at",
+    )
+    .eq("project_id", projectId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Distribution[];
+}
+export const createDistribution = (
+  projectId: string,
+  env: EnvironmentName,
+  name: string,
+  includeUnapproved: boolean,
+) =>
+  rpc<{ id: string; token: string; prefix: string }>("create_distribution", {
+    _project: projectId,
+    _env: env,
+    _name: name,
+    _include_unapproved: includeUnapproved,
+  });
+export const revokeDistribution = (id: string) => rpc("revoke_distribution", { _id: id });

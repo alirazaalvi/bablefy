@@ -326,3 +326,49 @@ describe("push", () => {
     expect(requests.filter((q) => q.method === "POST")).toHaveLength(0);
   });
 });
+
+describe("pretranslate and pseudo-localization", () => {
+  it("fills from translation memory and reports the result", async () => {
+    Object.assign(routes, projectRoute());
+    routes[`POST /projects/${PROJECT}/pre-translate`] = () => ({
+      filled: 3,
+      by_locale: { es: 2, de: 1 },
+      no_match: 4,
+      placeholder_mismatch: 1,
+    });
+    const r = await run(["pretranslate", "--threshold", "90", "--locale", "es,de"], {
+      cwd: sandbox({}, {}),
+    });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/Filled 3 strings/);
+    expect(r.stdout).toMatch(/1 skipped for placeholder mismatch/);
+    expect(requests.find((q) => q.method === "POST").body).toEqual({
+      environment: "production",
+      threshold: 90,
+      locales: ["es", "de"],
+    });
+  });
+
+  it("rejects an invalid threshold before calling the API", async () => {
+    const r = await run(["pretranslate", "--threshold", "20"], { cwd: sandbox({}, {}) });
+    expect(r.code).toBe(1);
+    expect(r.stderr).toMatch(/50 to 100/);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("pull --pseudo asks for the pseudo-localized source as en-XA", async () => {
+    Object.assign(
+      routes,
+      projectRoute(),
+      exportRoute({ "en-XA": { text: '{"a":"[Ĥéļļö]"}', count: 1 } }),
+    );
+    const dir = sandbox({}, {});
+    const r = await run(["pull", "--pseudo"], { cwd: dir });
+    expect(r.code).toBe(0);
+    expect(readFileSync(path.join(dir, "locales/en-XA.json"), "utf8")).toBe('{"a":"[Ĥéļļö]"}');
+    expect(requests.find((q) => q.path.endsWith("/export")).query).toMatchObject({
+      locale: "en-XA",
+      pseudo: "true",
+    });
+  });
+});

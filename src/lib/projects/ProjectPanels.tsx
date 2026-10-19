@@ -19,11 +19,14 @@ import { tenantKey, useTenant } from "@/lib/tenant";
 import { errorMessage } from "@/lib/errors";
 import {
   addLocale,
+  createDistribution,
   deleteProject,
+  fetchDistributions,
   fetchLocales,
   fetchRepoSyncConfig,
   promoteEnvironment,
   removeLocale,
+  revokeDistribution,
   requestRepoSync,
   saveRepoSyncConfig,
   updateProject,
@@ -240,6 +243,149 @@ export function LocalesPanel({ project }: { project: ProjectRow }) {
               Remove locale
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Section>
+  );
+}
+
+/** Over-the-air delivery: a read-only, cacheable URL per distribution that apps fetch translations from without a release. */
+export function DistributionPanel({ project }: { project: ProjectRow }) {
+  const { current, hasPermission } = useTenant();
+  const qc = useQueryClient();
+  const key = tenantKey("distributions", current!.id, project.id);
+  const list = useQuery({ queryKey: key, queryFn: () => fetchDistributions(project.id) });
+  const [name, setName] = useState("");
+  const [env, setEnv] = useState<"production" | "staging" | "dev">("production");
+  const [drafts, setDrafts] = useState(false);
+  const [issued, setIssued] = useState<string | null>(null);
+  const create = useMutation({
+    mutationFn: () => createDistribution(project.id, env, name, drafts),
+    onSuccess: async (r) => {
+      setName("");
+      setIssued(`${window.location.origin}/api/public/ota/${r.token}`);
+      await qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) => revokeDistribution(id),
+    onSuccess: async () => {
+      toast.success("Distribution revoked");
+      await qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!hasPermission("projects.configure") || project.archived_at) return null;
+  const rows = list.data ?? [];
+  return (
+    <Section
+      title="Over-the-air delivery"
+      description="Serve approved translations to your apps from a cacheable URL, so text changes ship without a release. Anyone with a distribution URL can read what it serves, so keep it to client apps and revoke it if it leaks."
+    >
+      <DataState
+        isLoading={list.isLoading}
+        error={list.error as Error | null}
+        onRetry={() => list.refetch()}
+      >
+        {rows.length > 0 && (
+          <ul className="mb-4 divide-y divide-border/60 text-sm">
+            {rows.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <div>
+                  <span className="font-medium">{d.name}</span> <Pill>{d.environment}</Pill>{" "}
+                  {d.include_unapproved && <Pill>includes drafts</Pill>}
+                  <div className="text-xs text-muted-foreground">
+                    bd_{d.prefix}… ·{" "}
+                    {d.last_used_at
+                      ? `last used ${new Date(d.last_used_at).toLocaleString()}`
+                      : "never used"}
+                  </div>
+                </div>
+                {d.revoked_at ? (
+                  <Pill>revoked</Pill>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Revoke ${d.name}`}
+                    onClick={() => revoke.mutate(d.id)}
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </DataState>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <div className="min-w-48 flex-1 space-y-1.5">
+          <Label htmlFor="dist-name">Distribution name</Label>
+          <Input
+            id="dist-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="iOS app"
+            maxLength={80}
+            required
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="dist-env">Environment</Label>
+          <select
+            id="dist-env"
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            value={env}
+            onChange={(e) => setEnv(e.target.value as typeof env)}
+          >
+            <option value="production">production</option>
+            <option value="staging">staging</option>
+            <option value="dev">dev</option>
+          </select>
+        </div>
+        <label className="flex items-center gap-2 pb-2 text-sm">
+          <input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)} />
+          Include translations that are not approved yet
+        </label>
+        <Button type="submit" disabled={create.isPending}>
+          Create distribution
+        </Button>
+      </form>
+      <Dialog open={!!issued} onOpenChange={(o) => !o && setIssued(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Your distribution URL</DialogTitle>
+            <DialogDescription>
+              This is the only time the full URL is shown. Fetch <code>…/manifest.json</code> for
+              the locales and a version, and <code>…/&lt;locale&gt;.json</code> for the strings.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2">
+            <Input
+              readOnly
+              aria-label="Distribution URL"
+              value={issued ?? ""}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Copy URL"
+              onClick={() =>
+                issued &&
+                navigator.clipboard?.writeText(issued).then(() => toast.success("URL copied"))
+              }
+            >
+              Copy
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </Section>

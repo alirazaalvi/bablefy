@@ -11,6 +11,7 @@ const BOOLEAN = new Set([
   "json",
   "quiet",
   "strict",
+  "pseudo",
 ]);
 
 export function parseArgs(argv) {

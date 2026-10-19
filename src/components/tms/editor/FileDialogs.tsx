@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/errors";
 import { downloadText, readFileText } from "@/lib/glossary/api";
 import { exportFileFn, importFileFn } from "@/lib/content/files.functions";
+import { preTranslate } from "@/lib/content/api";
 import { FORMAT_OPTIONS, type EnvironmentName, type FileFormat } from "@/lib/projects/api";
 
 const field = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -178,10 +179,18 @@ export function ExportDialog({ open, onOpenChange, projectId, env, locales, form
   const [locale, setLocale] = useState(locales[0] ?? "");
   const [fmt, setFmt] = useState<FileFormat>(format);
   const [all, setAll] = useState(false);
+  const [pseudo, setPseudo] = useState(false);
   const run = useMutation({
     mutationFn: async () => {
       const res = await exportFileFn({
-        data: { projectId, env, locale: locale || locales[0]!, format: fmt, includeAll: all },
+        data: {
+          projectId,
+          env,
+          locale: locale || locales[0]!,
+          format: fmt,
+          includeAll: all,
+          pseudo,
+        },
       });
       if (!res.ok) throw new Error(res.message);
       downloadText(res.file.filename, res.file.text, res.file.mime);
@@ -245,6 +254,10 @@ export function ExportDialog({ open, onOpenChange, projectId, env, locales, form
             <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
             Include translations that are not approved yet
           </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={pseudo} onChange={(e) => setPseudo(e.target.checked)} />
+            Pseudo-localize the source text (to test layouts before real translations exist)
+          </label>
           <DialogFooter>
             <Button type="submit" disabled={run.isPending}>
               Download
@@ -304,6 +317,94 @@ export function BulkDialog({
             {count ? ` ${count.toLocaleString()}` : ""}
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Fills untranslated strings from translation memory (Crowdin "pre-translate"): drafts only, nothing is approved. */
+export function PreTranslateDialog({
+  open,
+  onOpenChange,
+  projectId,
+  env,
+  locales,
+  onDone,
+}: Omit<Common, "format"> & { onDone: () => void }) {
+  const [locale, setLocale] = useState("");
+  const [threshold, setThreshold] = useState("100");
+  const run = useMutation({
+    mutationFn: () =>
+      preTranslate(projectId, env, {
+        locales: locale ? [locale] : null,
+        threshold: Number(threshold),
+      }),
+    onSuccess: (r) => {
+      toast.success(
+        r.filled === 0
+          ? "No translation memory matches found for the untranslated strings"
+          : `Filled ${r.filled} strings from translation memory as drafts`,
+      );
+      onDone();
+      onOpenChange(false);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Pre-translate from translation memory</DialogTitle>
+          <DialogDescription>
+            Fills untranslated strings with the best match from your translation memory. Results are
+            drafts with placeholders checked; existing translations are never changed.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate();
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="pt-locale">Language</Label>
+              <select
+                id="pt-locale"
+                className={field}
+                value={locale}
+                onChange={(e) => setLocale(e.target.value)}
+              >
+                <option value="">All target languages</option>
+                {locales.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="pt-threshold">Minimum match</Label>
+              <select
+                id="pt-threshold"
+                className={field}
+                value={threshold}
+                onChange={(e) => setThreshold(e.target.value)}
+              >
+                <option value="100">100% (exact matches only)</option>
+                <option value="90">90% and above</option>
+                <option value="80">80% and above</option>
+                <option value="70">70% and above</option>
+              </select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="submit" disabled={run.isPending}>
+              Pre-translate
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

@@ -17,6 +17,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedGlossariesRouteImport } from './routes/_authenticated/glossaries'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
+import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedStringsRouteImport } from './routes/_authenticated/strings'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
@@ -28,6 +29,8 @@ import { Route as AdminOnboardingRouteImport } from './routes/admin.onboarding'
 import { Route as AdminPlansRouteImport } from './routes/admin.plans'
 import { Route as ApiDbRouteImport } from './routes/api/db'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects_.$projectId'
+import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks.index'
+import { Route as AuthenticatedTasksTaskIdRouteImport } from './routes/_authenticated/tasks.$taskId'
 import { Route as AdminTenantsIndexRouteImport } from './routes/admin.tenants.index'
 import { Route as AdminTenantsOrgIdRouteImport } from './routes/admin.tenants.$orgId'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
@@ -38,6 +41,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
 import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
+import { Route as ApiPublicOtaSplatRouteImport } from './routes/api/public/ota.$'
 import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1/$'
 import { Route as ApiPublicWebhooksDeliverRouteImport } from './routes/api/public/webhooks.deliver'
 import { Route as ApiPublicHooksWorkflowTriggerIdRouteImport } from './routes/api/public/hooks/workflow.$triggerId'
@@ -79,6 +83,11 @@ const AuthenticatedGlossariesRoute = AuthenticatedGlossariesRouteImport.update({
 const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -137,6 +146,17 @@ const AuthenticatedProjectsProjectIdRoute =
     path: '/projects/$projectId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTasksIndexRoute = AuthenticatedTasksIndexRouteImport.update({
+  id: '/tasks/',
+  path: '/tasks/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTasksTaskIdRoute =
+  AuthenticatedTasksTaskIdRouteImport.update({
+    id: '/tasks/$taskId',
+    path: '/tasks/$taskId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AdminTenantsIndexRoute = AdminTenantsIndexRouteImport.update({
   id: '/tenants/',
   path: '/tenants/',
@@ -187,6 +207,11 @@ const ApiPublicJobsKindRoute = ApiPublicJobsKindRouteImport.update({
   path: '/api/public/jobs/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOtaSplatRoute = ApiPublicOtaSplatRouteImport.update({
+  id: '/api/public/ota/$',
+  path: '/api/public/ota/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicV1SplatRoute = ApiPublicV1SplatRouteImport.update({
   id: '/api/public/v1/$',
   path: '/api/public/v1/$',
@@ -213,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -224,16 +250,19 @@ export interface FileRoutesByFullPath {
   '/api/db': typeof ApiDbRoute
   '/admin/': typeof AdminIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/tasks/$taskId': typeof AuthenticatedTasksTaskIdRoute
   '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
   '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
@@ -244,6 +273,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/reports': typeof AuthenticatedReportsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -256,16 +286,19 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/admin': typeof AdminIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/tasks/$taskId': typeof AuthenticatedTasksTaskIdRoute
   '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/tasks': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants': typeof AdminTenantsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
   '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
@@ -279,6 +312,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/glossaries': typeof AuthenticatedGlossariesRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
+  '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/strings': typeof AuthenticatedStringsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
@@ -291,16 +325,19 @@ export interface FileRoutesById {
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/_authenticated/projects_/$projectId': typeof AuthenticatedProjectsProjectIdRoute
+  '/_authenticated/tasks/$taskId': typeof AuthenticatedTasksTaskIdRoute
   '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
   '/api/public/hooks/workflow/$triggerId': typeof ApiPublicHooksWorkflowTriggerIdRoute
@@ -315,6 +352,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/glossaries'
     | '/projects'
+    | '/reports'
     | '/settings'
     | '/strings'
     | '/team'
@@ -326,16 +364,19 @@ export interface FileRouteTypes {
     | '/api/db'
     | '/admin/'
     | '/projects/$projectId'
+    | '/tasks/$taskId'
     | '/admin/tenants/$orgId'
     | '/admin/users/$userId'
     | '/api/admin/$'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/tasks/'
     | '/admin/tenants/'
     | '/admin/users/'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
+    | '/api/public/ota/$'
     | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
     | '/api/public/hooks/workflow/$triggerId'
@@ -346,6 +387,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/glossaries'
     | '/projects'
+    | '/reports'
     | '/settings'
     | '/strings'
     | '/team'
@@ -358,16 +400,19 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/projects/$projectId'
+    | '/tasks/$taskId'
     | '/admin/tenants/$orgId'
     | '/admin/users/$userId'
     | '/api/admin/$'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/tasks'
     | '/admin/tenants'
     | '/admin/users'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
+    | '/api/public/ota/$'
     | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
     | '/api/public/hooks/workflow/$triggerId'
@@ -380,6 +425,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/glossaries'
     | '/_authenticated/projects'
+    | '/_authenticated/reports'
     | '/_authenticated/settings'
     | '/_authenticated/strings'
     | '/_authenticated/team'
@@ -392,16 +438,19 @@ export interface FileRouteTypes {
     | '/_authenticated/'
     | '/admin/'
     | '/_authenticated/projects_/$projectId'
+    | '/_authenticated/tasks/$taskId'
     | '/admin/tenants/$orgId'
     | '/admin/users/$userId'
     | '/api/admin/$'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/_authenticated/tasks/'
     | '/admin/tenants/'
     | '/admin/users/'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
+    | '/api/public/ota/$'
     | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
     | '/api/public/hooks/workflow/$triggerId'
@@ -420,6 +469,7 @@ export interface RootRouteChildren {
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
+  ApiPublicOtaSplatRoute: typeof ApiPublicOtaSplatRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
   ApiPublicWebhooksDeliverRoute: typeof ApiPublicWebhooksDeliverRoute
   ApiPublicHooksWorkflowTriggerIdRoute: typeof ApiPublicHooksWorkflowTriggerIdRoute
@@ -481,6 +531,13 @@ declare module '@tanstack/react-router' {
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof AuthenticatedProjectsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reports': {
+      id: '/_authenticated/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AuthenticatedReportsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -560,6 +617,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/tasks/': {
+      id: '/_authenticated/tasks/'
+      path: '/tasks'
+      fullPath: '/tasks/'
+      preLoaderRoute: typeof AuthenticatedTasksIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tasks/$taskId': {
+      id: '/_authenticated/tasks/$taskId'
+      path: '/tasks/$taskId'
+      fullPath: '/tasks/$taskId'
+      preLoaderRoute: typeof AuthenticatedTasksTaskIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/admin/tenants/': {
       id: '/admin/tenants/'
       path: '/tenants'
@@ -630,6 +701,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsKindRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/ota/$': {
+      id: '/api/public/ota/$'
+      path: '/api/public/ota/$'
+      fullPath: '/api/public/ota/$'
+      preLoaderRoute: typeof ApiPublicOtaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/v1/$': {
       id: '/api/public/v1/$'
       path: '/api/public/v1/$'
@@ -657,23 +735,29 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedGlossariesRoute: typeof AuthenticatedGlossariesRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
+  AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedStringsRoute: typeof AuthenticatedStringsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedWorkflowsRoute: typeof AuthenticatedWorkflowsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedProjectsProjectIdRoute: typeof AuthenticatedProjectsProjectIdRoute
+  AuthenticatedTasksTaskIdRoute: typeof AuthenticatedTasksTaskIdRoute
+  AuthenticatedTasksIndexRoute: typeof AuthenticatedTasksIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGlossariesRoute: AuthenticatedGlossariesRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
+  AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedStringsRoute: AuthenticatedStringsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedWorkflowsRoute: AuthenticatedWorkflowsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedProjectsProjectIdRoute: AuthenticatedProjectsProjectIdRoute,
+  AuthenticatedTasksTaskIdRoute: AuthenticatedTasksTaskIdRoute,
+  AuthenticatedTasksIndexRoute: AuthenticatedTasksIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -718,6 +802,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,
+  ApiPublicOtaSplatRoute: ApiPublicOtaSplatRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
   ApiPublicWebhooksDeliverRoute: ApiPublicWebhooksDeliverRoute,
   ApiPublicHooksWorkflowTriggerIdRoute: ApiPublicHooksWorkflowTriggerIdRoute,

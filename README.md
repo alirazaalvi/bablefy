@@ -69,6 +69,19 @@ Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (ever
 
 Cron and the REST API run in the same worker, so one deploy covers the app, `/api/public/v1/*`, the webhook delivery and job workers. Cloudflare's free plan limits CPU time per request; the job endpoints process bounded batches for this reason (ADR-0003).
 
+## Translation-management features
+
+Compared with Lokalise and Crowdin, Bablefy covers the core workflow: projects, environments, key editor with comments, history and QA checks, glossary and translation memory, AI/machine translation workflows, repository sync, webhooks, roles and permissions, and these additions:
+
+- **More file formats:** JSON, YAML, XLIFF, PO, Android XML and iOS strings plus **Java properties, Flutter ARB, CSV and .NET RESX** (`src/server/formats`). Every adapter round-trips keys and values and reports malformed input with line numbers.
+- **Pseudo-localization:** export the source strings accented and about 35% longer, with placeholders, ICU blocks, printf tokens, tags and entities untouched, to find truncation and hard-coded text before real translations exist (Export dialog, `?pseudo=true`, `bablefy pull --pseudo`).
+- **Pre-translate from translation memory:** one click (Strings → Pre-translate, REST, `bablefy pretranslate`) fills untranslated strings with the best TM match at or above a threshold as drafts, with placeholders checked and low-confidence flags on fuzzy matches. Existing work is never overwritten.
+- **Tasks:** assign the untranslated or in-review strings of a language to people with a due date; progress is derived from live translation statuses; assignees are notified; a `tasks.manage` permission controls who can create them (Tasks page, `/api/public/v1/orgs/{org}/tasks`).
+- **Over-the-air delivery:** per-project distributions serve approved translations from a cacheable, CORS-open URL (`/api/public/ota/<token>/manifest.json` and `/<locale>.<ext>`, ETag + `Cache-Control`) so text changes ship without an app release. Tokens are shown once, stored hashed, revocable, and read-only. The zero-dependency SDK in `sdk/js` (`@bablefy/js`) fetches, caches and looks strings up.
+- **Reports:** word progress by status and language, contributors (words, edits, approvals, rejections), daily activity, CSV export of contributors, and a **cost estimate** that discounts exact TM matches and repeated strings (Reports page, `/reports/summary`, `/reports/cost-estimate`; `reports.read` permission).
+
+Not built yet: screenshots and in-context editing (no object storage), translator crowdsourcing/voting, branches (environments cover staging/dev promotion), Figma and chat/issue-tracker integrations, professional-translation ordering.
+
 ## Platform admin (super admin)
 
 Bablefy staff get a separate area at `/admin` to run the platform: an overview (organizations, users, 1/7/30-day active users, weekly signups, plan mix, MT usage, health), **tenants** (search, usage against plan limits, change plan, suspend/unsuspend, add or remove members, delete), **users** (search, disable/enable, sign out everywhere, send a password reset, delete), **onboarding** (activation funnel and stalled organizations with a one-click reminder email), **issues** (failed or stuck jobs, workflow runs and webhook deliveries with retry/cancel/requeue, organizations without an owner), **plans** (edit limits for every tenant on a plan) and an **audit log** of every admin action.
@@ -84,7 +97,7 @@ Bablefy staff get a separate area at `/admin` to run the platform: an overview (
 
 ## End-to-end tests (Playwright)
 
-`bun run test:e2e` drives the real app in a browser: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, cross-tenant isolation, and the platform admin area.
+`bun run test:e2e` drives the real app in a browser: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, cross-tenant isolation, the platform admin area, the CLI, new file formats, pre-translation, tasks, OTA delivery and reports.
 
 - `e2e/serve.mjs` is started by Playwright. It boots a throwaway local Postgres (needs PostgreSQL 14+ binaries; set `PG_BIN` if they are not in a standard location), applies the bootstrap and every migration, runs a tiny mailbox that captures outgoing emails (so tests can follow invitation and reset links), and starts `vite dev` pointed at them. Everything is deleted afterwards.
 - The app uses a Node-only `pg` driver for this (`DATABASE_DRIVER=pg`, development builds only); production builds always use the Neon driver.

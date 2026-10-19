@@ -1,4 +1,14 @@
-export type FileFormat = "json" | "yaml" | "xliff" | "po" | "android_xml" | "ios_strings";
+export type FileFormat =
+  | "json"
+  | "yaml"
+  | "xliff"
+  | "po"
+  | "android_xml"
+  | "ios_strings"
+  | "properties"
+  | "arb"
+  | "csv"
+  | "resx";
 
 export interface Entry {
   key: string;

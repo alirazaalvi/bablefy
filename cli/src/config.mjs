@@ -13,6 +13,10 @@ export const DEFAULT_FILES = {
   po: "locales/{locale}.po",
   android_xml: "locales/{locale}.xml",
   ios_strings: "{locale}.lproj/Localizable.strings",
+  properties: "locales/messages_{locale}.properties",
+  arb: "lib/l10n/app_{locale}.arb",
+  csv: "locales/{locale}.csv",
+  resx: "locales/Resources.{locale}.resx",
 };
 
 /** Walks up from `dir` looking for bablefy.json, like git does for .git. */
