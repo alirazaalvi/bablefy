@@ -543,7 +543,9 @@ export const routes: Route[] = [
   {
     method: "POST",
     pattern: "/orgs/:orgId/projects/:projectId/import",
-    summary: "Import a localization file for one locale",
+    summary:
+      "Import a localization file for one locale (API keys: write scope; creates drafts only)",
+    key: true,
     body: z.object({
       environment: env.default("production"),
       locale,
@@ -581,24 +583,27 @@ export const routes: Route[] = [
   {
     method: "GET",
     pattern: "/orgs/:orgId/projects/:projectId/export",
-    summary: "Export a locale as a localization file",
+    summary: "Export a locale as a localization file (approved translations unless all=true)",
+    key: true,
     async run(ctx) {
       const p = await project(ctx);
-      if (ctx.actor.kind !== "user")
-        throw new HttpError(403, "Exports require a user access token");
       const l = locale.safeParse(ctx.query.get("locale"));
       if (!l.success) throw new HttpError(400, "locale is required");
       const fmt = ctx.query.get("format");
       if (fmt && !(FORMATS as readonly string[]).includes(fmt))
         throw new HttpError(400, "Unsupported format");
       try {
-        return await exportProject(ctx.db as never, ctx.actor.userId, {
-          projectId: p.id,
-          env: envParam(ctx),
-          locale: l.data,
-          format: (fmt as FileFormat | null) ?? undefined,
-          includeAll: ctx.query.get("all") === "true",
-        });
+        return await exportProject(
+          ctx.db as never,
+          ctx.actor.kind === "user" ? ctx.actor.userId : null,
+          {
+            projectId: p.id,
+            env: envParam(ctx),
+            locale: l.data,
+            format: (fmt as FileFormat | null) ?? undefined,
+            includeAll: ctx.query.get("all") === "true",
+          },
+        );
       } catch (e) {
         if (e instanceof FileError)
           throw new HttpError(/permission/i.test(e.message) ? 403 : 400, e.message);

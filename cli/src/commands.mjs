@@ -1,0 +1,181 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { createApi } from "./api.mjs";
+import { CliError } from "./args.mjs";
+import {
+  CONFIG_FILE,
+  DEFAULT_API_URL,
+  DEFAULT_FILES,
+  localePath,
+  requireKey,
+  requireProject,
+} from "./config.mjs";
+
+const rel = (root, file) => path.relative(root, file) || file;
+const list = (v) =>
+  v
+    ? String(v)
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean)
+    : null;
+
+async function loadProject(api, s) {
+  const p = await api.get(`/projects/${s.project}`);
+  return {
+    name: p.name,
+    format: s.format ?? p.format,
+    sourceLocale: s.sourceLocale ?? p.source_locale,
+    targets: (p.locales ?? []).filter((l) => !l.is_source).map((l) => l.locale),
+  };
+}
+
+export async function projects({ settings, io, flags }) {
+  requireKey(settings);
+  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const { projects: rows } = await api.get("/projects");
+  if (flags.json) return io.out(JSON.stringify(rows, null, 2));
+  if (rows.length === 0) return io.out("No projects yet. Create one in the Bablefy app.");
+  const w = Math.max(...rows.map((r) => r.name.length), 4);
+  io.out(`${"NAME".padEnd(w)}  ${"FORMAT".padEnd(11)} ${"KEYS".padStart(6)} LOCALES  ID`);
+  for (const r of rows)
+    io.out(
+      `${r.name.padEnd(w)}  ${String(r.format).padEnd(11)} ${String(r.key_count).padStart(6)} ${String(r.locale_count).padStart(7)}  ${r.id}`,
+    );
+}
+
+export async function init({ settings, io, flags, config }) {
+  requireKey(settings);
+  requireProject(settings);
+  const target = path.join(config.root, CONFIG_FILE);
+  if (existsSync(target) && !flags.force)
+    throw new CliError(`${CONFIG_FILE} already exists. Use --force to overwrite it.`);
+  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const p = await loadProject(api, settings);
+  const out = {
+    ...(settings.apiUrl === DEFAULT_API_URL ? {} : { apiUrl: settings.apiUrl }),
+    project: settings.project,
+    environment: settings.environment,
+    sourceLocale: p.sourceLocale,
+    format: p.format,
+    files: settings.files ?? DEFAULT_FILES[p.format] ?? "locales/{locale}.json",
+  };
+  if (!flags["dry-run"]) writeFileSync(target, `${JSON.stringify(out, null, 2)}\n`);
+  io.out(
+    `${flags["dry-run"] ? "Would write" : "Wrote"} ${rel(io.cwd, target)} for "${p.name}" (${p.format}, source ${p.sourceLocale}, ${p.targets.length} target locales).`,
+  );
+  io.out(`Set BABLEFY_API_KEY in your environment, then run "bablefy pull" or "bablefy push".`);
+}
+
+export async function pull({ settings, io, flags, config }) {
+  requireKey(settings);
+  requireProject(settings);
+  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const p = await loadProject(api, settings);
+  const pattern = settings.files ?? DEFAULT_FILES[p.format];
+  const only = list(flags.locale);
+  const locales = only ?? [...(flags["include-source"] ? [p.sourceLocale] : []), ...p.targets];
+  if (locales.length === 0)
+    throw new CliError("The project has no target locales yet. Add some in the Bablefy app.");
+  let written = 0;
+  let unchanged = 0;
+  let empty = 0;
+  for (const locale of locales) {
+    if (only && locale !== p.sourceLocale && !p.targets.includes(locale))
+      throw new CliError(
+        `"${locale}" is not a locale of this project (${[p.sourceLocale, ...p.targets].join(", ")}).`,
+      );
+    const qs = new URLSearchParams({ locale, environment: settings.environment });
+    if (settings.format) qs.set("format", settings.format);
+    if (flags.all) qs.set("all", "true");
+    const file = await api.get(`/projects/${settings.project}/export?${qs}`);
+    const dest = localePath(config.root, pattern, locale);
+    if (file.count === 0) {
+      empty++;
+      io.out(
+        `${locale.padEnd(8)} nothing to pull${flags.all ? "" : " (no approved translations yet; use --all to include drafts)"}`,
+      );
+      continue;
+    }
+    const before = existsSync(dest) ? readFileSync(dest, "utf8") : null;
+    if (before === file.text) {
+      unchanged++;
+      io.out(`${locale.padEnd(8)} ${rel(io.cwd, dest)} unchanged (${file.count} keys)`);
+      continue;
+    }
+    if (!flags["dry-run"]) {
+      mkdirSync(path.dirname(dest), { recursive: true });
+      writeFileSync(dest, file.text);
+    }
+    written++;
+    io.out(
+      `${locale.padEnd(8)} ${flags["dry-run"] ? "would write" : "wrote"} ${rel(io.cwd, dest)} (${file.count} keys)`,
+    );
+  }
+  io.out(
+    `Done: ${written} ${flags["dry-run"] ? "to write" : "written"}, ${unchanged} unchanged${empty ? `, ${empty} empty` : ""}.`,
+  );
+}
+
+function describe(locale, r, io) {
+  io.out(
+    `${locale.padEnd(8)} created ${r.created}, updated ${r.updated}, skipped ${r.skipped}${r.invalid.length ? `, ${r.invalid.length} invalid` : ""}`,
+  );
+  for (const bad of r.invalid.slice(0, 10)) io.out(`           ! ${bad.key}: ${bad.reason}`);
+  if (r.invalid.length > 10) io.out(`           … and ${r.invalid.length - 10} more`);
+}
+
+export async function push({ settings, io, flags, config }) {
+  requireKey(settings);
+  requireProject(settings);
+  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const p = await loadProject(api, settings);
+  const pattern = settings.files ?? DEFAULT_FILES[p.format];
+  const only = list(flags.locale);
+  const strategy = flags.overwrite ? "overwrite" : "keep";
+  const jobs = [];
+  if (!only || only.includes(p.sourceLocale)) jobs.push(p.sourceLocale);
+  if (flags.translations || only)
+    for (const t of p.targets) if (!only || only.includes(t)) jobs.push(t);
+  for (const l of only ?? [])
+    if (l !== p.sourceLocale && !p.targets.includes(l))
+      throw new CliError(`"${l}" is not a locale of this project.`);
+  const send = [];
+  for (const locale of jobs) {
+    const file = localePath(config.root, pattern, locale);
+    if (!existsSync(file)) {
+      if (locale === p.sourceLocale)
+        throw new CliError(
+          `Source file ${rel(io.cwd, file)} not found. Check "files" in ${CONFIG_FILE}.`,
+        );
+      io.out(`${locale.padEnd(8)} no file at ${rel(io.cwd, file)}, skipped`);
+      continue;
+    }
+    send.push({ locale, file });
+  }
+  if (send.length === 0) throw new CliError("Nothing to push.");
+  let invalid = 0;
+  for (const { locale, file } of send) {
+    if (flags["dry-run"]) {
+      io.out(`${locale.padEnd(8)} would push ${rel(io.cwd, file)}`);
+      continue;
+    }
+    const text = readFileSync(file, "utf8");
+    const r = await api.post(`/projects/${settings.project}/import`, {
+      environment: settings.environment,
+      locale,
+      format: p.format,
+      filename: path.basename(file),
+      text,
+      strategy,
+    });
+    describe(locale, r, io);
+    invalid += r.invalid.length;
+  }
+  io.out(
+    flags["dry-run"]
+      ? "Dry run: nothing was sent."
+      : `Done${invalid ? ` with ${invalid} invalid entries (see above)` : ""}. Imported translations arrive as drafts for review.`,
+  );
+  return invalid > 0 && flags.strict ? 1 : 0;
+}

@@ -96,7 +96,8 @@ export interface ExportResult {
 
 export async function exportProject(
   supabase: UserClient,
-  userId: string,
+  /** The signed-in user whose `files.export` permission is checked; null when the caller (an API key) is already authorized. */
+  userId: string | null,
   input: {
     projectId: string;
     env: string;
@@ -111,12 +112,14 @@ export async function exportProject(
     .eq("id", input.projectId)
     .maybeSingle();
   if (!project) throw new FileError("Project not found");
-  const allowed = await supabase.rpc("has_permission", {
-    _org: project["org_id"],
-    _user: userId,
-    _perm: "files.export",
-  });
-  if (!allowed.data) throw new FileError("You do not have permission to export files.");
+  if (userId !== null) {
+    const allowed = await supabase.rpc("has_permission", {
+      _org: project["org_id"],
+      _user: userId,
+      _perm: "files.export",
+    });
+    if (!allowed.data) throw new FileError("You do not have permission to export files.");
+  }
   const format = (input.format ?? project["format"]) as FileFormat;
   const adapter = getAdapter(format);
   const sourceLocale = String(project["source_locale"]);

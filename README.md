@@ -78,6 +78,10 @@ Bablefy staff get a separate area at `/admin` to run the platform: an overview (
 - **Suspension** makes an organization read-only (every permission check fails; members can still read). **Disabling a user** revokes their sessions and blocks sign-in.
 - Reminder emails need the `EMAIL_*` provider settings; without them the action explains that nothing was sent.
 
+## CLI
+
+`cli/` is a dependency-free command line client (`bablefy pull` / `bablefy push`) built on the REST API: it downloads approved translations into your repo and uploads source strings as keys, authenticating with an organization API key. See [cli/README.md](cli/README.md). API keys can now import and export files (`write` scope to import, `read` to export); imports never approve anything. It is covered by unit tests against a fake API and by Playwright journeys that run the real CLI against the app (`bun run test:e2e`).
+
 ## End-to-end tests (Playwright)
 
 `bun run test:e2e` drives the real app in a browser: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, cross-tenant isolation, and the platform admin area.

@@ -1,0 +1,65 @@
+# Bablefy CLI
+
+Pull translated files into your repository and push source strings, from your terminal or CI. No dependencies; needs Node 18+.
+
+```sh
+npx bablefy --help          # or install: npm i -g bablefy   (once published)
+```
+
+## Quick start
+
+1. In Bablefy, open **Settings → API keys** and create a key (`read` to pull, `write` to push). Export it:
+   ```sh
+   export BABLEFY_API_KEY=lk_...
+   ```
+2. In your repo, find your project id and write the config:
+   ```sh
+   bablefy projects
+   bablefy init --project <project-id> --files "locales/{locale}.json"
+   ```
+   This creates `bablefy.json` (commit it; it never contains the key).
+3. Sync:
+   ```sh
+   bablefy push                 # upload the source file → creates/updates keys
+   bablefy pull                 # download approved translations for every target locale
+   ```
+
+## Commands
+
+| Command                                                                            | What it does                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bablefy projects [--json]`                                                        | Lists the projects the key can see (with ids).                                                                                                                                                                           |
+| `bablefy init --project <id> [--files <pattern>] [--env production] [--force]`     | Writes `bablefy.json` from the project's format and locales.                                                                                                                                                             |
+| `bablefy pull [--locale es,de] [--all] [--include-source] [--dry-run]`             | Writes one file per target locale. Only **approved** translations unless `--all`. Files that would not change are left alone; locales with nothing to write are skipped.                                                 |
+| `bablefy push [--overwrite] [--translations] [--locale es] [--dry-run] [--strict]` | Uploads the source-locale file. `--translations` (or `--locale`) also uploads existing target files. `--overwrite` replaces changed values; the default keeps existing ones. `--strict` exits 1 if any entry is invalid. |
+
+## Configuration (`bablefy.json`)
+
+```json
+{
+  "project": "11111111-1111-4111-8111-111111111111",
+  "environment": "production",
+  "sourceLocale": "en-US",
+  "format": "json",
+  "files": "locales/{locale}.json"
+}
+```
+
+Precedence is flags, then environment (`BABLEFY_API_KEY`, `BABLEFY_API_URL`, `BABLEFY_PROJECT`), then the file. `files` must contain `{locale}` and stay inside the project directory. The default API URL is `https://bablefy.aliraza432.workers.dev`; set `apiUrl` or `BABLEFY_API_URL` to use another deployment.
+
+Formats: `json`, `yaml`, `xliff`, `po`, `android_xml`, `ios_strings` (the project's format by default).
+
+## Safety
+
+- **Nothing is auto-approved.** Everything `push` uploads arrives as a **draft**; a reviewer approves it in Bablefy, and only then does `pull` return it.
+- API keys are scoped to one organization. A `read` key cannot push; the CLI says so (exit code 2).
+- Exit codes: `0` success, `1` failure (or invalid entries with `--strict`), `2` usage or authentication problems.
+
+## CI example (GitHub Actions)
+
+```yaml
+- run: npx bablefy pull
+  env:
+    BABLEFY_API_KEY: ${{ secrets.BABLEFY_API_KEY }}
+- run: git diff --exit-code locales || echo "translations changed"
+```

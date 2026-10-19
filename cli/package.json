@@ -1,0 +1,24 @@
+{
+  "name": "bablefy",
+  "version": "0.1.0",
+  "description": "Command line client for Bablefy: pull translated files into your repo and push source strings.",
+  "type": "module",
+  "bin": {
+    "bablefy": "bin/bablefy.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "localization",
+    "i18n",
+    "translation",
+    "cli"
+  ]
+}

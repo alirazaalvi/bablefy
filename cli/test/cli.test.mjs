@@ -1,0 +1,328 @@
+// @vitest-environment node
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { parseArgs, UsageError } from "../src/args.mjs";
+import { localePath, resolveSettings } from "../src/config.mjs";
+import { main } from "../src/cli.mjs";
+
+const PROJECT = "11111111-1111-4111-8111-111111111111";
+const KEY = "lk_abcd1234_secret";
+
+let server;
+let base;
+let requests = [];
+let routes = {};
+const json = (res, status, body) => {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+};
+beforeAll(async () => {
+  server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const url = new URL(req.url, "http://x");
+      const entry = {
+        method: req.method,
+        path: url.pathname.replace("/api/public/v1", ""),
+        query: Object.fromEntries(url.searchParams),
+        auth: req.headers.authorization,
+        body: body ? JSON.parse(body) : null,
+      };
+      requests.push(entry);
+      const handler = routes[`${req.method} ${entry.path}`];
+      if (!handler) return json(res, 404, { error: "Not found" });
+      const out = handler(entry);
+      return json(res, out.status ?? 200, out.body ?? out);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+afterAll(() => server.close());
+
+const dirs = [];
+afterEach(() => {
+  requests = [];
+  routes = {};
+  while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true });
+});
+function sandbox(files = {}, config) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "bablefy-cli-"));
+  dirs.push(dir);
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    writeFileSync(path.join(dir, name), content);
+  }
+  if (config)
+    writeFileSync(
+      path.join(dir, "bablefy.json"),
+      JSON.stringify({ apiUrl: base, project: PROJECT, files: "locales/{locale}.json", ...config }),
+    );
+  return dir;
+}
+async function run(argv, { cwd, env = { BABLEFY_API_KEY: KEY } } = {}) {
+  let stdout = "";
+  let stderr = "";
+  const code = await main(argv, {
+    cwd,
+    env: { BABLEFY_API_URL: base, ...env },
+    stdout: { write: (s) => (stdout += s) },
+    stderr: { write: (s) => (stderr += s) },
+    fetch: globalThis.fetch,
+  });
+  return { code, stdout, stderr };
+}
+const projectRoute = (over = {}) => ({
+  [`GET /projects/${PROJECT}`]: () => ({
+    id: PROJECT,
+    name: "web",
+    format: "json",
+    source_locale: "en-US",
+    locales: [
+      { locale: "de", is_source: false },
+      { locale: "en-US", is_source: true },
+      { locale: "es", is_source: false },
+    ],
+    ...over,
+  }),
+});
+const exportRoute = (files) => ({
+  [`GET /projects/${PROJECT}/export`]: (r) =>
+    files[r.query.locale] ?? { filename: "x", mime: "x", text: "{}", count: 0 },
+});
+
+describe("arguments and settings", () => {
+  it("parses commands, positionals and flags in both styles", () => {
+    expect(parseArgs(["pull", "--locale", "es,de", "--all", "--env=staging", "extra"])).toEqual({
+      command: "pull",
+      positionals: ["extra"],
+      flags: { locale: "es,de", all: true, env: "staging" },
+    });
+    expect(() => parseArgs(["pull", "--locale"])).toThrow(UsageError);
+  });
+
+  it("resolves flags over environment over bablefy.json and keeps the key out of the file", () => {
+    const config = {
+      values: { project: "from-file", environment: "dev", files: "a/{locale}.json" },
+    };
+    const s = resolveSettings({
+      flags: { project: "from-flag" },
+      env: { BABLEFY_PROJECT: "from-env", BABLEFY_API_KEY: KEY },
+      config,
+    });
+    expect(s).toMatchObject({
+      project: "from-flag",
+      environment: "dev",
+      files: "a/{locale}.json",
+      key: KEY,
+    });
+    expect(() =>
+      resolveSettings({ flags: {}, env: {}, config: { values: { apiKey: "lk_x" } } }),
+    ).toThrow(/Do not store the API key/);
+  });
+
+  it("keeps file paths inside the project directory", () => {
+    expect(localePath("/proj", "locales/{locale}.json", "es")).toBe(
+      path.resolve("/proj/locales/es.json"),
+    );
+    expect(() => localePath("/proj", "../{locale}.json", "es")).toThrow(/outside/);
+    expect(() => localePath("/proj", "locales/{locale}.json", "../etc")).toThrow(/Unsafe/);
+    expect(() => localePath("/proj", "locales/file.json", "es")).toThrow(/\{locale\}/);
+  });
+});
+
+describe("help, version and errors", () => {
+  it("prints help and the version, and rejects unknown commands", async () => {
+    expect((await run(["--help"], { cwd: sandbox() })).stdout).toMatch(/Usage: bablefy/);
+    expect((await run(["--version"], { cwd: sandbox() })).stdout).toMatch(/^\d+\.\d+\.\d+/);
+    const bad = await run(["frobnicate"], { cwd: sandbox() });
+    expect(bad.code).toBe(2);
+    expect(bad.stderr).toMatch(/Unknown command/);
+  });
+
+  it("explains a missing or malformed API key and a missing project", async () => {
+    const dir = sandbox();
+    expect((await run(["projects"], { cwd: dir, env: {} })).stderr).toMatch(/BABLEFY_API_KEY/);
+    expect(
+      (await run(["projects"], { cwd: dir, env: { BABLEFY_API_KEY: "nope" } })).stderr,
+    ).toMatch(/lk_/);
+    expect((await run(["pull"], { cwd: dir })).stderr).toMatch(/No project/);
+  });
+
+  it("maps 401 and 403 to actionable messages with exit code 2", async () => {
+    routes["GET /projects"] = () => ({
+      status: 401,
+      body: { error: "Invalid or revoked API key" },
+    });
+    const a = await run(["projects"], { cwd: sandbox() });
+    expect(a.code).toBe(2);
+    expect(a.stderr).toMatch(/Invalid or revoked API key/);
+    routes[`GET /projects/${PROJECT}`] = projectRoute()[`GET /projects/${PROJECT}`];
+    routes[`POST /projects/${PROJECT}/import`] = () => ({
+      status: 403,
+      body: { error: "This API key does not have the write scope" },
+    });
+    const b = await run(["push"], { cwd: sandbox({ "locales/en-US.json": "{}" }, {}) });
+    expect(b.code).toBe(2);
+    expect(b.stderr).toMatch(/write/);
+  });
+
+  it("retries GET requests after a server error", async () => {
+    let calls = 0;
+    routes["GET /projects"] = () =>
+      ++calls < 3 ? { status: 503, body: { error: "busy" } } : { projects: [] };
+    const r = await run(["projects"], { cwd: sandbox() });
+    expect(r.code).toBe(0);
+    expect(calls).toBe(3);
+  });
+});
+
+describe("projects and init", () => {
+  it("lists projects as a table or JSON", async () => {
+    routes["GET /projects"] = () => ({
+      projects: [{ id: PROJECT, name: "web", format: "json", key_count: 12, locale_count: 2 }],
+    });
+    const t = await run(["projects"], { cwd: sandbox() });
+    expect(t.stdout).toContain("web");
+    expect(t.stdout).toContain(PROJECT);
+    expect(JSON.parse((await run(["projects", "--json"], { cwd: sandbox() })).stdout)).toHaveLength(
+      1,
+    );
+    expect(requests[0].auth).toBe(`Bearer ${KEY}`);
+  });
+
+  it("writes bablefy.json from the project and refuses to overwrite it", async () => {
+    Object.assign(routes, projectRoute({ format: "ios_strings" }));
+    const dir = sandbox();
+    const r = await run(["init", "--project", PROJECT], { cwd: dir });
+    expect(r.code).toBe(0);
+    const cfg = JSON.parse(readFileSync(path.join(dir, "bablefy.json"), "utf8"));
+    expect(cfg).toMatchObject({
+      project: PROJECT,
+      sourceLocale: "en-US",
+      format: "ios_strings",
+      files: "{locale}.lproj/Localizable.strings",
+      apiUrl: base,
+    });
+    expect(JSON.stringify(cfg)).not.toContain(KEY);
+    expect((await run(["init", "--project", PROJECT], { cwd: dir })).stderr).toMatch(
+      /already exists/,
+    );
+    expect((await run(["init", "--project", PROJECT, "--force"], { cwd: dir })).code).toBe(0);
+  });
+});
+
+describe("pull", () => {
+  it("writes each target locale, skips unchanged files and leaves empty ones alone", async () => {
+    Object.assign(
+      routes,
+      projectRoute(),
+      exportRoute({ es: { text: '{"a":"hola"}\n', count: 1 }, de: { text: "{}", count: 0 } }),
+    );
+    const dir = sandbox({}, {});
+    const first = await run(["pull"], { cwd: dir });
+    expect(first.code).toBe(0);
+    expect(readFileSync(path.join(dir, "locales/es.json"), "utf8")).toBe('{"a":"hola"}\n');
+    expect(existsSync(path.join(dir, "locales/de.json"))).toBe(false);
+    expect(first.stdout).toMatch(/no approved translations yet/);
+    const second = await run(["pull"], { cwd: dir });
+    expect(second.stdout).toMatch(/unchanged/);
+    expect(requests.find((r) => r.path.endsWith("/export")).query).toMatchObject({
+      environment: "production",
+    });
+  });
+
+  it("supports --all, --locale, --include-source and --dry-run", async () => {
+    Object.assign(
+      routes,
+      projectRoute(),
+      exportRoute({
+        es: { text: '{"a":"hola"}', count: 1 },
+        "en-US": { text: '{"a":"hi"}', count: 1 },
+      }),
+    );
+    const dir = sandbox({}, {});
+    const dry = await run(["pull", "--locale", "es", "--all", "--dry-run"], { cwd: dir });
+    expect(dry.stdout).toMatch(/would write/);
+    expect(existsSync(path.join(dir, "locales/es.json"))).toBe(false);
+    expect(requests.find((r) => r.path.endsWith("/export")).query.all).toBe("true");
+    await run(["pull", "--include-source", "--locale", "en-US"], { cwd: dir });
+    expect(readFileSync(path.join(dir, "locales/en-US.json"), "utf8")).toBe('{"a":"hi"}');
+    expect((await run(["pull", "--locale", "xx"], { cwd: dir })).stderr).toMatch(/not a locale/);
+  });
+
+  it("uses the configured environment and file pattern", async () => {
+    Object.assign(routes, projectRoute(), exportRoute({ es: { text: "x", count: 1 } }));
+    const dir = sandbox({}, { environment: "staging", files: "i18n/{locale}/app.json" });
+    await run(["pull", "--locale", "es"], { cwd: dir });
+    expect(existsSync(path.join(dir, "i18n/es/app.json"))).toBe(true);
+    expect(requests.find((r) => r.path.endsWith("/export")).query.environment).toBe("staging");
+  });
+});
+
+describe("push", () => {
+  const importRoute = (result) => ({
+    [`POST /projects/${PROJECT}/import`]: () =>
+      result ?? { created: 2, updated: 0, skipped: 1, invalid: [] },
+  });
+
+  it("uploads the source file as keep by default, with the right filename and format", async () => {
+    Object.assign(routes, projectRoute(), importRoute());
+    const dir = sandbox({ "locales/en-US.json": '{"a":"A","b":"B"}' }, {});
+    const r = await run(["push"], { cwd: dir });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/created 2, updated 0, skipped 1/);
+    const sent = requests.find((q) => q.method === "POST");
+    expect(sent.body).toMatchObject({
+      locale: "en-US",
+      format: "json",
+      filename: "en-US.json",
+      strategy: "keep",
+      environment: "production",
+      text: '{"a":"A","b":"B"}',
+    });
+    expect(requests.filter((q) => q.method === "POST")).toHaveLength(1);
+  });
+
+  it("pushes existing translation files with --translations and honours --overwrite", async () => {
+    Object.assign(routes, projectRoute(), importRoute());
+    const dir = sandbox({ "locales/en-US.json": "{}", "locales/es.json": '{"a":"hola"}' }, {});
+    const r = await run(["push", "--translations", "--overwrite"], { cwd: dir });
+    expect(r.stdout).toMatch(/de\s+no file/);
+    const posts = requests.filter((q) => q.method === "POST");
+    expect(posts.map((p) => p.body.locale)).toEqual(["en-US", "es"]);
+    expect(posts.every((p) => p.body.strategy === "overwrite")).toBe(true);
+  });
+
+  it("reports invalid entries and exits non-zero only with --strict", async () => {
+    Object.assign(
+      routes,
+      projectRoute(),
+      importRoute({
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        invalid: [{ key: "bad key", reason: "Invalid key name" }],
+      }),
+    );
+    const dir = sandbox({ "locales/en-US.json": "{}" }, {});
+    const loose = await run(["push"], { cwd: dir });
+    expect(loose.code).toBe(0);
+    expect(loose.stdout).toMatch(/bad key: Invalid key name/);
+    expect((await run(["push", "--strict"], { cwd: dir })).code).toBe(1);
+  });
+
+  it("fails clearly when the source file is missing and sends nothing on --dry-run", async () => {
+    Object.assign(routes, projectRoute(), importRoute());
+    const empty = sandbox({}, {});
+    expect((await run(["push"], { cwd: empty })).stderr).toMatch(/Source file .* not found/);
+    const dir = sandbox({ "locales/en-US.json": "{}" }, {});
+    const dry = await run(["push", "--dry-run"], { cwd: dir });
+    expect(dry.stdout).toMatch(/would push/);
+    expect(requests.filter((q) => q.method === "POST")).toHaveLength(0);
+  });
+});
