@@ -269,3 +269,36 @@ test.describe("activity feed", () => {
     await expect(item).toBeVisible();
   });
 });
+
+test.describe("saved views", () => {
+  test("saves the current filters, restores them from the list, and deletes the view", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Views Co");
+    await createProject(page, "views-app", "es");
+    await addKey(page, "views.one", "One");
+    await addKey(page, "views.two", "Two");
+    await page.goto("/strings");
+    await page.getByRole("textbox", { name: "Filter keys or values" }).fill("views.two");
+    await expect(row(page, "views.one")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Save view" }).click();
+    const dialog = page.getByRole("dialog", { name: "Save view" });
+    await dialog.getByLabel("Name").fill("Just two");
+    await dialog.getByLabel("Share with the whole organization").check();
+    await dialog.getByRole("button", { name: "Save view" }).click();
+    await expect(page.getByText("View saved")).toBeVisible();
+
+    await page.getByRole("textbox", { name: "Filter keys or values" }).fill("");
+    await expect(row(page, "views.one")).toBeVisible();
+    await page.getByLabel("Saved views").selectOption({ label: "Just two (shared)" });
+    await expect(page.getByRole("textbox", { name: "Filter keys or values" })).toHaveValue(
+      "views.two",
+    );
+    await expect(row(page, "views.one")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Delete view Just two" }).click();
+    await expect(page.getByText("View deleted")).toBeVisible();
+    await expect(page.getByLabel("Saved views").locator("option")).toHaveCount(1);
+  });
+});

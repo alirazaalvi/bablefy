@@ -1,3 +1,4 @@
+import { SavedViews } from "@/components/tms/SavedViews";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -437,6 +438,16 @@ function StringsPage() {
                 </option>
               ))}
             </select>
+            <SavedViews
+              current={{ projectId: pid ?? null, q, status: filter, tag, hidden }}
+              onApply={(f) => {
+                if (f.projectId) setProjectId(f.projectId);
+                setQ(f.q ?? "");
+                setFilter((f.status as "all" | Status | undefined) ?? "all");
+                setTag(f.tag ?? null);
+                setHidden(f.hidden ?? []);
+              }}
+            />
             <div className="flex w-64 items-center gap-2 rounded border border-border bg-card px-2 py-1">
               <Search className="size-3.5 text-muted-foreground" />
               <input
