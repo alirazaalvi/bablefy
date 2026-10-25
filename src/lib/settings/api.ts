@@ -451,9 +451,11 @@ export async function fetchAudit(
   return (check(await q.order("seq", { ascending: false }).limit(limit)) as AuditRow[]) ?? [];
 }
 
-const csvCell = (v: unknown) => {
-  const s =
+export const csvCell = (v: unknown) => {
+  let s =
     v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  // A report opened in a spreadsheet must not run text that starts like a formula.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export function auditToCsv(rows: AuditRow[], actorName: (id: string | null) => string): string {

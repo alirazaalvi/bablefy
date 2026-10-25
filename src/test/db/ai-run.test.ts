@@ -1185,4 +1185,102 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     );
     expect(await runDigest(rt)).toEqual({ orgs: 1, sent: 0, failed: 1 });
   });
+
+  it("never replaces text a person typed while the model was working", async () => {
+    const s = await setup();
+    const d = s.deps(s.owner, () => "");
+    const keyId = await s.key(s.project, "nav.home");
+    const out = await translateItems(
+      {
+        admin: d.admin as never,
+        userId: null,
+        can: d.can,
+        decrypt: d.decrypt,
+        platformKey: "k",
+        translator: {
+          translate: async () => {
+            // The translator "thinks" while a person saves their own version.
+            await s.o.q("select public.save_translation($1,'es','Mi versión',null,false)", [keyId]);
+            return "Versión de la IA";
+          },
+        },
+      },
+      {
+        projectId: s.project,
+        environment: "production",
+        items: [{ keyId, locale: "es" }],
+        overwrite: false,
+      },
+    );
+    expect(out[0]).toMatchObject({ status: "skipped" });
+    const row = await s.o.q<{ value: string; status: string }>(
+      "select value, status::text from public.translations where key_id = $1 and locale = 'es'",
+      [keyId],
+    );
+    expect(row[0]).toEqual({ value: "Mi versión", status: "draft" });
+    // With overwrite explicitly requested, the model's text does replace it.
+    const forced = await translateItems(
+      {
+        admin: d.admin as never,
+        userId: s.owner,
+        can: d.can,
+        decrypt: d.decrypt,
+        platformKey: "k",
+        translator: { translate: async () => "Forzado" },
+      },
+      {
+        projectId: s.project,
+        environment: "production",
+        items: [{ keyId, locale: "es" }],
+        overwrite: true,
+      },
+    );
+    expect(forced[0]).toMatchObject({ status: "ai", value: "Forzado" });
+  });
+
+  it("runs the autopilot and digest one at a time, even if the scheduler fires twice", async () => {
+    const s = await setup();
+    await s.o.q(
+      "insert into public.project_ai_settings(project_id, org_id, auto_translate) values ($1,$2,true)",
+      [s.project, s.org],
+    );
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const base = s.deps(null, () => "");
+    const rt = {
+      admin: base.admin,
+      decrypt: base.decrypt,
+      platformKey: "k",
+      makeLlm: base.makeLlm,
+      translator: {
+        translate: async (a: { text: string }) => {
+          maxInFlight = Math.max(maxInFlight, ++inFlight);
+          await new Promise((r) => setTimeout(r, 40));
+          inFlight--;
+          return `ES(${a.text})`;
+        },
+      },
+    };
+    const [x, y] = await Promise.all([runAutopilot(rt), runAutopilot(rt)]);
+    const [none, all] = [x.translated, y.translated].sort((a, b) => a - b);
+    expect(none).toBe(0);
+    expect(all).toBeGreaterThanOrEqual(8);
+    expect(maxInFlight).toBe(1);
+    // The lease is released afterwards, so the next run proceeds normally.
+    expect((await runAutopilot(rt)).translated).toBe(0);
+    const held = (
+      await (
+        await db.service()
+      ).q<{ ok: boolean }>("select public.job_lease('ai_autopilot', 60) as ok")
+    )[0]!.ok;
+    expect(held).toBe(true);
+    expect((await runAutopilot(rt)).projects).toBe(0);
+    expect(
+      (
+        await (
+          await db.service()
+        ).q<{ ok: boolean }>("select public.job_lease('ai_autopilot', 60) as ok")
+      )[0]!.ok,
+    ).toBe(false);
+  });
 });

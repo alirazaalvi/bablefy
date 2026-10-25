@@ -62,7 +62,9 @@ const req = (items: { keyId: string; locale: string }[], overwrite = false) => (
   overwrite,
 });
 const stored = () =>
-  supabaseMock.rpcCalls.filter((c) => c.name === "system_set_translation").map((c) => c.args);
+  supabaseMock.rpcCalls
+    .filter((c) => c.name === "system_set_translation" || c.name === "system_fill_translation")
+    .map((c) => c.args);
 const usage = () =>
   supabaseMock.rpcCalls.filter((c) => c.name === "record_mt_usage").map((c) => c.args);
 
@@ -81,6 +83,7 @@ beforeEach(() => {
   supabaseMock.onRpc("glossary_terms_for", () => []);
   supabaseMock.onRpc("assert_quota", () => null);
   supabaseMock.onRpc("system_set_translation", () => null);
+  supabaseMock.onRpc("system_fill_translation", () => true);
   supabaseMock.onRpc("record_mt_usage", () => 1);
 });
 

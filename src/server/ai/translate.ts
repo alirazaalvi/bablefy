@@ -266,21 +266,28 @@ export async function translateItems(
       throw new BudgetExceededError("This project's monthly AI budget is used up.");
   }
 
-  const store = (
+  // Without `overwrite` the write only fills a still-empty translation, so text a person typed while the model was
+  // working is never replaced. `applied` is false when someone got there first.
+  const store = async (
     item: TranslateItem,
     value: string,
     status: "ai" | "draft",
     lowConfidence: boolean,
-  ) =>
-    admin.rpc("system_set_translation", {
-      _key: item.keyId,
-      _locale: item.locale,
-      _value: value,
-      _status: status,
-      _source: deps.source ?? "ai",
-      _actor: deps.userId,
-      _low_confidence: lowConfidence,
-    });
+  ): Promise<{ error: { message: string } | null; applied: boolean }> => {
+    const r = await admin.rpc(
+      req.overwrite ? "system_set_translation" : "system_fill_translation",
+      {
+        _key: item.keyId,
+        _locale: item.locale,
+        _value: value,
+        _status: status,
+        _source: deps.source ?? "ai",
+        _actor: deps.userId,
+        _low_confidence: lowConfidence,
+      },
+    );
+    return { error: r.error, applied: req.overwrite ? true : r.data !== false };
+  };
 
   /** Who/what produced a translation, kept for reviewers. Never blocks the translation itself. */
   const audit = async (
@@ -318,6 +325,10 @@ export async function translateItems(
       if (w.tm !== null) {
         const s = await store(item, w.tm, "ai", false);
         if (s.error) throw new Error(s.error.message);
+        if (!s.applied) {
+          results.set(rid(item), { ...item, status: "skipped" });
+          continue;
+        }
         await audit(item, w.tm, w.creds, "tm", {}, []);
         results.set(rid(item), { ...item, status: "ai", value: w.tm, via: "tm" });
         continue;
@@ -363,6 +374,10 @@ export async function translateItems(
       const lost = problems(out) || out === "" || unsafe.length > 0;
       const s = await store(item, out, lost ? "draft" : "ai", lost);
       if (s.error) throw new Error(s.error.message);
+      if (!s.applied) {
+        results.set(rid(item), { ...item, status: "skipped" });
+        continue;
+      }
       await audit(
         item,
         out,

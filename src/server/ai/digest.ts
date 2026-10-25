@@ -14,6 +14,21 @@ export async function runDigest(
 ): Promise<{ orgs: number; sent: number; failed: number }> {
   const sys: AiDeps = { ...deps, userId: null, can: async () => true };
   const out = { orgs: 0, sent: 0, failed: 0 };
+  const lease = await deps.admin.rpc("job_lease", { _name: "ai_digest", _seconds: 240 });
+  if (lease.data !== true) return out;
+  try {
+    await sendAll(sys, deps, out);
+  } finally {
+    await deps.admin.rpc("job_lease_release", { _name: "ai_digest" });
+  }
+  return out;
+}
+
+async function sendAll(
+  sys: AiDeps,
+  deps: Omit<AiDeps, "userId" | "can">,
+  out: { orgs: number; sent: number; failed: number },
+) {
   const { data, error } = await deps.admin.rpc("ai_digest_work", {});
   if (error) throw new Error(error.message);
   for (const w of (data ?? []) as Work[]) {
@@ -42,5 +57,4 @@ export async function runDigest(
       console.error("[ai/digest]", w.org_id, e instanceof Error ? e.message : e);
     }
   }
-  return out;
 }
