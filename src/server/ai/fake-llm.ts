@@ -78,6 +78,23 @@ export function createFakeLlm(): Llm {
       }
       if (system.includes("assistant for the localization project")) {
         const q = data(user, /^request$/)[0]?.body ?? "";
+        if (/\btask\b/i.test(q))
+          return JSON.stringify({
+            kind: "task",
+            task: {
+              kind: "translate",
+              locale: "es",
+              title: "Translate Spanish strings",
+              description: "Please translate.",
+            },
+            answer: "Here is a task.",
+          });
+        if (/glossary term/i.test(q))
+          return JSON.stringify({
+            kind: "glossary",
+            glossary: { term: "Cart", notes: "Shopping", translations: { es: "Carrito" } },
+            answer: "Here is a term.",
+          });
         if (/how many/i.test(q))
           return JSON.stringify({
             kind: "answer",

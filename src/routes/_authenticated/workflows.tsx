@@ -1,3 +1,4 @@
+import { AiWorkflowBuilder } from "@/lib/workflows/AiBuilder";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -160,6 +161,13 @@ function Workflows() {
                   </option>
                 ))}
               </select>
+            )}
+            {wf.data && canEdit && canRun && project && (
+              <AiWorkflowBuilder
+                projectId={project.id}
+                workflowId={wf.data.workflow.id}
+                onSaved={refresh}
+              />
             )}
             {wf.data && canEdit && (
               <label className="flex items-center gap-2 text-xs text-muted-foreground">

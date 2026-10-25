@@ -4,6 +4,7 @@ import { useTenant } from "@/lib/tenant";
 import {
   ApiKeysSection,
   AuditSection,
+  LanguageRoutingSection,
   OrganizationSection,
   PlanUsageSection,
   QaRulesSection,
@@ -41,6 +42,7 @@ function SettingsPage() {
         <PlanUsageSection />
         <SsoSection />
         <ProvidersSection />
+        <LanguageRoutingSection />
         <ApiKeysSection />
         <QaRulesSection />
         <WebhooksSection />

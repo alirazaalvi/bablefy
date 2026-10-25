@@ -6,6 +6,101 @@ export type Database = {
 
   public: {
     Tables: {
+      ai_digests: {
+        Row: {
+          org_id: string;
+          sent_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          org_id: string;
+          sent_at?: string;
+        };
+        Update: {
+          org_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_digests_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ai_generations: {
+        Row: {
+          context: NonNullable<Json>;
+          created_at: string;
+          id: string;
+          key_source: string;
+          locale: string;
+          model: string;
+          org_id: string;
+          project_id: string;
+          provider: string;
+          safety: NonNullable<Json>;
+          translation_id: string;
+          value: string;
+          via: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          context?: NonNullable<Json>;
+          created_at?: string;
+          id?: string;
+          key_source: string;
+          locale: string;
+          model: string;
+          org_id: string;
+          project_id: string;
+          provider: string;
+          safety?: NonNullable<Json>;
+          translation_id: string;
+          value: string;
+          via: string;
+        };
+        Update: {
+          context?: NonNullable<Json>;
+          created_at?: string;
+          id?: string;
+          key_source?: string;
+          locale?: string;
+          model?: string;
+          org_id?: string;
+          project_id?: string;
+          provider?: string;
+          safety?: NonNullable<Json>;
+          translation_id?: string;
+          value?: string;
+          via?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_generations_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_generations_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ai_generations_translation_id_fkey";
+            columns: ["translation_id"];
+            isOneToOne: false;
+            referencedRelation: "translations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       api_keys: {
         Row: {
           created_at: string;
@@ -967,6 +1062,7 @@ export type Database = {
           auto_approve_min: number | null;
           auto_review: boolean;
           auto_translate: boolean;
+          monthly_credit_budget: number | null;
           org_id: string;
           project_id: string;
           updated_at: string;
@@ -977,6 +1073,7 @@ export type Database = {
           auto_approve_min?: number | null;
           auto_review?: boolean;
           auto_translate?: boolean;
+          monthly_credit_budget?: number | null;
           org_id: string;
           project_id: string;
           updated_at?: string;
@@ -986,6 +1083,7 @@ export type Database = {
           auto_approve_min?: number | null;
           auto_review?: boolean;
           auto_translate?: boolean;
+          monthly_credit_budget?: number | null;
           org_id?: string;
           project_id?: string;
           updated_at?: string;
@@ -1142,6 +1240,33 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "provider_configs_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      provider_routes: {
+        Row: {
+          locale: string;
+          org_id: string;
+          provider: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          locale: string;
+          org_id: string;
+          provider: string;
+        };
+        Update: {
+          locale?: string;
+          org_id?: string;
+          provider?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "provider_routes_org_id_fkey";
             columns: ["org_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
@@ -1991,6 +2116,7 @@ export type Database = {
           chars: number;
           created_at: string;
           credits: number;
+          feature: string;
           id: string;
           kind: string;
           org_id: string;
@@ -2002,6 +2128,7 @@ export type Database = {
           chars: number;
           created_at?: string;
           credits: number;
+          feature?: string;
           id?: string;
           kind?: string;
           org_id: string;
@@ -2012,6 +2139,7 @@ export type Database = {
           chars?: number;
           created_at?: string;
           credits?: number;
+          feature?: string;
           id?: string;
           kind?: string;
           org_id?: string;
@@ -2547,6 +2675,14 @@ export type Database = {
         Returns: undefined;
       };
       ai_autopilot_work: { Args: { _per_project?: number; _projects?: number }; Returns: Json };
+      ai_calibration: { Args: { _org: string; _project?: string }; Returns: Json };
+      ai_digest_send: { Args: { _org: string; _summary: string }; Returns: undefined };
+      ai_digest_work: { Args: { _orgs?: number }; Returns: Json };
+      ai_feedback_examples: {
+        Args: { _limit?: number; _locale: string; _project: string };
+        Returns: Json;
+      };
+      ai_project_over_budget: { Args: { _needed: number; _project: string }; Returns: boolean };
       ai_project_stats: { Args: { _project: string }; Returns: Json };
       ai_qa_findings: {
         Args: { _translation: string };
@@ -2574,6 +2710,7 @@ export type Database = {
           target_text: string;
         }[];
       };
+      ai_usage_breakdown: { Args: { _org: string }; Returns: Json };
       archive_project: { Args: { _id: string }; Returns: undefined };
       assert_project_active: { Args: { _project: string }; Returns: undefined };
       assert_quota: {
@@ -3045,6 +3182,10 @@ export type Database = {
           remaining: number;
           retry_after: number;
         }[];
+      };
+      record_ai_usage: {
+        Args: { _chars: number; _feature: string; _org: string; _project: string };
+        Returns: number;
       };
       record_mt_usage: {
         Args: { _chars: number; _org: string; _project: string; _run: string; _source: string };

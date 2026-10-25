@@ -8,12 +8,15 @@ import { tenantKey, useTenant } from "@/lib/tenant";
 import { relativeTime } from "@/lib/team/format";
 import { cn } from "@/lib/utils";
 import {
+  backTranslate,
   describeKeys,
+  fetchLatestGeneration,
   fetchReview,
   lintSource,
   reviewWithAi,
   suggestFix,
   translateText,
+  translationVariants,
   type StoredReview,
 } from "@/lib/ai/api";
 import { saveTranslation, setKeyContext, type TranslationCell } from "@/lib/content/api";
@@ -43,10 +46,16 @@ function Bar({ label, value }: { label: string; value: number }) {
 export function ReviewPanel({
   cell,
   canRun,
+  canEdit,
+  keyId,
+  locale,
   onChanged,
 }: {
   cell: TranslationCell | undefined;
   canRun: boolean;
+  canEdit: boolean;
+  keyId: string;
+  locale: string;
   onChanged: () => void;
 }) {
   const { current } = useTenant();
@@ -124,6 +133,148 @@ export function ReviewPanel({
             {r ? "Review again" : "Review with AI"}
           </Button>
         </div>
+      )}
+      {canRun && <BackTranslationCheck cell={cell} />}
+      {canRun && canEdit && (
+        <Alternatives cell={cell} keyId={keyId} locale={locale} onApplied={onChanged} />
+      )}
+      <Provenance cell={cell} />
+    </div>
+  );
+}
+
+/** Translates the translation back to the source language and shows where the meaning drifted. */
+function BackTranslationCheck({ cell }: { cell: TranslationCell }) {
+  const run = useMutation({
+    mutationFn: () => backTranslate(cell.id),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const r = run.data;
+  return (
+    <div className="space-y-2">
+      {r && (
+        <div className="panel space-y-1.5 p-3 text-sm" role="region" aria-label="Back-translation">
+          <div className="flex items-baseline justify-between">
+            <span className="text-xs text-muted-foreground">Back into the source language</span>
+            <span
+              className={cn("font-semibold tabular-nums", scoreTone(r.similarity))}
+              aria-label={`Meaning match ${r.similarity}`}
+            >
+              {r.similarity}%
+            </span>
+          </div>
+          <p className="italic">{r.back}</p>
+          {r.differences.length > 0 && (
+            <ul className="list-disc pl-5 text-xs">
+              {r.differences.map((d, i) => (
+                <li key={i}>{d}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
+          Back-translation check
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Formal, informal and shorter versions; choosing one saves it as a normal draft. */
+function Alternatives({
+  cell,
+  keyId,
+  locale,
+  onApplied,
+}: {
+  cell: TranslationCell;
+  keyId: string;
+  locale: string;
+  onApplied: () => void;
+}) {
+  const run = useMutation({
+    mutationFn: () => translationVariants(cell.id),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const use = useMutation({
+    mutationFn: (value: string) => saveTranslation(keyId, locale, value, cell.version, false),
+    onSuccess: () => {
+      toast.success("Alternative saved as a draft");
+      run.reset();
+      onApplied();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const entries = Object.entries(run.data ?? {}) as ["formal" | "informal" | "shorter", string][];
+  return (
+    <div className="space-y-2">
+      {run.data && (
+        <div className="panel divide-y divide-border" role="region" aria-label="Alternatives">
+          {entries.length === 0 && (
+            <p className="p-3 text-xs text-muted-foreground">No usable alternatives were found.</p>
+          )}
+          {entries.map(([kind, value]) => (
+            <div key={kind} className="flex items-center justify-between gap-2 p-2.5 text-sm">
+              <div className="min-w-0">
+                <div className="text-xs capitalize text-muted-foreground">{kind}</div>
+                <div className="break-words">{value}</div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={use.isPending}
+                aria-label={`Use the ${kind} version`}
+                onClick={() => use.mutate(value)}
+              >
+                Use
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
+          Show alternatives
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** How an AI translation was produced: model, whose key, and which context it was given. */
+function Provenance({ cell }: { cell: TranslationCell }) {
+  const { current } = useTenant();
+  const { data } = useQuery({
+    queryKey: tenantKey("ai-generation", current!.id, cell.id, cell.version),
+    queryFn: () => fetchLatestGeneration(cell.id, cell.value),
+  });
+  if (!data) return null;
+  const c = data.context;
+  const used = [
+    c["styleGuide"] && "style guide",
+    Number(c["neighbors"]) > 0 && `${c["neighbors"]} nearby strings`,
+    Number(c["otherLanguages"]) > 0 && `${c["otherLanguages"]} other languages`,
+    Number(c["memoryMatches"]) > 0 && `${c["memoryMatches"]} memory matches`,
+    Number(c["glossaryTerms"]) > 0 && `${c["glossaryTerms"]} glossary terms`,
+    Number(c["corrections"]) > 0 && `${c["corrections"]} reviewer corrections`,
+    c["plural"] && "plural rules",
+  ].filter(Boolean);
+  return (
+    <div className="panel space-y-1 p-3 text-xs" role="region" aria-label="How this was produced">
+      <div className="font-medium">How this was produced</div>
+      <div className="text-muted-foreground">
+        {data.via === "tm"
+          ? "Exact translation-memory match"
+          : `${data.model} (${data.provider}, ${data.key_source} key)`}{" "}
+        · {relativeTime(data.created_at)}
+      </div>
+      {data.via === "model" && (
+        <div>Context given: {used.length ? used.join(", ") : "source text only"}</div>
+      )}
+      {data.safety.length > 0 && (
+        <div className="text-danger">Held as a draft: {data.safety.join(" ")}</div>
       )}
     </div>
   );

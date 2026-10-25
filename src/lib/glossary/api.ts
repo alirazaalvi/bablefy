@@ -116,6 +116,7 @@ export async function saveTerm(orgId: string, t: TermInput): Promise<void> {
           locale,
           translation: translation.trim(),
         })),
+        { onConflict: "term_id,locale" },
       ),
     );
   }

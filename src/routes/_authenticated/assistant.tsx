@@ -5,10 +5,19 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/tms/status";
 import { Button } from "@/components/ui/button";
-import { askAssistant, type AssistantReply } from "@/lib/ai/api";
+import {
+  askAssistant,
+  checkConsistency,
+  translateDocument,
+  type AssistantAction,
+  type AssistantReply,
+} from "@/lib/ai/api";
+import { downloadText, readFileText, saveTerm } from "@/lib/glossary/api";
+import { createTask } from "@/lib/tasks/api";
+import { useEnvironment } from "@/lib/projects/environment";
 import { saveTranslation } from "@/lib/content/api";
 import { errorMessage } from "@/lib/errors";
-import { fetchProjects } from "@/lib/projects/api";
+import { fetchLocales, fetchProjects } from "@/lib/projects/api";
 import { tenantKey, useTenant } from "@/lib/tenant";
 
 export const Route = createFileRoute("/_authenticated/assistant")({
@@ -25,6 +34,7 @@ interface Exchange {
   question: string;
   reply: AssistantReply;
   applied?: string;
+  done?: Record<number, string>;
 }
 
 function Assistant() {
@@ -42,7 +52,12 @@ function Assistant() {
   });
   const pid = projectId || projects.data?.[0]?.id || "";
   const ask = useMutation({
-    mutationFn: (q: string) => askAssistant(pid, q),
+    mutationFn: (q: string) =>
+      askAssistant(
+        pid,
+        q,
+        log.slice(-6).map((x) => ({ question: x.question, answer: x.reply.answer })),
+      ),
     onSuccess: (reply, q) => {
       setLog((l) => {
         setPicked((p) => ({
@@ -77,6 +92,40 @@ function Assistant() {
       if (failed.length) toast.error(failed[0]!);
       else toast.success(msg);
     },
+  });
+  const { env } = useEnvironment();
+  const act = useMutation({
+    mutationFn: async (v: { index: number; n: number; a: AssistantAction }) => {
+      if (v.a.type === "task")
+        await createTask({
+          projectId: pid,
+          env,
+          kind: v.a.kind,
+          locale: v.a.locale,
+          title: v.a.title,
+          description: v.a.description,
+          due: null,
+          assignees: [],
+        });
+      else
+        await saveTerm(orgId, {
+          projectId: pid,
+          term: v.a.term,
+          pos: "",
+          dnt: v.a.doNotTranslate,
+          notes: v.a.notes,
+          translations: v.a.translations,
+        });
+      return v;
+    },
+    onSuccess: (v) => {
+      const msg = v.a.type === "task" ? "Task created" : "Glossary term added";
+      setLog((l) =>
+        l.map((x, i) => (i === v.index ? { ...x, done: { ...(x.done ?? {}), [v.n]: msg } } : x)),
+      );
+      toast.success(msg);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
   });
   if (!canAi)
     return (
@@ -204,12 +253,227 @@ function Assistant() {
                   </ul>
                 )
               )}
+              {ex.reply.actions.map((a, n) => (
+                <div
+                  key={n}
+                  className="rounded border border-border p-2.5"
+                  role="group"
+                  aria-label={a.type === "task" ? "Suggested task" : "Suggested glossary term"}
+                >
+                  {a.type === "task" ? (
+                    <p>
+                      <span className="font-medium">{a.title}</span>{" "}
+                      <span className="text-xs text-muted-foreground">
+                        {a.kind} · {a.locale}
+                      </span>
+                      {a.description && (
+                        <span className="block text-xs text-muted-foreground">{a.description}</span>
+                      )}
+                    </p>
+                  ) : (
+                    <p>
+                      <span className="font-medium">{a.term}</span>{" "}
+                      <span className="text-xs text-muted-foreground">
+                        {a.doNotTranslate
+                          ? "do not translate"
+                          : Object.entries(a.translations)
+                              .map(([l, v]) => `${l}: ${v}`)
+                              .join(" · ")}
+                      </span>
+                    </p>
+                  )}
+                  <div className="mt-2 flex justify-end">
+                    {ex.done?.[n] ? (
+                      <span role="status" className="text-xs text-muted-foreground">
+                        {ex.done[n]}
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        disabled={
+                          act.isPending ||
+                          (a.type === "task"
+                            ? !hasPermission("tasks.manage")
+                            : !hasPermission("glossary.manage"))
+                        }
+                        onClick={() => act.mutate({ index, n, a })}
+                      >
+                        {a.type === "task" ? "Create task" : "Add to glossary"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
               {ex.reply.truncated && (
                 <p className="text-xs text-muted-foreground">Showing the first 50 matches.</p>
               )}
             </section>
           ))}
+        <ConsistencyCard projectId={pid} />
+        <DocumentCard />
       </div>
     </div>
+  );
+}
+
+/** Looks for source terms translated several ways in one language. */
+function ConsistencyCard({ projectId }: { projectId: string }) {
+  const { current } = useTenant();
+  const orgId = current!.id;
+  const locales = useQuery({
+    queryKey: tenantKey("project-locales", orgId, projectId),
+    enabled: !!projectId,
+    queryFn: () => fetchLocales(projectId),
+  });
+  const targets = (locales.data ?? []).filter((l) => !l.is_source).map((l) => l.locale);
+  const [locale, setLocale] = useState("");
+  const lang = locale || targets[0] || "";
+  const run = useMutation({
+    mutationFn: () => checkConsistency(projectId, lang),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <section className="panel space-y-3 p-4 text-sm" aria-label="Consistency check">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Consistency check</h2>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Language to check"
+            className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+            value={lang}
+            onChange={(e) => setLocale(e.target.value)}
+          >
+            {targets.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={run.isPending || !lang}
+            onClick={() => run.mutate()}
+          >
+            Check consistency
+          </Button>
+        </div>
+      </div>
+      {run.data && run.data.length === 0 && (
+        <p role="status" className="text-muted-foreground">
+          No inconsistent terms found.
+        </p>
+      )}
+      {(run.data ?? []).map((f) => (
+        <div key={f.term} className="rounded border border-border p-2.5">
+          <div className="font-medium">{f.term}</div>
+          <ul className="mt-1 text-xs">
+            {f.variants.map((v) => (
+              <li key={v.text}>
+                “{v.text}” in {v.keys.join(", ")}
+              </li>
+            ))}
+          </ul>
+          {f.recommendation && (
+            <p className="mt-1 text-xs text-muted-foreground">{f.recommendation}</p>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Translates a text, Markdown or HTML document while keeping its structure. */
+function DocumentCard() {
+  const { current } = useTenant();
+  const orgId = current!.id;
+  const [text, setText] = useState("");
+  const [locale, setLocale] = useState("");
+  const [format, setFormat] = useState<"text" | "markdown" | "html">("text");
+  const run = useMutation({
+    mutationFn: () => translateDocument(orgId, text, locale.trim(), format),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <section className="panel space-y-3 p-4 text-sm" aria-label="Document translation">
+      <h2 className="font-semibold">Translate a document</h2>
+      <textarea
+        aria-label="Document text"
+        rows={5}
+        placeholder="Paste text, Markdown or HTML (up to 20,000 characters)…"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="file"
+          aria-label="Document file"
+          accept=".txt,.md,.markdown,.html,.htm,text/*"
+          className="text-xs"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            setText(await readFileText(f));
+            setFormat(
+              /\.html?$/i.test(f.name)
+                ? "html"
+                : /\.(md|markdown)$/i.test(f.name)
+                  ? "markdown"
+                  : "text",
+            );
+          }}
+        />
+        <input
+          aria-label="Target language"
+          placeholder="Language, e.g. de"
+          value={locale}
+          onChange={(e) => setLocale(e.target.value)}
+          className="h-8 w-36 rounded-md border border-input bg-background px-2 text-sm"
+        />
+        <select
+          aria-label="Document format"
+          className="h-8 rounded-md border border-border bg-card px-2 text-sm"
+          value={format}
+          onChange={(e) => setFormat(e.target.value as typeof format)}
+        >
+          <option value="text">Plain text</option>
+          <option value="markdown">Markdown</option>
+          <option value="html">HTML</option>
+        </select>
+        <Button
+          size="sm"
+          disabled={run.isPending || !text.trim() || !locale.trim()}
+          onClick={() => run.mutate()}
+        >
+          Translate document
+        </Button>
+      </div>
+      {run.data && (
+        <div className="space-y-2">
+          <textarea
+            aria-label="Translated document"
+            readOnly
+            rows={5}
+            value={run.data.text}
+            className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                downloadText(
+                  `translated-${locale.trim()}.${format === "html" ? "html" : format === "markdown" ? "md" : "txt"}`,
+                  run.data!.text,
+                )
+              }
+            >
+              Download
+            </Button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

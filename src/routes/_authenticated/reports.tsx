@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { summarizeReport } from "@/lib/ai/api";
+import { AiCalibrationPanel, AiUsagePanel } from "@/lib/reports/AiPanels";
 import { downloadText } from "@/lib/glossary/api";
 import { fetchProjects } from "@/lib/projects/api";
 import { useEnvironment } from "@/lib/projects/environment";
@@ -120,6 +121,8 @@ function Reports() {
             </p>
           )}
         </section>
+        <AiUsagePanel />
+        <AiCalibrationPanel />
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <Label htmlFor="rp-project">Project</Label>

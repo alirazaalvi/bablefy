@@ -243,3 +243,204 @@ test.describe("autopilot", () => {
     await expect(editor.getByText(/approved/i).first()).toBeVisible();
   });
 });
+
+test.describe("more AI tools", () => {
+  test("back-translation check, alternatives and how an AI translation was produced", async ({
+    page,
+    request,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Tools Co");
+    await createProject(page, "tools-app", "es");
+    await addKey(page, "tools.one", "Goodbye");
+    await page.goto("/strings");
+    await translate(page, "tools.one", "Adios malo");
+    const editor = await openEditor(page, "tools.one");
+    await editor.getByRole("tab", { name: "AI review" }).click();
+    await editor.getByRole("button", { name: "Back-translation check" }).click();
+    const back = editor.getByRole("region", { name: "Back-translation" });
+    await expect(back).toContainText("back(Adios malo)");
+    await expect(back.getByLabel("Meaning match 40")).toBeVisible();
+    await expect(back).toContainText("Adds a negative nuance");
+    await editor.getByRole("button", { name: "Show alternatives" }).click();
+    const alt = editor.getByRole("region", { name: "Alternatives" });
+    await expect(alt).toContainText("Adios malo (informal)");
+    await alt.getByRole("button", { name: "Use the formal version" }).click();
+    await expect(page.getByText("Alternative saved as a draft")).toBeVisible();
+    await expect(editor.getByRole("textbox", { name: "Translation (es)" })).toHaveValue(
+      "Adios malo (formal)",
+    );
+    await editor.getByRole("button", { name: "Close editor" }).click();
+
+    await addKey(page, "tools.two", "Welcome");
+    await page.goto("/projects");
+    await page.getByRole("link", { name: /tools-app/ }).click();
+    const ai = page.getByRole("region", { name: "AI" });
+    await ai.getByLabel("Translate new strings automatically").click();
+    await ai.getByRole("button", { name: "Save AI automation" }).click();
+    await expect(page.getByText("AI automation saved")).toBeVisible();
+    const res = await request.post("/api/public/jobs/ai_autopilot", {
+      headers: { authorization: "Bearer e2e-cron-secret" },
+    });
+    expect(res.status()).toBe(200);
+    await page.goto("/strings");
+    const e2 = await openEditor(page, "tools.two");
+    await e2.getByRole("tab", { name: "AI review" }).click();
+    const prov = e2.getByRole("region", { name: "How this was produced" });
+    await expect(prov).toContainText("platform key");
+    await expect(prov).toContainText("Context given:");
+  });
+
+  test("learns style rules from reviewer edits and keeps a monthly budget", async ({ page }) => {
+    const email = uniqueEmail();
+    await signUpWithOrg(page, email, "Learn Co");
+    await createProject(page, "learn-app", "es");
+    for (const k of ["l.one", "l.two", "l.three"]) await addKey(page, k, "Text " + k);
+    await sql(
+      `with k as (select id, name from public.keys where name like 'l.%')
+       select public.system_set_translation(k.id, 'es', 'AI ' || k.name, 'ai', 'ai', null, false) from k`,
+    );
+    await sql(
+      `update public.translations set value = 'Humano ' || value, status = 'draft' where value like 'AI l.%'`,
+    );
+    await page.goto("/projects");
+    await page.getByRole("link", { name: /learn-app/ }).click();
+    const ai = page.getByRole("region", { name: "AI" });
+    await ai.getByRole("button", { name: "Learn from reviewer edits" }).click();
+    const rules = ai.getByRole("region", { name: "Suggested rules" });
+    await expect(rules).toContainText("Use informal register.");
+    await expect(rules).toContainText("3 reviewer corrections");
+    await rules.getByRole("button", { name: "Add to guide" }).click();
+    await expect(ai.getByLabel("Style guide — es")).toHaveValue(/Keep sentences short\./);
+    await ai.getByLabel(/Monthly AI budget/).fill("25");
+    await ai.getByRole("button", { name: "Save AI automation" }).click();
+    await expect(page.getByText("AI automation saved")).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByRole("region", { name: "AI" }).getByLabel(/Monthly AI budget/),
+    ).toHaveValue("25");
+  });
+
+  test("shows AI usage by feature after use", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Usage Co");
+    await page.goto("/reports");
+    await expect(page.getByRole("region", { name: "AI usage" })).toContainText("No AI usage");
+    await page.getByRole("button", { name: "Summarize with AI" }).click();
+    await expect(
+      page.getByRole("region", { name: "AI summary" }).getByRole("status"),
+    ).toBeVisible();
+    await page.reload();
+    const usage = page.getByRole("region", { name: "AI usage" });
+    await expect(usage).toContainText("Report summaries");
+    await expect(page.getByRole("region", { name: "AI calibration" })).toContainText(
+      "Scores appear here",
+    );
+  });
+});
+
+test.describe("assistant actions, consistency and documents", () => {
+  test("creates a suggested task and glossary term from the assistant", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Act Co");
+    await createProject(page, "act-app", "es");
+    await addKey(page, "act.one", "Hello");
+    await page.goto("/assistant");
+    await page.getByLabel("Ask the assistant").fill("create a task to review drafts");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    const task = page.getByRole("group", { name: "Suggested task" });
+    await expect(task).toContainText("Translate Spanish strings");
+    await task.getByRole("button", { name: "Create task" }).click();
+    await expect(task.getByRole("status")).toContainText("Task created");
+
+    await page.getByLabel("Ask the assistant").fill("add a glossary term");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    const term = page.getByRole("group", { name: "Suggested glossary term" });
+    await expect(term).toContainText("Cart");
+    await term.getByRole("button", { name: "Add to glossary" }).click();
+    await expect(term.getByRole("status")).toContainText("Glossary term added");
+
+    await page.goto("/tasks");
+    await expect(page.getByText("Translate Spanish strings")).toBeVisible();
+  });
+
+  test("checks consistency and translates a document", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Doc Co");
+    await createProject(page, "doc-app", "es");
+    for (const k of ["inc.one", "inc.two", "inc.three", "inc.four"])
+      await addKey(page, k, "Save " + k);
+    await sql(
+      `select public.system_set_translation(k.id, 'es', 'Guardar ' || k.name, 'approved', 'edit', null, false) from public.keys k where k.name like 'inc.%'`,
+    );
+    await page.goto("/assistant");
+    await page.getByRole("button", { name: "Check consistency" }).click();
+    const card = page.getByRole("region", { name: "Consistency check" });
+    await expect(card).toContainText("Use Guardar everywhere.");
+    await expect(card).toContainText("“Salvar” in inc.two");
+
+    await page.getByLabel("Document text").fill("# Title\n\nSome text to translate.");
+    await page.getByLabel("Target language", { exact: true }).fill("de");
+    await page.getByLabel("Document format").selectOption("markdown");
+    await page.getByRole("button", { name: "Translate document" }).click();
+    await expect(page.getByLabel("Translated document")).toHaveValue(/\[traducido\] # Title/);
+  });
+
+  test("builds a workflow from a description", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Flow Co");
+    await createProject(page, "flow-app", "es");
+    await page.goto("/workflows");
+    await page.getByRole("button", { name: "Describe a workflow" }).click();
+    const dialog = page.getByRole("dialog", { name: "Describe a workflow" });
+    await dialog
+      .getByLabel("What should the pipeline do?")
+      .fill("memory first, then the model, then checks");
+    await dialog.getByRole("button", { name: "Propose steps" }).click();
+    const proposal = dialog.getByRole("region", { name: "Proposed workflow" });
+    const items = proposal.getByRole("listitem");
+    await expect(items.nth(0)).toContainText("Pre-translate from memory");
+    await expect(items.nth(1)).toContainText("Machine translate");
+    await expect(items.nth(2)).toContainText("Run QA checks");
+    await dialog.getByRole("button", { name: "Replace the current steps" }).click();
+    await expect(page.getByText("Workflow saved")).toBeVisible();
+  });
+});
+
+test.describe("routing and digest", () => {
+  test("routes a language to another provider on the Enterprise plan", async ({ page }) => {
+    const email = uniqueEmail();
+    await signUpWithOrg(page, email, "Route Co");
+    await page.goto("/settings");
+    await expect(page.getByText("Language routing")).toHaveCount(0);
+    await sql(`update public.organizations set plan = 'Enterprise' where name = 'Route Co'`);
+    await page.reload();
+    await page.getByLabel("Language", { exact: true }).fill("de");
+    await page.locator("#route-provider").selectOption("deepl");
+    await page.getByRole("button", { name: "Route language" }).click();
+    await expect(page.getByText("Language routed")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove routing for de" })).toBeVisible();
+  });
+
+  test("posts the weekly digest to a subscribed chat webhook once", async ({ page, request }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Digest Co");
+    await createProject(page, "digest-app", "es");
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Add webhook" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add webhook" });
+    await dialog.getByLabel("Endpoint URL").fill("https://hooks.slack.com/services/T0/B0/digest");
+    await dialog.getByLabel("Send as").selectOption("slack");
+    await dialog.getByLabel("translation.approved").uncheck();
+    await dialog.getByLabel("digest.weekly").check();
+    await dialog.getByRole("button", { name: "Add webhook" }).click();
+    await expect(page.getByText("Notification added")).toBeVisible();
+
+    const run = () =>
+      request.post("/api/public/jobs/ai_digest", {
+        headers: { authorization: "Bearer e2e-cron-secret" },
+      });
+    const first = await (await run()).json();
+    expect(first.sent).toBeGreaterThanOrEqual(1);
+    const rows = await sql<{ n: number }>(
+      `select count(*)::int as n from public.webhook_deliveries where event = 'digest.weekly' and payload->>'summary' like 'Good week%'`,
+    );
+    expect(rows[0]!.n).toBeGreaterThanOrEqual(1);
+    const again = await (await run()).json();
+    expect(again.sent).toBe(0);
+  });
+});

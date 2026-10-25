@@ -23,6 +23,12 @@ import { relativeTime } from "@/lib/team/format";
 import { fetchMembers, ROLE_LABELS, ROLES } from "@/lib/team/api";
 import { downloadText } from "@/lib/glossary/api";
 import { mfaApi } from "@/lib/auth/flows";
+import {
+  deleteProviderRoute,
+  fetchProviderRoutes,
+  saveProviderRoute,
+  type ProviderRoute,
+} from "@/lib/ai/api";
 import * as api from "@/lib/settings/api";
 import { supabase } from "@/integrations/supabase/client";
 import { saveProviderKeyFn, saveSsoSecretFn } from "@/lib/settings/settings.functions";
@@ -1721,5 +1727,94 @@ function DeliveryLog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Send particular languages to another configured provider, for example DeepL for German. */
+export function LanguageRoutingSection() {
+  const { current, hasPermission } = useTenant();
+  const orgId = current!.id;
+  const refresh = useRefresh("provider-routes");
+  const routes = useQuery({
+    queryKey: tenantKey("provider-routes", orgId),
+    queryFn: () => fetchProviderRoutes(orgId),
+  });
+  const [locale, setLocale] = useState("");
+  const [provider, setProvider] = useState<ProviderRoute["provider"]>("deepl");
+  const add = useMutation({
+    mutationFn: () => saveProviderRoute(orgId, { locale, provider }),
+    onSuccess: async () => {
+      setLocale("");
+      await refresh();
+      toast.success("Language routed");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: (l: string) => deleteProviderRoute(orgId, l),
+    onSuccess: refresh,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!hasPermission("org.manage") || current!.plan !== "Enterprise") return null;
+  return (
+    <Section
+      title="Language routing"
+      description="Translate specific languages with a different configured provider than your default. The provider needs its own key above; items fail with a clear message if it is missing."
+    >
+      <DataState
+        isLoading={routes.isLoading}
+        error={routes.error as Error | null}
+        isEmpty={(routes.data?.length ?? 0) === 0}
+        emptyTitle="Every language uses the default provider"
+      >
+        {(routes.data ?? []).map((r) => (
+          <Row key={r.locale} title={r.locale} hint={r.provider}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Remove routing for ${r.locale}`}
+              onClick={() => remove.mutate(r.locale)}
+            >
+              Remove
+            </Button>
+          </Row>
+        ))}
+      </DataState>
+      <form
+        className="flex flex-wrap items-end gap-3 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate();
+        }}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="route-locale">Language</Label>
+          <Input
+            id="route-locale"
+            placeholder="e.g. de"
+            value={locale}
+            onChange={(e) => setLocale(e.target.value)}
+            className="w-32"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="route-provider">Provider</Label>
+          <select
+            id="route-provider"
+            className={select}
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as ProviderRoute["provider"])}
+          >
+            <option value="anthropic">Anthropic</option>
+            <option value="openai">OpenAI</option>
+            <option value="deepl">DeepL</option>
+            <option value="google">Google Translate</option>
+          </select>
+        </div>
+        <Button type="submit" disabled={add.isPending || !locale.trim()}>
+          Route language
+        </Button>
+      </form>
+    </Section>
   );
 }

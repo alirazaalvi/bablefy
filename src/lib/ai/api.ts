@@ -82,14 +82,84 @@ export interface AssistantMatch {
   source: string;
   value: string;
 }
+export type AssistantAction =
+  | {
+      type: "task";
+      kind: "translate" | "review";
+      locale: string;
+      title: string;
+      description: string;
+    }
+  | {
+      type: "glossary";
+      term: string;
+      notes: string;
+      doNotTranslate: boolean;
+      translations: Record<string, string>;
+    };
 export interface AssistantReply {
   answer: string;
   matches: AssistantMatch[];
   proposals: (AssistantMatch & { after: string })[];
+  actions: AssistantAction[];
   truncated: boolean;
 }
-export const askAssistant = (projectId: string, question: string) =>
-  aiRun<AssistantReply>({ action: "ask", projectId, question });
+export const askAssistant = (
+  projectId: string,
+  question: string,
+  history: { question: string; answer: string }[] = [],
+) =>
+  aiRun<AssistantReply>({
+    action: "ask",
+    projectId,
+    question,
+    ...(history.length ? { history } : {}),
+  });
+
+export const backTranslate = (translationId: string) =>
+  aiRun<{ back: string; similarity: number; differences: string[] }>({
+    action: "back_translate",
+    translationId,
+  });
+export interface Variants {
+  formal?: string;
+  informal?: string;
+  shorter?: string;
+}
+export const translationVariants = (translationId: string) =>
+  aiRun<Variants>({ action: "variants", translationId });
+export interface ConsistencyFinding {
+  term: string;
+  variants: { text: string; keys: string[] }[];
+  recommendation: string;
+}
+export const checkConsistency = (projectId: string, locale: string) =>
+  aiRun<ConsistencyFinding[]>({ action: "consistency", projectId, locale });
+export const learnStyle = (projectId: string, locale: string) =>
+  aiRun<{ instructions: string; examples: number }>({ action: "learn_style", projectId, locale });
+export const translateDocument = (
+  orgId: string,
+  text: string,
+  targetLocale: string,
+  format: "text" | "markdown" | "html",
+) =>
+  aiRun<{ text: string; chunks: number }>({
+    action: "translate_document",
+    orgId,
+    text,
+    targetLocale,
+    format,
+  });
+export interface WorkflowDraft {
+  steps: {
+    kind: string;
+    enabled: boolean;
+    config: { quality_threshold?: number; glossary_enforcement?: boolean };
+  }[];
+  explanation: string;
+}
+export const draftWorkflow = (projectId: string, description: string) =>
+  aiRun<WorkflowDraft>({ action: "draft_workflow", projectId, description });
 
 export const translateText = (orgId: string, text: string, targetLocale: string) =>
   aiRun<string>({ action: "translate_text", orgId, text, targetLocale });
@@ -163,17 +233,19 @@ export interface AiSettings {
   auto_review: boolean;
   auto_approve_min: number | null;
   alert_below: number;
+  monthly_credit_budget: number | null;
 }
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   auto_translate: false,
   auto_review: false,
   auto_approve_min: null,
   alert_below: 70,
+  monthly_credit_budget: null,
 };
 export async function fetchAiSettings(projectId: string): Promise<AiSettings> {
   const { data, error } = await supabase
     .from("project_ai_settings")
-    .select("auto_translate, auto_review, auto_approve_min, alert_below")
+    .select("auto_translate, auto_review, auto_approve_min, alert_below, monthly_credit_budget")
     .eq("project_id", projectId)
     .maybeSingle();
   if (error) throw new Error(errorMessage(error));
@@ -182,6 +254,11 @@ export async function fetchAiSettings(projectId: string): Promise<AiSettings> {
 export async function saveAiSettings(orgId: string, projectId: string, s: AiSettings) {
   if (s.auto_approve_min !== null && (s.auto_approve_min < 70 || s.auto_approve_min > 100))
     throw new Error("Auto-approve threshold must be between 70 and 100.");
+  if (
+    s.monthly_credit_budget !== null &&
+    (!Number.isInteger(s.monthly_credit_budget) || s.monthly_credit_budget < 0)
+  )
+    throw new Error("The monthly budget must be a whole number of credits, or empty for no limit.");
   const { error } = await supabase
     .from("project_ai_settings")
     .upsert(
@@ -224,5 +301,86 @@ export async function saveStyleGuide(
   const { error } = await supabase
     .from("style_guides")
     .insert({ org_id: orgId, project_id: projectId, locale, instructions: text });
+  if (error) throw new Error(errorMessage(error));
+}
+
+// Usage, calibration, audit trail, routing -----------------------------------------------------------------------
+export interface UsageBreakdown {
+  period_start: string;
+  used: number;
+  quota: number | null;
+  by_feature: { feature: string; credits: number; calls: number }[];
+  by_project: { project: string; credits: number; budget: number | null }[];
+}
+export async function fetchUsageBreakdown(orgId: string): Promise<UsageBreakdown> {
+  const { data, error } = await supabase.rpc("ai_usage_breakdown", { _org: orgId });
+  if (error) throw new Error(errorMessage(error));
+  return data as unknown as UsageBreakdown;
+}
+export interface CalibrationRow {
+  bucket: string;
+  reviewed: number;
+  approved_unchanged: number;
+  edited_after: number;
+  rejected: number;
+  auto_approved: number;
+}
+export async function fetchCalibration(orgId: string): Promise<CalibrationRow[]> {
+  const { data, error } = await supabase.rpc("ai_calibration", { _org: orgId });
+  if (error) throw new Error(errorMessage(error));
+  return (data as unknown as CalibrationRow[]) ?? [];
+}
+export interface Generation {
+  model: string;
+  provider: string;
+  key_source: string;
+  via: string;
+  context: Record<string, number | boolean>;
+  safety: string[];
+  created_at: string;
+}
+export async function fetchLatestGeneration(
+  translationId: string,
+  value: string,
+): Promise<Generation | null> {
+  const { data, error } = await supabase
+    .from("ai_generations")
+    .select("model, provider, key_source, via, context, safety, created_at")
+    .eq("translation_id", translationId)
+    .eq("value", value)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw new Error(errorMessage(error));
+  return ((data as unknown as Generation[]) ?? [])[0] ?? null;
+}
+export interface ProviderRoute {
+  locale: string;
+  provider: "anthropic" | "openai" | "deepl" | "google";
+}
+export async function fetchProviderRoutes(orgId: string): Promise<ProviderRoute[]> {
+  const { data, error } = await supabase
+    .from("provider_routes")
+    .select("locale, provider")
+    .eq("org_id", orgId)
+    .order("locale");
+  if (error) throw new Error(errorMessage(error));
+  return (data as ProviderRoute[]) ?? [];
+}
+export async function saveProviderRoute(orgId: string, r: ProviderRoute) {
+  if (!r.locale.trim()) throw new Error("Enter a language code, for example de.");
+  const { error } = await supabase
+    .from("provider_routes")
+    .upsert(
+      { org_id: orgId, locale: r.locale.trim(), provider: r.provider },
+      { onConflict: "org_id,locale" },
+    );
+  if (error) throw new Error(errorMessage(error));
+}
+export async function deleteProviderRoute(orgId: string, locale: string) {
+  const { error } = await supabase
+    .from("provider_routes")
+    .delete()
+    .eq("org_id", orgId)
+    .eq("locale", locale);
   if (error) throw new Error(errorMessage(error));
 }

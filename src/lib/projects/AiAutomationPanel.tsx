@@ -10,6 +10,7 @@ import {
   DEFAULT_AI_SETTINGS,
   fetchAiSettings,
   fetchStyleGuides,
+  learnStyle,
   saveAiSettings,
   saveStyleGuide,
   type AiSettings,
@@ -45,6 +46,16 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
     if (settings.data) setForm(settings.data);
   }, [settings.data]);
   const scopes = ["", ...(locales.data ?? []).filter((l) => !l.is_source).map((l) => l.locale)];
+  const [learned, setLearned] = useState<{
+    scope: string;
+    instructions: string;
+    examples: number;
+  } | null>(null);
+  const learn = useMutation({
+    mutationFn: (scope: string) => learnStyle(project.id, scope).then((r) => ({ ...r, scope })),
+    onSuccess: setLearned,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const saveGuide = useMutation({
     mutationFn: (scope: string) =>
       saveStyleGuide(orgId, project.id, scope || null, text[scope] ?? ""),
@@ -89,7 +100,17 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
               className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
             {canConfigure && (
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {scope && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={learn.isPending}
+                    onClick={() => learn.mutate(scope)}
+                  >
+                    Learn from reviewer edits
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -98,6 +119,37 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
                 >
                   Save {scope ? scope : "general"} guide
                 </Button>
+              </div>
+            )}
+            {learned?.scope === scope && (
+              <div
+                className="rounded border border-border bg-card p-3 text-sm"
+                role="region"
+                aria-label="Suggested rules"
+              >
+                <p className="text-xs text-muted-foreground">
+                  Suggested from {learned.examples} reviewer corrections of AI translations:
+                </p>
+                <pre className="mt-1 whitespace-pre-wrap font-sans">{learned.instructions}</pre>
+                <div className="mt-2 flex justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setLearned(null)}>
+                    Dismiss
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setText({
+                        ...text,
+                        [scope]: [text[scope]?.trim(), learned.instructions]
+                          .filter(Boolean)
+                          .join("\n"),
+                      });
+                      setLearned(null);
+                    }}
+                  >
+                    Add to guide
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -138,6 +190,22 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
                 setForm({
                   ...form,
                   auto_approve_min: e.target.value === "" ? null : Number(e.target.value),
+                })
+              }
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-budget">Monthly AI budget in credits (blank = no limit)</Label>
+            <Input
+              id="ai-budget"
+              type="number"
+              min={0}
+              disabled={!canConfigure}
+              value={form.monthly_credit_budget ?? ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  monthly_credit_budget: e.target.value === "" ? null : Number(e.target.value),
                 })
               }
             />

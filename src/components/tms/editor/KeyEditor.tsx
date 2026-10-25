@@ -412,7 +412,14 @@ function LocalePane({
           />
         </TabsContent>
         <TabsContent value="aireview" className="mt-3">
-          <ReviewPanel cell={cell} canRun={canAi} onChanged={onChanged} />
+          <ReviewPanel
+            cell={cell}
+            canRun={canAi}
+            canEdit={canEdit}
+            keyId={row.key_id}
+            locale={locale}
+            onChanged={onChanged}
+          />
         </TabsContent>
         <TabsContent value="source" className="mt-3">
           <SourceCheckPanel

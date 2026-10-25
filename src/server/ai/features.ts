@@ -71,7 +71,7 @@ export interface ReviewResult {
   autoApproved: boolean;
 }
 
-const reviewSchema = z.object({
+export const reviewSchema = z.object({
   accuracy: num,
   fluency: num,
   terminology: num,
@@ -90,6 +90,42 @@ const reviewSchema = z.object({
     .default([]),
   summary: z.string().max(400).default(""),
 });
+
+export interface ReviewPromptInput {
+  sourceLocale: string;
+  locale: string;
+  source: string;
+  translation: string;
+  context?: string;
+  maxLength?: number | null;
+  guide?: string;
+  terms?: MatchedTerm[];
+}
+
+/** The review prompt, exported so the live-model evaluation uses exactly what production sends. */
+export function reviewPrompt(i: ReviewPromptInput): { system: string; user: string } {
+  const system = [
+    `You are a senior localization reviewer. Review a ${i.locale} translation of a ${i.sourceLocale} software string.`,
+    "Score 0-100 for accuracy (meaning preserved), fluency (natural, grammatical), terminology (glossary and consistent product terms) and tone (matches the style guide and UI register).",
+    'Reply with only JSON: {"accuracy":n,"fluency":n,"terminology":n,"tone":n,"issues":[{"type":"accuracy|fluency|terminology|tone|placeholders|other","message":"...","suggestion":"better text (optional)"}],"summary":"one sentence"}.',
+    "Be strict: only score above 90 when you would ship it unchanged. List at most 8 issues, most important first.",
+    i.guide ?? "",
+    glossaryPromptBlock(i.terms ?? []),
+    pluralDirective(i.source, i.locale),
+    DATA_RULE,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const user = [
+    untrusted("source", i.source),
+    untrusted("translation", i.translation),
+    i.context ? untrusted("context", i.context) : "",
+    i.maxLength ? `Maximum length: ${i.maxLength} characters.` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return { system, user };
+}
 
 export const overallScore = (s: {
   accuracy: number;
@@ -149,26 +185,16 @@ export async function reviewTranslations(
       glossaryFor(admin, t.project_id, t.locale, key.source_text),
       styleGuideFor(admin, t.project_id, t.locale),
     ]);
-    const system = [
-      `You are a senior localization reviewer. Review a ${t.locale} translation of a ${project.source_locale} software string.`,
-      "Score 0-100 for accuracy (meaning preserved), fluency (natural, grammatical), terminology (glossary and consistent product terms) and tone (matches the style guide and UI register).",
-      'Reply with only JSON: {"accuracy":n,"fluency":n,"terminology":n,"tone":n,"issues":[{"type":"accuracy|fluency|terminology|tone|placeholders|other","message":"...","suggestion":"better text (optional)"}],"summary":"one sentence"}.',
-      "Be strict: only score above 90 when you would ship it unchanged. List at most 8 issues, most important first.",
+    const { system, user } = reviewPrompt({
+      sourceLocale: project.source_locale,
+      locale: t.locale,
+      source: key.source_text,
+      translation: t.value,
+      context: key.context,
+      maxLength: key.max_length,
       guide,
-      glossaryPromptBlock(terms),
-      pluralDirective(key.source_text, t.locale),
-      DATA_RULE,
-    ]
-      .filter(Boolean)
-      .join("\n");
-    const user = [
-      untrusted("source", key.source_text),
-      untrusted("translation", t.value),
-      key.context ? untrusted("context", key.context) : "",
-      key.max_length ? `Maximum length: ${key.max_length} characters.` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
+      terms,
+    });
     const r = await completeJson(llm, { system, user, maxTokens: 700 }, reviewSchema);
     let score = overallScore(r);
     const issues: ReviewIssue[] = r.issues.map((i) => ({
