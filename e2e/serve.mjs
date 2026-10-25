@@ -164,6 +164,7 @@ const app = spawn(
       DATABASE_URL: databaseUrl,
       DATABASE_DRIVER: "pg",
       RATE_LIMITS: "off", // the suite signs up dozens of accounts from one address
+      AI_FAKE: "1", // deterministic stand-in for the model; only honoured by the dev server
 
       JWT_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456789",
       LOVABLE_CRON_SECRET: "e2e-cron-secret",

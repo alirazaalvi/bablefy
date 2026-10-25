@@ -961,6 +961,52 @@ export type Database = {
         };
         Relationships: [];
       };
+      project_ai_settings: {
+        Row: {
+          alert_below: number;
+          auto_approve_min: number | null;
+          auto_review: boolean;
+          auto_translate: boolean;
+          org_id: string;
+          project_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alert_below?: number;
+          auto_approve_min?: number | null;
+          auto_review?: boolean;
+          auto_translate?: boolean;
+          org_id: string;
+          project_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          alert_below?: number;
+          auto_approve_min?: number | null;
+          auto_review?: boolean;
+          auto_translate?: boolean;
+          org_id?: string;
+          project_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_ai_settings_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_ai_settings_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: true;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       project_locales: {
         Row: {
           created_at: string;
@@ -1371,6 +1417,49 @@ export type Database = {
           },
         ];
       };
+      style_guides: {
+        Row: {
+          id: string;
+          instructions: string;
+          locale: string | null;
+          org_id: string;
+          project_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          instructions: string;
+          locale?: string | null;
+          org_id: string;
+          project_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          instructions?: string;
+          locale?: string | null;
+          org_id?: string;
+          project_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "style_guides_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "style_guides_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       suggestion_votes: {
         Row: {
           org_id: string;
@@ -1733,6 +1822,86 @@ export type Database = {
             columns: ["project_id"];
             isOneToOne: false;
             referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      translation_reviews: {
+        Row: {
+          accuracy: number;
+          auto_approved: boolean;
+          created_at: string;
+          fluency: number;
+          issues: NonNullable<Json>;
+          key_id: string;
+          locale: string;
+          model: string;
+          org_id: string;
+          project_id: string;
+          score: number;
+          summary: string;
+          terminology: number;
+          tone: number;
+          translation_id: string;
+          value: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accuracy: number;
+          auto_approved?: boolean;
+          created_at?: string;
+          fluency: number;
+          issues?: NonNullable<Json>;
+          key_id: string;
+          locale: string;
+          model?: string;
+          org_id: string;
+          project_id: string;
+          score: number;
+          summary?: string;
+          terminology: number;
+          tone: number;
+          translation_id: string;
+          value: string;
+        };
+        Update: {
+          accuracy?: number;
+          auto_approved?: boolean;
+          created_at?: string;
+          fluency?: number;
+          issues?: NonNullable<Json>;
+          key_id?: string;
+          locale?: string;
+          model?: string;
+          org_id?: string;
+          project_id?: string;
+          score?: number;
+          summary?: string;
+          terminology?: number;
+          tone?: number;
+          translation_id?: string;
+          value?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "translation_reviews_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "translation_reviews_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "translation_reviews_translation_id_fkey";
+            columns: ["translation_id"];
+            isOneToOne: true;
+            referencedRelation: "translations";
             referencedColumns: ["id"];
           },
         ];
@@ -2377,6 +2546,34 @@ export type Database = {
         Args: { _counts: Json; _error: string; _position: number; _run: string; _status: string };
         Returns: undefined;
       };
+      ai_autopilot_work: { Args: { _per_project?: number; _projects?: number }; Returns: Json };
+      ai_project_stats: { Args: { _project: string }; Returns: Json };
+      ai_qa_findings: {
+        Args: { _translation: string };
+        Returns: {
+          message: string;
+          rule: string;
+          severity: string;
+        }[];
+      };
+      ai_review_queue: {
+        Args: { _limit?: number; _offset?: number; _org: string; _project?: string };
+        Returns: Json;
+      };
+      ai_tm_matches: {
+        Args: {
+          _limit?: number;
+          _org: string;
+          _source_locale: string;
+          _target_locale: string;
+          _text: string;
+        };
+        Returns: {
+          score: number;
+          source_text: string;
+          target_text: string;
+        }[];
+      };
       archive_project: { Args: { _id: string }; Returns: undefined };
       assert_project_active: { Args: { _project: string }; Returns: undefined };
       assert_quota: {
@@ -3012,6 +3209,22 @@ export type Database = {
       };
       step_rank: { Args: { _kind: string }; Returns: number };
       strip_secrets: { Args: { _j: Json }; Returns: Json };
+      system_auto_approve: { Args: { _min: number; _translation: string }; Returns: boolean };
+      system_save_review: {
+        Args: {
+          _accuracy: number;
+          _fluency: number;
+          _issues: Json;
+          _model: string;
+          _score: number;
+          _summary: string;
+          _terminology: number;
+          _tone: number;
+          _translation: string;
+          _value: string;
+        };
+        Returns: undefined;
+      };
       system_set_translation: {
         Args: {
           _actor?: string;
@@ -3029,6 +3242,7 @@ export type Database = {
         Args: { _kind: string; _status: Database["public"]["Enums"]["translation_status"] };
         Returns: boolean;
       };
+      tm_conflicts: { Args: { _limit?: number; _org: string }; Returns: Json };
       tm_delete: { Args: { _ids: string[] }; Returns: number };
       tm_lookup: {
         Args: {

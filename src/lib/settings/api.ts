@@ -246,6 +246,7 @@ export const WEBHOOK_EVENTS = [
   "translation.approved",
   "translation.rejected",
   "suggestion.created",
+  "translation.needs_attention",
   "task.created",
   "run.finished",
   "import.completed",

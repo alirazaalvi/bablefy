@@ -17,9 +17,11 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
+import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
 import { Route as AuthenticatedGlossariesRouteImport } from './routes/_authenticated/glossaries'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
+import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedStringsRouteImport } from './routes/_authenticated/strings'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
@@ -89,6 +91,11 @@ const AuthenticatedActivityRoute = AuthenticatedActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedGlossariesRoute = AuthenticatedGlossariesRouteImport.update({
   id: '/glossaries',
   path: '/glossaries',
@@ -102,6 +109,11 @@ const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
 const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReviewRoute = AuthenticatedReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -263,9 +275,11 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/activity': typeof AuthenticatedActivityRoute
+  '/assistant': typeof AuthenticatedAssistantRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/reports': typeof AuthenticatedReportsRoute
+  '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -302,9 +316,11 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/activity': typeof AuthenticatedActivityRoute
+  '/assistant': typeof AuthenticatedAssistantRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/reports': typeof AuthenticatedReportsRoute
+  '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/strings': typeof AuthenticatedStringsRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -345,9 +361,11 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
+  '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/glossaries': typeof AuthenticatedGlossariesRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
+  '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/strings': typeof AuthenticatedStringsRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
@@ -389,9 +407,11 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/activity'
+    | '/assistant'
     | '/glossaries'
     | '/projects'
     | '/reports'
+    | '/review'
     | '/settings'
     | '/strings'
     | '/team'
@@ -428,9 +448,11 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/activity'
+    | '/assistant'
     | '/glossaries'
     | '/projects'
     | '/reports'
+    | '/review'
     | '/settings'
     | '/strings'
     | '/team'
@@ -470,9 +492,11 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/verify-email'
     | '/_authenticated/activity'
+    | '/_authenticated/assistant'
     | '/_authenticated/glossaries'
     | '/_authenticated/projects'
     | '/_authenticated/reports'
+    | '/_authenticated/review'
     | '/_authenticated/settings'
     | '/_authenticated/strings'
     | '/_authenticated/team'
@@ -585,6 +609,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedActivityRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/assistant': {
+      id: '/_authenticated/assistant'
+      path: '/assistant'
+      fullPath: '/assistant'
+      preLoaderRoute: typeof AuthenticatedAssistantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/glossaries': {
       id: '/_authenticated/glossaries'
       path: '/glossaries'
@@ -604,6 +635,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AuthenticatedReportsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/review': {
+      id: '/_authenticated/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof AuthenticatedReviewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -814,9 +852,11 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
+  AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
   AuthenticatedGlossariesRoute: typeof AuthenticatedGlossariesRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
+  AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedStringsRoute: typeof AuthenticatedStringsRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
@@ -829,9 +869,11 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedActivityRoute: AuthenticatedActivityRoute,
+  AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
   AuthenticatedGlossariesRoute: AuthenticatedGlossariesRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
+  AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedStringsRoute: AuthenticatedStringsRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,

@@ -1,3 +1,4 @@
+import { AiGlossaryDialog } from "@/lib/glossary/AiDialogs";
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -221,6 +222,7 @@ function Glossaries() {
             </Button>
             {canManage && (
               <>
+                <AiGlossaryDialog onDone={refresh} />
                 <input
                   ref={fileRef}
                   type="file"

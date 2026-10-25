@@ -54,7 +54,7 @@ Server-only environment variables (never exposed to the browser):
 | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing |
 | `LOVABLE_CRON_SECRET`                                     | Bearer secret for scheduler calls                                                                           |
 
-Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
+Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
 
 ## Deploying to Cloudflare Workers
 
@@ -92,6 +92,14 @@ Compared with Lokalise and Crowdin, Bablefy covers the core workflow: projects, 
 - **Webhook delivery log:** per webhook, every attempt with status, attempts and error, a status filter, and **Send again** (queues a copy and keeps the original). Only the host is shown, never the URL path, since chat webhook URLs are secrets.
 - **Activity feed:** a timeline of edits, submissions, approvals, rejections, comments and suggestions across the organization or one project (Activity page, `/orgs/{org}/activity`).
 - **Saved views:** save the Strings filters (project, search, status, tag, languages) under a name, privately or shared with the organization by people who configure projects.
+- **AI review and scoring:** every translation can be scored 0–100 for accuracy, fluency, terminology and tone, with reasons and suggested wording (key editor → AI review). Objective checks outrank the model: a lost placeholder, a blocking QA rule, a broken ICU plural or an over-length string caps the score. The **Review queue** page lists translations waiting for review, lowest score first.
+- **AI that stays in its lane:** the model returns structured data and nothing it says is executed. Strings, comments and translations are sent as quoted data with an instruction to ignore anything inside them. Edits it proposes (fixes, assistant rewrites, context) are applied by you, as you, so permissions and review rules hold; the only automatic write is auto-approval, which re-checks that the text is unchanged, the score clears the threshold you set and no blocking QA finding exists.
+- **Context-aware translation:** AI translation now also sees the project's **style guide** (general and per language), nearby strings, the same string in other languages, similar translation-memory matches and, for ICU plurals, the plural forms the target language needs; plural syntax is validated and retried (Project → AI).
+- **Fix with AI, source checks, key context:** one-click fixes for QA findings; a source-text check for ambiguity, idioms, concatenation and missing context with a better wording; drafted translator notes for strings without context.
+- **AI glossary and memory:** propose glossary terms (including do-not-translate names) from a project's strings, and find translation-memory segments that disagree with a suggested keeper.
+- **Assistant:** ask about a project, find strings by status, language, key prefix or wording, and propose bulk rewrites ("make the error messages less formal in French") to approve one by one. It can only read its own project.
+- **Autopilot:** per project, translate new strings and review fresh AI translations in the background (`/api/public/jobs/ai_autopilot`, scheduled with the others), auto-approve above a threshold, and alert chat/webhooks (`translation.needs_attention`) below another. Off by default.
+- **Everywhere else:** translate a comment or suggestion into your language, and summarize the Reports page in plain language. All of this runs on the organization's Anthropic/OpenAI key or the platform key and is metered against the plan's credits like translation. Set `AI_FAKE=1` with `vite dev` for a deterministic stand-in model (browser tests); it is not in production builds.
 - **GitHub Action:** [action/](action/README.md) runs `pull`, `push` or `pretranslate` in CI. The CLI and `@bablefy/js` are ready to publish to npm (metadata, type declarations, a manual `publish-packages` workflow with a dry-run default); publishing needs your npm account and an `NPM_TOKEN` secret.
 
 Not built yet: screenshots and in-context editing (no object storage), arbitrary named branches, Figma, Jira/Linear APIs (links work, creation does not), professional-translation ordering.

@@ -1,3 +1,4 @@
+import { MemoryCleanupDialog } from "@/lib/glossary/AiDialogs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -74,6 +75,7 @@ export function TmPanel() {
             translations; imported segments can be edited.
           </p>
         </div>
+        {canManage && <MemoryCleanupDialog />}
         {canManage && (
           <Button
             variant="destructive"

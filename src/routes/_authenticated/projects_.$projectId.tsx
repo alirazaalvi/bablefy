@@ -1,3 +1,4 @@
+import { AiAutomationPanel } from "@/lib/projects/AiAutomationPanel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
@@ -93,6 +94,7 @@ function ProjectDetail() {
               <DetailsPanel key={project.id + project.name} project={project} />
               <LocalesPanel project={project} />
               <PromotePanel project={project} />
+              <AiAutomationPanel project={project} />
               <DistributionPanel project={project} />
               <RepoSyncPanel project={project} />
               <DangerPanel project={project} onGone={() => navigate({ to: "/projects" })} />

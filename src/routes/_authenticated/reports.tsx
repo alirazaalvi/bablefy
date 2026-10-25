@@ -1,11 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { errorMessage } from "@/lib/errors";
 import { DataState } from "@/components/tms/DataState";
 import { PageHeader } from "@/components/tms/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { summarizeReport } from "@/lib/ai/api";
 import { downloadText } from "@/lib/glossary/api";
 import { fetchProjects } from "@/lib/projects/api";
 import { useEnvironment } from "@/lib/projects/environment";
@@ -66,6 +70,11 @@ function Reports() {
       }),
     enabled: allowed,
   });
+  const insight = useMutation({
+    mutationFn: () =>
+      summarizeReport(orgId, { range: { from, to }, summary: summary.data, cost: cost.data }),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   if (!allowed)
     return (
       <div>
@@ -88,6 +97,29 @@ function Reports() {
     <div>
       <PageHeader title="Reports" subtitle={`${current!.name} · ${env}`} />
       <div className="grid gap-6 p-5 lg:p-8">
+        <section className="panel space-y-2 p-4" aria-label="AI summary">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold">AI summary</h2>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={insight.isPending || !summary.data}
+              onClick={() => insight.mutate()}
+            >
+              Summarize with AI
+            </Button>
+          </div>
+          {insight.data ? (
+            <p className="whitespace-pre-wrap text-sm" role="status">
+              {insight.data}
+            </p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              A plain-language read of the figures below: where progress stands, which languages
+              lag, and what to do next.
+            </p>
+          )}
+        </section>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
             <Label htmlFor="rp-project">Project</Label>

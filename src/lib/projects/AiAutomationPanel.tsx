@@ -1,0 +1,168 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { errorMessage } from "@/lib/errors";
+import {
+  DEFAULT_AI_SETTINGS,
+  fetchAiSettings,
+  fetchStyleGuides,
+  saveAiSettings,
+  saveStyleGuide,
+  type AiSettings,
+} from "@/lib/ai/api";
+import { fetchLocales, type ProjectRow } from "@/lib/projects/api";
+import { tenantKey, useTenant } from "@/lib/tenant";
+
+/** Style guide per language and AI autopilot for one project. */
+export function AiAutomationPanel({ project }: { project: ProjectRow }) {
+  const { current, hasPermission } = useTenant();
+  const orgId = current!.id;
+  const qc = useQueryClient();
+  const canConfigure = hasPermission("projects.configure");
+  const guides = useQuery({
+    queryKey: tenantKey("style-guides", orgId, project.id),
+    queryFn: () => fetchStyleGuides(project.id),
+  });
+  const locales = useQuery({
+    queryKey: tenantKey("project-locales", orgId, project.id),
+    queryFn: () => fetchLocales(project.id),
+  });
+  const settings = useQuery({
+    queryKey: tenantKey("ai-settings", orgId, project.id),
+    queryFn: () => fetchAiSettings(project.id),
+  });
+  const [text, setText] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<AiSettings>(DEFAULT_AI_SETTINGS);
+  useEffect(() => {
+    if (guides.data)
+      setText(Object.fromEntries(guides.data.map((g) => [g.locale ?? "", g.instructions])));
+  }, [guides.data]);
+  useEffect(() => {
+    if (settings.data) setForm(settings.data);
+  }, [settings.data]);
+  const scopes = ["", ...(locales.data ?? []).filter((l) => !l.is_source).map((l) => l.locale)];
+  const saveGuide = useMutation({
+    mutationFn: (scope: string) =>
+      saveStyleGuide(orgId, project.id, scope || null, text[scope] ?? ""),
+    onSuccess: async () => {
+      toast.success("Style guide saved");
+      await qc.invalidateQueries({ queryKey: tenantKey("style-guides", orgId, project.id) });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const saveSettings = useMutation({
+    mutationFn: () => saveAiSettings(orgId, project.id, form),
+    onSuccess: async () => {
+      toast.success("AI automation saved");
+      await qc.invalidateQueries({ queryKey: tenantKey("ai-settings", orgId, project.id) });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <section className="panel p-6" aria-label="AI">
+      <h2 className="text-base font-semibold">AI</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        A style guide steers every AI translation and review. Autopilot translates and reviews new
+        strings in the background; nothing is approved unless you set a threshold.
+      </p>
+      <div className="mt-4 space-y-4">
+        {scopes.map((scope) => (
+          <div key={scope || "all"} className="space-y-1.5">
+            <Label htmlFor={`sg-${scope || "all"}`}>
+              Style guide — {scope ? scope : "all languages"}
+            </Label>
+            <textarea
+              id={`sg-${scope || "all"}`}
+              rows={2}
+              disabled={!canConfigure}
+              placeholder={
+                scope
+                  ? "e.g. Use informal “tú”, keep sentences short"
+                  : "e.g. Friendly, concise, no exclamation marks"
+              }
+              value={text[scope] ?? ""}
+              onChange={(e) => setText({ ...text, [scope]: e.target.value })}
+              className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+            {canConfigure && (
+              <div className="flex justify-end">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={saveGuide.isPending}
+                  onClick={() => saveGuide.mutate(scope)}
+                >
+                  Save {scope ? scope : "general"} guide
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 space-y-3 border-t border-border pt-4">
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>Translate new strings automatically</span>
+          <Switch
+            aria-label="Translate new strings automatically"
+            disabled={!canConfigure}
+            checked={form.auto_translate}
+            onCheckedChange={(v) => setForm({ ...form, auto_translate: v })}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>Review AI and submitted translations automatically</span>
+          <Switch
+            aria-label="Review translations automatically"
+            disabled={!canConfigure}
+            checked={form.auto_review}
+            onCheckedChange={(v) => setForm({ ...form, auto_review: v })}
+          />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-approve-min">
+              Approve automatically at or above (70–100, blank = never)
+            </Label>
+            <Input
+              id="ai-approve-min"
+              type="number"
+              min={70}
+              max={100}
+              disabled={!canConfigure}
+              value={form.auto_approve_min ?? ""}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  auto_approve_min: e.target.value === "" ? null : Number(e.target.value),
+                })
+              }
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-alert">Alert chat and webhooks below</Label>
+            <Input
+              id="ai-alert"
+              type="number"
+              min={0}
+              max={100}
+              disabled={!canConfigure}
+              value={form.alert_below}
+              onChange={(e) => setForm({ ...form, alert_below: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+        {canConfigure && (
+          <div className="flex justify-end">
+            <Button disabled={saveSettings.isPending} onClick={() => saveSettings.mutate()}>
+              Save AI automation
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

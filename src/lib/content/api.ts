@@ -167,6 +167,10 @@ export async function updateKey(id: string, k: KeyInput) {
       .eq("id", id),
   );
 }
+export async function setKeyContext(id: string, context: string) {
+  if (context.length > 500) throw new Error("Context must be at most 500 characters.");
+  check(await supabase.from("keys").update({ context }).eq("id", id));
+}
 export async function deleteKey(id: string) {
   check(await supabase.from("keys").delete().eq("id", id));
 }

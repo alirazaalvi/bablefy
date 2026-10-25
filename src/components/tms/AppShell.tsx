@@ -17,6 +17,8 @@ import {
   Type,
   Users,
   Activity,
+  ClipboardCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -47,6 +49,8 @@ const NAV = [
   { to: "/projects", label: "Projects", icon: Box, admin: false },
   { to: "/strings", label: "Strings", icon: Type, admin: false },
   { to: "/tasks", label: "Tasks", icon: ListChecks, admin: false },
+  { to: "/review", label: "Review queue", icon: ClipboardCheck, admin: false },
+  { to: "/assistant", label: "Assistant", icon: Sparkles, admin: false },
   { to: "/activity", label: "Activity", icon: Activity, admin: false },
   { to: "/reports", label: "Reports", icon: BarChart3, admin: false },
   { to: "/workflows", label: "AI Workflows", icon: Bot, admin: false },

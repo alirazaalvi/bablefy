@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Check, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { SheetTitle } from "@/components/ui/sheet";
+import { ReviewPanel, SourceCheckPanel } from "@/components/tms/editor/AiPanels";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Pill, STATUS_META, StatusBadge, Tokenized } from "@/components/tms/status";
@@ -356,7 +357,10 @@ function LocalePane({
           </ul>
         </div>
       )}
-      <QaPanel cell={cell} />
+      <QaPanel
+        cell={cell}
+        fix={canEdit && canAi ? { keyId: row.key_id, locale, onApplied: onChanged } : undefined}
+      />
       <Tabs defaultValue="tm" className="pt-3">
         <TabsList className="h-8 flex-wrap bg-card">
           <TabsTrigger value="tm" className="h-6 text-xs">
@@ -364,6 +368,12 @@ function LocalePane({
           </TabsTrigger>
           <TabsTrigger value="mt" className="h-6 text-xs">
             AI / Machine Translation
+          </TabsTrigger>
+          <TabsTrigger value="aireview" className="h-6 text-xs">
+            AI review
+          </TabsTrigger>
+          <TabsTrigger value="source" className="h-6 text-xs">
+            Source check
           </TabsTrigger>
           <TabsTrigger value="suggestions" className="h-6 text-xs">
             Suggestions
@@ -399,6 +409,19 @@ function LocalePane({
             cell={cell}
             canRun={canAi}
             onDone={onChanged}
+          />
+        </TabsContent>
+        <TabsContent value="aireview" className="mt-3">
+          <ReviewPanel cell={cell} canRun={canAi} onChanged={onChanged} />
+        </TabsContent>
+        <TabsContent value="source" className="mt-3">
+          <SourceCheckPanel
+            keyId={row.key_id}
+            projectId={projectId}
+            context={row.context}
+            canRun={canAi}
+            canManage={hasPermission("keys.manage")}
+            onChanged={onChanged}
           />
         </TabsContent>
         <TabsContent value="suggestions" className="mt-3">

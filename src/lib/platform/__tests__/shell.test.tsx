@@ -92,6 +92,8 @@ describe("navigation (UX-3, UX-4)", () => {
       "Projects",
       "Strings",
       "Tasks",
+      "Review queue",
+      "Assistant",
       "Activity",
       "Reports",
       "AI Workflows",
@@ -117,7 +119,7 @@ describe("navigation (UX-3, UX-4)", () => {
     expect(within(nav).queryByRole("link", { name: "Team & RBAC" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
     expect(screen.queryByText("Admin")).toBeNull();
-    expect(within(nav).getAllByRole("link")).toHaveLength(8);
+    expect(within(nav).getAllByRole("link")).toHaveLength(10);
   });
 
   it("replaces forbidden admin pages with an access-denied state for other roles", () => {

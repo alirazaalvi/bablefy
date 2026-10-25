@@ -1366,6 +1366,7 @@ export const routes: Route[] = [
             "translation.rejected",
             "suggestion.created",
             "task.created",
+            "translation.needs_attention",
             "run.finished",
             "import.completed",
           ]),

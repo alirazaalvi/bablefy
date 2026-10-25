@@ -38,13 +38,20 @@ import {
   voteSuggestion,
   type TranslationCell,
 } from "@/lib/content/api";
+import { AiFix, TranslateInline } from "@/components/tms/editor/AiPanels";
 import { createKeyIssueFn } from "@/lib/projects/repo-sync.functions";
 import { aiTranslate } from "@/lib/content/ai-translate-port";
 import { deleteAsset, fetchAssets, uploadAsset } from "@/lib/content/assets";
 import type { EnvironmentName } from "@/lib/projects/api";
 
 /** Blocking errors and warnings for the selected translation (CNT-8). */
-export function QaPanel({ cell }: { cell: TranslationCell | undefined }) {
+export function QaPanel({
+  cell,
+  fix,
+}: {
+  cell: TranslationCell | undefined;
+  fix?: { keyId: string; locale: string; onApplied: () => void } | undefined;
+}) {
   const { current } = useTenant();
   const { data = [] } = useQuery({
     queryKey: tenantKey("qa", current!.id, cell?.id, cell?.version),
@@ -72,6 +79,9 @@ export function QaPanel({ cell }: { cell: TranslationCell | undefined }) {
           </li>
         ))}
       </ul>
+      {fix && cell && (
+        <AiFix cell={cell} keyId={fix.keyId} locale={fix.locale} onApplied={fix.onApplied} />
+      )}
     </div>
   );
 }
@@ -355,6 +365,7 @@ export function SuggestionsPanel({
                 <div className="mt-1 break-words">
                   <Tokenized text={s.value} />
                 </div>
+                <TranslateInline text={s.value} />
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1" role="group" aria-label="Votes">
                     <Button
@@ -649,7 +660,10 @@ export function CommentsPanel({
                   </div>
                 </div>
               ) : (
-                <p className="mt-1 whitespace-pre-wrap break-words">{c.body}</p>
+                <>
+                  <p className="mt-1 whitespace-pre-wrap break-words">{c.body}</p>
+                  <TranslateInline text={c.body} />
+                </>
               )}
               {editing?.id !== c.id && (c.author_id === userId || can(["owner", "admin"])) && (
                 <div className="mt-1 flex justify-end gap-1">
