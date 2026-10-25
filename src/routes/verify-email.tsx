@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { verifyEmailToken } from "@/lib/auth/flows";
 
 export const Route = createFileRoute("/verify-email")({
+  // The token comes from the route so the server and the browser render the same first frame.
+  validateSearch: (search: Record<string, unknown>): { token?: string } =>
+    typeof search["token"] === "string" ? { token: search["token"] } : {},
   head: () => ({
     meta: [
       { title: "Confirm your email · Bablefy Enterprise" },
@@ -14,18 +17,21 @@ export const Route = createFileRoute("/verify-email")({
   component: VerifyEmailPage,
 });
 
+// A link can be used once, and React may run an effect twice (development, remounts). Share one request per token.
+const inFlight = new Map<string, ReturnType<typeof verifyEmailToken>>();
+const verifyOnce = (token: string) => {
+  if (!inFlight.has(token)) inFlight.set(token, verifyEmailToken(token));
+  return inFlight.get(token)!;
+};
+
 function VerifyEmailPage() {
-  const [token] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : (new URLSearchParams(window.location.search).get("token") ?? ""),
-  );
+  const token = Route.useSearch().token ?? "";
   const [state, setState] = useState<"checking" | "ok" | "invalid">(token ? "checking" : "invalid");
   const [message, setMessage] = useState("This verification link is incomplete.");
   useEffect(() => {
     if (!token) return;
     let live = true;
-    void verifyEmailToken(token).then((r) => {
+    void verifyOnce(token).then((r) => {
       if (!live) return;
       if (r.ok) setState("ok");
       else {
