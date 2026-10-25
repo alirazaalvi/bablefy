@@ -1,0 +1,78 @@
+name: Bablefy sync
+description: Pull approved translations, push source strings, or pre-translate from translation memory with the Bablefy CLI.
+author: Bablefy
+branding:
+  icon: globe
+  color: blue
+
+inputs:
+  command:
+    description: "One of: pull, push, pretranslate."
+    required: true
+    default: pull
+  api-key:
+    description: A Bablefy API key (store it as a secret). `read` is enough to pull; push and pretranslate need `write`.
+    required: true
+  args:
+    description: Extra flags for the command, e.g. `--locale es,de --all` or `--overwrite`.
+    required: false
+    default: ""
+  working-directory:
+    description: Directory that holds bablefy.json.
+    required: false
+    default: .
+  api-url:
+    description: Use another deployment than the default.
+    required: false
+    default: ""
+  cli-version:
+    description: Install this version of the `bablefy` npm package. Empty uses the CLI bundled with this action.
+    required: false
+    default: ""
+
+outputs:
+  changed:
+    description: "'true' when the working tree differs after the command (useful after pull)."
+    value: ${{ steps.run.outputs.changed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+      run: |
+        case "$COMMAND" in
+          pull|push|pretranslate) ;;
+          *) echo "::error::command must be pull, push or pretranslate (got '$COMMAND')"; exit 2 ;;
+        esac
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+    - name: Run bablefy
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BABLEFY_API_KEY: ${{ inputs.api-key }}
+        BABLEFY_API_URL: ${{ inputs.api-url }}
+        COMMAND: ${{ inputs.command }}
+        EXTRA_ARGS: ${{ inputs.args }}
+        CLI_VERSION: ${{ inputs.cli-version }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        echo "::add-mask::$BABLEFY_API_KEY"
+        [ -n "$BABLEFY_API_URL" ] || unset BABLEFY_API_URL
+        # EXTRA_ARGS is split on whitespace on purpose; it never goes through eval.
+        read -r -a extra <<< "$EXTRA_ARGS"
+        if [ -n "$CLI_VERSION" ]; then
+          npx --yes "bablefy@$CLI_VERSION" "$COMMAND" "${extra[@]}"
+        else
+          node "$ACTION_PATH/../cli/bin/bablefy.mjs" "$COMMAND" "${extra[@]}"
+        fi
+        if [ -n "$(git status --porcelain -- . 2>/dev/null)" ]; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+        fi

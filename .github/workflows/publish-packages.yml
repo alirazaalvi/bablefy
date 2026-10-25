@@ -1,0 +1,44 @@
+name: Publish packages
+
+# Manual on purpose: publishing needs an NPM_TOKEN secret and a version bump committed first.
+# The packages' tests run with the repository's unit suite (vitest), so run that before releasing.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Which package to publish
+        type: choice
+        options: [bablefy (cli), "@bablefy/js (sdk/js)"]
+        required: true
+      dry-run:
+        description: Pack and test only
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: https://registry.npmjs.org
+      - name: Resolve package directory
+        id: pkg
+        run: |
+          case "${{ inputs.package }}" in
+            "bablefy (cli)") echo "dir=cli" >> "$GITHUB_OUTPUT" ;;
+            *) echo "dir=sdk/js" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Publish
+        working-directory: ${{ steps.pkg.outputs.dir }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then npm publish --dry-run; else npm publish --provenance --access public; fi

@@ -5,7 +5,10 @@
   "type": "module",
   "main": "src/index.mjs",
   "exports": {
-    ".": "./src/index.mjs"
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    }
   },
   "files": [
     "src",
@@ -20,5 +23,20 @@
     "localization",
     "ota",
     "translations"
-  ]
+  ],
+  "types": "./src/index.d.ts",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alirazaalvi/bablefy.git",
+    "directory": "sdk/js"
+  },
+  "homepage": "https://bablefy.aliraza432.workers.dev",
+  "bugs": {
+    "url": "https://github.com/alirazaalvi/bablefy/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

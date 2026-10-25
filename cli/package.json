@@ -20,5 +20,18 @@
     "i18n",
     "translation",
     "cli"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alirazaalvi/bablefy.git",
+    "directory": "cli"
+  },
+  "homepage": "https://bablefy.aliraza432.workers.dev",
+  "bugs": {
+    "url": "https://github.com/alirazaalvi/bablefy/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }
