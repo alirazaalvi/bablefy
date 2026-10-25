@@ -20,6 +20,7 @@ import {
   translationVariants,
 } from "@/server/ai/features";
 import { LlmError } from "@/server/ai/llm";
+import { tooMany, type Limiter } from "@/server/ratelimit";
 import { ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
 
 const id = z.string().uuid();
@@ -75,6 +76,7 @@ export interface AiCaller {
 }
 export interface AiRunDeps extends Omit<AiDeps, "userId" | "can"> {
   authenticate: (request: Request) => Promise<AiCaller | null>;
+  limiter?: Limiter | undefined;
 }
 
 export async function runAction(deps: AiDeps, req: AiRunRequest): Promise<unknown> {
@@ -119,6 +121,11 @@ export async function runAction(deps: AiDeps, req: AiRunRequest): Promise<unknow
 export async function handleAiRun(request: Request, deps: AiRunDeps): Promise<Response> {
   const caller = await deps.authenticate(request);
   if (!caller) return Response.json({ error: "Not authenticated" }, { status: 401 });
+  if (deps.limiter) {
+    // AI calls cost money and time, so each person gets a modest budget regardless of plan credits.
+    const d = await deps.limiter.check(`ai:${caller.userId}`, 90, 60);
+    if (!d.allowed) return tooMany(d.retryAfter);
+  }
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return Response.json(

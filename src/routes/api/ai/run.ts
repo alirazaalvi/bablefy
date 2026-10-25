@@ -11,12 +11,14 @@ export const Route = createFileRoute("/api/ai/run")({
           { getDatabase },
           { identityFromRequest },
           { jwtSecret },
+          { getLimiter },
         ] = await Promise.all([
           import("@/server/ai/run"),
           import("@/server/ai/instance"),
           import("@/server/db/instance"),
           import("@/server/auth/http"),
           import("@/server/auth/instance"),
+          import("@/server/ratelimit/instance"),
         ]);
         const rt = await getAiRuntime();
         return handleAiRun(request, {
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/api/ai/run")({
           decrypt: rt.decrypt,
           platformKey: rt.platformKey,
           makeLlm: rt.makeLlm,
+          limiter: getLimiter(),
           authenticate: async (req) => {
             const who = await identityFromRequest(req, jwtSecret());
             if (!who) return null;

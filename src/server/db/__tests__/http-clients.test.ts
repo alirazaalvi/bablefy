@@ -53,6 +53,43 @@ describe("POST /api/db", () => {
   });
 });
 
+describe("POST /api/db rate limiting", () => {
+  const limiter = () => {
+    const seen: { bucket: string; limit: number }[] = [];
+    let allow = true;
+    return {
+      seen,
+      deny: () => (allow = false),
+      impl: {
+        check: async (bucket: string, limit: number) => (
+          seen.push({ bucket, limit }),
+          { allowed: allow, remaining: 0, retryAfter: 7 }
+        ),
+      },
+    };
+  };
+  it("budgets signed-in callers by user and signed-out callers by address, and answers 429 with Retry-After", async () => {
+    const { database } = fakeDb();
+    const l = limiter();
+    const user = {
+      database,
+      limiter: l.impl,
+      identity: async () => ({ role: "authenticated" as const, sub: "u1" }),
+    };
+    expect((await handleDb(post(select), user)).status).toBe(200);
+    const anon = { database, limiter: l.impl, identity: async () => null };
+    await handleDb(post(rpc, { "cf-connecting-ip": "9.9.9.9" }), anon);
+    expect(l.seen).toEqual([
+      { bucket: "db:u1", limit: 2400 },
+      { bucket: "db-anon:9.9.9.9", limit: 120 },
+    ]);
+    l.deny();
+    const res = await handleDb(post(select), user);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("7");
+  });
+});
+
 describe("server clients", () => {
   it("execute through the database as the requested identity (never a stub)", async () => {
     const execute = vi.fn(async () => ({ data: [{ id: 1 }], error: null }));

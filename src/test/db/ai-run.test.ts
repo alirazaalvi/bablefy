@@ -1072,4 +1072,29 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     expect(d[0]!.payload.summary).toBe("Quiet week; keep going.");
     expect(s.prompts[0]!.user).toContain('"name":"web"');
   });
+
+  it("rate limits the AI endpoint per person before parsing or calling a model", async () => {
+    const s = await setup();
+    const base = s.deps(s.owner, review("x"));
+    const calls: string[] = [];
+    const res = await handleAiRun(
+      new Request("https://x", { method: "POST", body: "not even json" }),
+      {
+        admin: base.admin,
+        decrypt: base.decrypt,
+        platformKey: "k",
+        makeLlm: base.makeLlm,
+        limiter: {
+          check: async (bucket) => (
+            calls.push(bucket),
+            { allowed: false, remaining: 0, retryAfter: 3 }
+          ),
+        },
+        authenticate: async () => ({ userId: s.owner, can: base.can }),
+      },
+    );
+    expect(res.status).toBe(429);
+    expect(calls).toEqual([`ai:${s.owner}`]);
+    expect(s.prompts).toHaveLength(0);
+  });
 });

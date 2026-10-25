@@ -6,6 +6,7 @@ import {
   type Admin,
   type ItemResult,
 } from "@/server/ai/translate";
+import { tooMany, type Limiter } from "@/server/ratelimit";
 import type { Translator } from "@/server/ai/providers";
 
 const bodySchema = z.object({
@@ -28,12 +29,17 @@ export interface HttpDeps {
   translator: Translator;
   decrypt: (c: string) => Promise<string>;
   platformKey: string | undefined;
+  limiter?: Limiter | undefined;
 }
 
 /** POST /api/ai/translate: contract shared with the strings screen (src/lib/content/ai-translate-port.ts). */
 export async function handleTranslate(request: Request, deps: HttpDeps): Promise<Response> {
   const caller = await deps.authenticate(request);
   if (!caller) return Response.json({ error: "Not authenticated" }, { status: 401 });
+  if (deps.limiter) {
+    const d = await deps.limiter.check(`ai:${caller.userId}`, 90, 60);
+    if (!d.allowed) return tooMany(d.retryAfter);
+  }
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return Response.json(

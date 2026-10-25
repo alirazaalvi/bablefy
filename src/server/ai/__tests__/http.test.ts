@@ -112,4 +112,17 @@ describe("POST /api/ai/translate", () => {
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("hunter2");
   });
+
+  it("answers 429 before doing any work when the person's AI budget is spent", async () => {
+    const check = vi.fn(async () => ({ allowed: false, remaining: 0, retryAfter: 12 }));
+    const translate = vi.fn(async () => "Hola");
+    const res = await handleTranslate(
+      post(valid),
+      deps({ limiter: { check }, translator: { translate } }),
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("12");
+    expect(check).toHaveBeenCalledWith("ai:u1", 90, 60);
+    expect(translate).not.toHaveBeenCalled();
+  });
 });

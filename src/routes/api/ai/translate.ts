@@ -13,6 +13,7 @@ export const Route = createFileRoute("/api/ai/translate")({
           { getDatabase },
           { identityFromRequest },
           { jwtSecret },
+          { getLimiter },
         ] = await Promise.all([
           import("@/server/ai/http"),
           import("@/integrations/supabase/client.server"),
@@ -21,10 +22,12 @@ export const Route = createFileRoute("/api/ai/translate")({
           import("@/server/db/instance"),
           import("@/server/auth/http"),
           import("@/server/auth/instance"),
+          import("@/server/ratelimit/instance"),
         ]);
         const fake = import.meta.env.DEV && process.env["AI_FAKE"] === "1";
         return handleTranslate(request, {
           admin: supabaseAdmin as never,
+          limiter: getLimiter(),
           translator: fake
             ? (await import("@/server/ai/fake-llm")).createFakeTranslator()
             : createTranslator(),

@@ -1,3 +1,4 @@
+import { clientIp, tooMany, type Limiter } from "@/server/ratelimit";
 import { z } from "zod";
 import type { Database } from "./runner";
 import type { DbRequest, DbResult, Identity } from "./types";
@@ -54,7 +55,13 @@ export interface DbHttpDeps {
   database: Database;
   /** Resolves the caller from the request's access token, or null when it is missing or invalid. */
   identity: (request: Request) => Promise<Identity | null>;
+  /** Per-user (or, signed out, per-address) request budget. Omitted in local development. */
+  limiter?: Limiter | undefined;
 }
+
+/** Generous for a busy editor session; it exists to stop runaway scripts, not to shape normal use. */
+const DB_PER_USER: [number, number] = [2400, 60];
+const DB_PER_ANON: [number, number] = [120, 60];
 
 /**
  * POST /api/db — the browser's data channel. It runs the request as the user named by the access token, under RLS.
@@ -76,6 +83,15 @@ export async function handleDb(request: Request, deps: DbHttpDeps): Promise<Resp
     return json(400, { error: "Invalid request" });
   }
   const who = await deps.identity(request);
+  if (deps.limiter) {
+    const [limit, window] = who ? DB_PER_USER : DB_PER_ANON;
+    const bucket =
+      who && "sub" in who
+        ? `db:${String((who as { sub: string }).sub)}`
+        : `db-anon:${clientIp(request)}`;
+    const d = await deps.limiter.check(bucket, limit, window);
+    if (!d.allowed) return tooMany(d.retryAfter);
+  }
   if (!who) {
     // Signed-out visitors may call functions, but only as the `anon` database role, which has execute rights on
     // exactly the pre-sign-in lookups (password_signin_allowed, sso_lookup, preview_invitation). Tables stay closed.
