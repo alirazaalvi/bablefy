@@ -3,7 +3,8 @@
 import { glossaryPromptBlock, type MatchedTerm } from "@/lib/glossary/terms";
 import { missingPlaceholders } from "@/server/ai/placeholders";
 import { icuProblems } from "@/server/ai/icu";
-import { translationContext } from "@/server/ai/context";
+import { translationContext, type ContextStats } from "@/server/ai/context";
+import { outputProblems } from "@/server/ai/safety";
 import type { ProviderId, Translator } from "@/server/ai/providers";
 
 export interface TranslateItem {
@@ -27,6 +28,8 @@ export interface ItemResult {
 
 export class ForbiddenError extends Error {}
 export class QuotaExceededError extends Error {}
+/** The project's own monthly AI budget is used up (the plan quota may still have room). */
+export class BudgetExceededError extends QuotaExceededError {}
 
 type Resp<T = unknown> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
 interface Q extends Resp<unknown[]> {
@@ -37,7 +40,7 @@ interface Q extends Resp<unknown[]> {
   maybeSingle(): Resp<Record<string, unknown>>;
 }
 export interface Admin {
-  from(table: string): { select(cols: string): Q };
+  from(table: string): { select(cols: string): Q; insert?(row: never): PromiseLike<unknown> };
   rpc(name: string, args: Record<string, unknown>): Resp<unknown>;
 }
 
@@ -102,10 +105,16 @@ export async function translateItems(
       .in("id", keyIds),
     "Loading keys",
   );
-  const trs = await rows<{ key_id: string; locale: string; value: string; status: string }>(
+  const trs = await rows<{
+    id: string;
+    key_id: string;
+    locale: string;
+    value: string;
+    status: string;
+  }>(
     admin
       .from("translations")
-      .select("key_id, locale, value, status")
+      .select("id, key_id, locale, value, status")
       .eq("project_id", req.projectId)
       .in("key_id", keyIds),
     "Loading translations",
@@ -118,27 +127,81 @@ export async function translateItems(
     provider: ProviderId;
     model: string;
   };
-  let apiKey = deps.platformKey ?? "";
-  let providerId: ProviderId = "anthropic";
-  if (prov.source === "organization") {
+  interface Creds {
+    providerId: ProviderId;
+    apiKey: string;
+    model: string;
+    source: "platform" | "organization";
+  }
+  const orgCreds = async (provider: ProviderId, model?: string): Promise<Creds> => {
     const cfg = await admin
       .from("provider_configs")
-      .select("secret_ciphertext")
+      .select("secret_ciphertext, model, enabled")
       .eq("org_id", project.org_id)
-      .eq("provider", prov.provider)
+      .eq("provider", provider)
       .maybeSingle();
-    const ct = (cfg.data as { secret_ciphertext: string | null } | null)?.secret_ciphertext;
-    if (!ct)
+    const row = cfg.data as {
+      secret_ciphertext: string | null;
+      model: string;
+      enabled?: boolean;
+    } | null;
+    if (!row?.secret_ciphertext || row.enabled === false)
+      throw new Error(
+        `No ${provider} key is configured for this organization; add it in Settings.`,
+      );
+    return {
+      providerId: provider,
+      apiKey: await deps.decrypt(row.secret_ciphertext),
+      model: model ?? row.model,
+      source: "organization",
+    };
+  };
+  let base: Creds;
+  if (prov.source === "organization") {
+    try {
+      base = await orgCreds(prov.provider, prov.model);
+    } catch {
       throw new Error("The organization's provider key is missing; re-enter it in Settings.");
-    apiKey = await deps.decrypt(ct);
-    providerId = prov.provider;
+    }
+  } else {
+    base = {
+      providerId: "anthropic",
+      apiKey: deps.platformKey ?? "",
+      model: prov.model,
+      source: "platform",
+    };
   }
-  if (!apiKey) throw new Error("AI translation is not configured for this environment.");
+  if (!base.apiKey) throw new Error("AI translation is not configured for this environment.");
+
+  // Per-language routing: some languages can go to a different configured provider (for example DeepL).
+  const routes = new Map<string, ProviderId>();
+  try {
+    const r = await admin
+      .from("provider_routes")
+      .select("locale, provider")
+      .eq("org_id", project.org_id);
+    for (const row of ((r.data ?? []) as { locale: string; provider: ProviderId }[]) ?? [])
+      routes.set(row.locale, row.provider);
+  } catch {
+    // Routing is optional; without it everything uses the default provider.
+  }
+  const credCache = new Map<string, Promise<Creds>>();
+  const credsFor = (locale: string): Promise<Creds> => {
+    const routed = routes.get(locale);
+    if (!routed || routed === base.providerId) return Promise.resolve(base);
+    if (!credCache.has(routed)) credCache.set(routed, orgCreds(routed));
+    return credCache.get(routed)!;
+  };
 
   // Decide what needs work, then pre-flight the credit quota for the model calls (no model call happens if it fails).
   const results = new Map<string, ItemResult>();
   const rid = (i: TranslateItem) => `${i.keyId}:${i.locale}`;
-  const work: { item: TranslateItem; key: (typeof keys)[number]; tm: string | null }[] = [];
+  const work: {
+    item: TranslateItem;
+    key: (typeof keys)[number];
+    tm: string | null;
+    creds: Creds;
+  }[] = [];
   for (const item of req.items) {
     const key = keyById.get(item.keyId);
     const t = trOf(item.keyId, item.locale);
@@ -168,17 +231,39 @@ export async function translateItems(
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    work.push({ item, key, tm: (tm.data as { target_text: string } | null)?.target_text ?? null });
+    let creds: Creds;
+    try {
+      creds = await credsFor(item.locale);
+    } catch (e) {
+      results.set(rid(item), {
+        ...item,
+        status: "error",
+        error: e instanceof Error ? e.message : "Provider not available",
+      });
+      continue;
+    }
+    work.push({
+      item,
+      key,
+      tm: (tm.data as { target_text: string } | null)?.target_text ?? null,
+      creds,
+    });
   }
-  const needModel = work.filter((w) => w.tm === null);
+  const needModel = work.filter((w) => w.tm === null && w.creds.source === "platform");
   const needed = credits(needModel.reduce((n, w) => n + w.key.source_text.length, 0));
-  if (needModel.length > 0 && prov.source === "platform") {
+  if (needModel.length > 0) {
     const q = await admin.rpc("assert_quota", {
       _org: project.org_id,
       _needed: needed,
       _source: "platform",
     });
     if (q.error) throw new QuotaExceededError(q.error.message);
+    const over = await admin.rpc("ai_project_over_budget", {
+      _project: req.projectId,
+      _needed: needed,
+    });
+    if (over.data === true)
+      throw new BudgetExceededError("This project's monthly AI budget is used up.");
   }
 
   const store = (
@@ -197,12 +282,43 @@ export async function translateItems(
       _low_confidence: lowConfidence,
     });
 
+  /** Who/what produced a translation, kept for reviewers. Never blocks the translation itself. */
+  const audit = async (
+    item: TranslateItem,
+    value: string,
+    c: Creds,
+    via: "model" | "tm",
+    context: Partial<ContextStats> & { glossaryTerms?: number },
+    safety: string[],
+  ) => {
+    try {
+      const t = trOf(item.keyId, item.locale);
+      if (!t) return;
+      await admin.from("ai_generations").insert?.({
+        org_id: project.org_id,
+        project_id: req.projectId,
+        translation_id: t.id,
+        locale: item.locale,
+        value,
+        model: deps.modelOverride || c.model,
+        provider: c.providerId,
+        key_source: c.source,
+        via,
+        context,
+        safety,
+      } as never);
+    } catch {
+      // The audit trail is best effort.
+    }
+  };
+
   for (const w of work) {
     const { item, key } = w;
     try {
       if (w.tm !== null) {
         const s = await store(item, w.tm, "ai", false);
         if (s.error) throw new Error(s.error.message);
+        await audit(item, w.tm, w.creds, "tm", {}, []);
         results.set(rid(item), { ...item, status: "ai", value: w.tm, via: "tm" });
         continue;
       }
@@ -216,36 +332,46 @@ export async function translateItems(
                 _source: key.source_text,
               })
             ).data ?? []) as MatchedTerm[]);
+      const ctx =
+        w.creds.providerId === "anthropic" || w.creds.providerId === "openai"
+          ? await translationContext(admin as never, {
+              orgId: project.org_id,
+              projectId: req.projectId,
+              sourceLocale: project.source_locale,
+              locale: item.locale,
+              key,
+            })
+          : null;
       const args = {
-        provider: providerId,
-        apiKey,
-        model: deps.modelOverride || prov.model,
+        provider: w.creds.providerId,
+        apiKey: w.creds.apiKey,
+        model: deps.modelOverride || w.creds.model,
         sourceLocale: project.source_locale,
         targetLocale: item.locale,
         text: key.source_text,
         glossaryBlock: glossaryPromptBlock(terms),
         context: key.context,
         maxLength: key.max_length,
-        contextBlock:
-          providerId === "anthropic" || providerId === "openai"
-            ? await translationContext(admin as never, {
-                orgId: project.org_id,
-                projectId: req.projectId,
-                sourceLocale: project.source_locale,
-                locale: item.locale,
-                key,
-              })
-            : "",
+        contextBlock: ctx?.text ?? "",
       };
       const problems = (text: string) =>
         missingPlaceholders(key.source_text, text).length > 0 ||
         icuProblems(key.source_text, text, item.locale).length > 0;
       let out = await deps.translator.translate(args);
       if (problems(out)) out = await deps.translator.translate(args);
-      const lost = problems(out) || out === "";
+      const unsafe = outputProblems(key.source_text, out);
+      const lost = problems(out) || out === "" || unsafe.length > 0;
       const s = await store(item, out, lost ? "draft" : "ai", lost);
       if (s.error) throw new Error(s.error.message);
-      if (prov.source === "platform")
+      await audit(
+        item,
+        out,
+        w.creds,
+        "model",
+        { ...(ctx?.stats ?? {}), glossaryTerms: terms.length },
+        unsafe,
+      );
+      if (w.creds.source === "platform")
         await admin.rpc("record_mt_usage", {
           _org: project.org_id,
           _project: req.projectId,

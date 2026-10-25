@@ -1,7 +1,7 @@
 // POST /api/ai/run: one endpoint for the AI features other than bulk translation. Authenticated with the caller's
 // access token; permissions are checked per action, in the database, before any model call is made.
 import { z } from "zod";
-import { AiUnavailableError, type AiDeps } from "@/server/ai/access";
+import { AiUnavailableError, BudgetExceededError, type AiDeps } from "@/server/ai/access";
 import {
   askAssistant,
   describeKeys,

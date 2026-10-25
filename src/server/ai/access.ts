@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the data client is used structurally; rows are validated where they matter */
 // Resolves which model an organization's AI features run on and meters platform usage like translation does.
 import { LlmError, type Llm, type LlmConfig } from "@/server/ai/llm";
-import { ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
+import { BudgetExceededError, ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
 
 export type Db = {
   from(table: string): any;
@@ -22,6 +22,7 @@ export interface AiDeps {
 }
 
 export class AiUnavailableError extends Error {}
+export { BudgetExceededError };
 
 const credits = (chars: number) => Math.ceil(chars / 1000);
 
@@ -59,6 +60,7 @@ export async function openLlm(
   deps: AiDeps,
   orgId: string,
   projectId: string | null = null,
+  feature = "other",
 ): Promise<OpenedLlm> {
   const prov = (await deps.admin.rpc("resolve_provider", { _org: orgId })).data as {
     source: "platform" | "organization";
@@ -109,6 +111,14 @@ export async function openLlm(
           _source: "platform",
         });
         if (q.error) throw new QuotaExceededError(q.error.message);
+        if (projectId) {
+          const over = await deps.admin.rpc("ai_project_over_budget", {
+            _project: projectId,
+            _needed: credits(inChars + 2000),
+          });
+          if (over.data === true)
+            throw new BudgetExceededError("This project's monthly AI budget is used up.");
+        }
       }
       let out: string;
       try {
@@ -118,12 +128,11 @@ export async function openLlm(
         throw new LlmError("The AI provider could not be reached");
       }
       if (source === "platform")
-        await deps.admin.rpc("record_mt_usage", {
+        await deps.admin.rpc("record_ai_usage", {
           _org: orgId,
           _project: projectId,
           _chars: inChars + out.length,
-          _source: "platform",
-          _run: null,
+          _feature: feature,
         });
       return out;
     },

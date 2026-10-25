@@ -124,7 +124,7 @@ export async function reviewTranslations(
   if (rows.some((r) => r.org_id !== orgId))
     throw new Error("Translations must belong to one organization");
   if (deps.userId) await requirePermission(deps, orgId, "translations.ai", "run AI review");
-  const { llm, model } = await openLlm(deps, orgId, rows[0]!.project_id);
+  const { llm, model } = await openLlm(deps, orgId, rows[0]!.project_id, "review");
   const { data: ks } = await admin
     .from("keys")
     .select("id, name, source_text, context, max_length")
@@ -276,7 +276,7 @@ export async function suggestFix(
     glossaryFor(admin, t.project_id, t.locale, key.source_text),
     styleGuideFor(admin, t.project_id, t.locale),
   ]);
-  const { llm } = await openLlm(deps, t.org_id, t.project_id);
+  const { llm } = await openLlm(deps, t.org_id, t.project_id, "fix");
   const system = [
     `You fix localization problems. Rewrite the ${t.locale} translation of a ${project.source_locale} string so it resolves every listed problem and changes nothing else.`,
     'Keep every placeholder exactly as in the source. Reply with only JSON: {"value":"the corrected translation","explanation":"what you changed, one sentence"}.',
@@ -358,7 +358,7 @@ export async function lintSource(
     .in("id", req.keyIds);
   const keys = (data ?? []) as { id: string; name: string; source_text: string; context: string }[];
   if (keys.length === 0) throw new Error("Key not found");
-  const { llm } = await openLlm(deps, project.org_id, project.id);
+  const { llm } = await openLlm(deps, project.org_id, project.id, "source_check");
   const system = [
     `You review ${project.source_locale} software strings before they are translated into many languages.`,
     "Flag text that will be hard or risky to translate: ambiguous words (is 'Post' a verb or noun?), idioms, strings built by concatenation, gendered or number-dependent phrasing without a plural form, missing context, or UI text likely to expand badly.",
@@ -420,7 +420,7 @@ export async function describeKeys(
     }[]
   ).filter((k) => !k.context.trim());
   if (keys.length === 0) return [];
-  const { llm } = await openLlm(deps, project.org_id, project.id);
+  const { llm } = await openLlm(deps, project.org_id, project.id, "key_context");
   const system = [
     `You write short notes for translators about ${project.source_locale} software strings: where the text appears (infer from the key name), what it does, and constraints (button, tooltip, error). One or two sentences, plain text, no quotes of the string itself.`,
     'Reply with only JSON: {"results":[{"key":"name","context":"..."}]}.',
@@ -489,7 +489,7 @@ export async function extractGlossary(
     .eq("org_id", project.org_id)
     .limit(500);
   const known = new Set(((existing ?? []) as { term: string }[]).map((t) => t.term.toLowerCase()));
-  const { llm } = await openLlm(deps, project.org_id, project.id);
+  const { llm } = await openLlm(deps, project.org_id, project.id, "glossary");
   const system = [
     `You build a glossary for ${project.source_locale} software strings.`,
     "Pick recurring product terms, feature names and domain words whose translation must stay consistent, plus brand and product names that must not be translated (doNotTranslate true). Skip common words and anything already in the known list.",
@@ -567,7 +567,7 @@ export async function askAssistant(
   const { admin } = deps;
   const project = await loadProject(admin, req.projectId);
   await requirePermission(deps, project.org_id, "translations.ai", "use the AI assistant");
-  const { llm } = await openLlm(deps, project.org_id, project.id);
+  const { llm } = await openLlm(deps, project.org_id, project.id, "assistant");
   const stats = (await admin.rpc("ai_project_stats", { _project: project.id })).data;
   const system = [
     `You are the assistant for the localization project "${clip(project.name, 80)}" (source language ${project.source_locale}). You can only read this project.`,
@@ -708,7 +708,7 @@ export async function translateText(
   const text = req.text.trim();
   if (!text) throw new Error("There is nothing to translate");
   if (text.length > 2000) throw new Error("That text is too long to translate here");
-  const { llm } = await openLlm(deps, req.orgId);
+  const { llm } = await openLlm(deps, req.orgId, null, "translate_text");
   const out = await llm.complete({
     system: `Translate the text inside <data> into ${req.targetLocale}. Keep names, @mentions and placeholders unchanged. Reply with only the translation. ${DATA_RULE}`,
     user: untrusted("text", text),
@@ -725,7 +725,7 @@ export async function summarizeReport(
   await requirePermission(deps, req.orgId, "reports.read", "read reports");
   const json = JSON.stringify(req.data);
   if (json.length > 20_000) throw new Error("The report is too large to summarize");
-  const { llm } = await openLlm(deps, req.orgId);
+  const { llm } = await openLlm(deps, req.orgId, null, "report_summary");
   const out = await llm.complete({
     system: [
       "You are a localization program manager. Summarize the report data in plain language for a team lead: overall progress, which languages are behind, who contributed most, what the estimated cost implies, and one or two concrete next actions.",
@@ -769,7 +769,7 @@ export async function memoryCleanup(deps: AiDeps, req: { orgId: string }): Promi
     variants: { id: string; target_text: string }[];
   }[];
   if (groups.length === 0) return [];
-  const { llm } = await openLlm(deps, req.orgId);
+  const { llm } = await openLlm(deps, req.orgId, null, "memory_cleanup");
   const system = [
     "You clean a translation memory. Each group has one source text with several different translations. Choose the single best translation to keep: accurate, natural, consistent with a professional UI register.",
     'Reply with only JSON: {"decisions":[{"group":index,"keepId":"id of the variant to keep","reason":"short"}]}.',
