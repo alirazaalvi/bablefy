@@ -8,6 +8,7 @@ import {
   verifySignature,
   type Delivery,
 } from "@/server/webhooks/delivery";
+import { chatText } from "@/server/webhooks/chat";
 
 // Covers OPS-5: HMAC signatures, HTTPS-only and no private/loopback targets, results recorded for retry.
 describe("isPrivateIp", () => {
@@ -85,7 +86,10 @@ const delivery = (over: Partial<Delivery> = {}): Delivery => ({
   created_at: "2026-10-15T10:00:00Z",
   ...over,
 });
-function admin(rows: Delivery[], hook: { url: string; secret: string; enabled: boolean } | null) {
+function admin(
+  rows: Delivery[],
+  hook: { url: string; secret: string; enabled: boolean; format?: string } | null,
+) {
   const completions: Record<string, unknown>[] = [];
   return {
     completions,
@@ -183,5 +187,75 @@ describe("deliverPending", () => {
     await deliverPending({ admin: a.client as never, fetchImpl: f as never, resolve: dns });
     expect(f).not.toHaveBeenCalled();
     expect(a.completions[0]).toMatchObject({ _http: 410 });
+  });
+
+  it("sends a plain Slack message without signing headers or internal ids", async () => {
+    const a = admin(
+      [
+        delivery({
+          payload: { key: "home.title", locale: "es", project: "web", key_id: "secret-id" },
+        }),
+      ],
+      {
+        url: "https://hooks.slack.com/services/T/B/x",
+        secret: "whsec_x",
+        enabled: true,
+        format: "slack",
+      },
+    );
+    const f = vi.fn(async () => new Response("ok", { status: 200 }));
+    await deliverPending({ admin: a.client as never, fetchImpl: f as never, resolve: dns });
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toEqual({ "Content-Type": "application/json" });
+    expect(JSON.parse(init.body as string)).toEqual({
+      text: "✅ Approved: home.title (es) in web",
+    });
+  });
+
+  it("sends a Teams adaptive card", async () => {
+    const a = admin(
+      [
+        delivery({
+          event: "task.created",
+          payload: {
+            kind: "translate",
+            title: "Launch",
+            locale: "de",
+            project: "web",
+            due_date: "2026-11-01",
+          },
+        }),
+      ],
+      {
+        url: "https://x.webhook.office.com/h",
+        secret: "s",
+        enabled: true,
+        format: "teams",
+      },
+    );
+    const f = vi.fn(async () => new Response(null, { status: 202 }));
+    await deliverPending({ admin: a.client as never, fetchImpl: f as never, resolve: dns });
+    const body = JSON.parse(
+      (f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(body.attachments[0].content.body[0].text).toBe(
+      "📋 New translate task “Launch” for de in web, due 2026-11-01",
+    );
+  });
+});
+
+describe("chatText", () => {
+  it("neutralizes markup and control characters from user content", () => {
+    expect(
+      chatText("suggestion.created", {
+        key: "k",
+        locale: "es",
+        project: "p",
+        value: "<!channel> a&b\n\nline",
+      }),
+    ).toBe("💡 New suggestion for k (es) in p: “‹!channel› a＆b line”");
+    expect(
+      chatText("translation.rejected", { key: "k", locale: "es", project: "p", reason: "typo" }),
+    ).toBe("❌ Rejected: k (es) in p — typo");
   });
 });

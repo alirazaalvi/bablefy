@@ -871,14 +871,19 @@ export function WebhooksSection() {
   const [creating, setCreating] = useState(false);
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["translation.approved"]);
+  const [format, setFormat] = useState<api.WebhookFormat>("json");
   const [secret, setSecret] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const create = useMutation({
-    mutationFn: () => api.createWebhook(orgId, url, events),
+    mutationFn: () => api.createWebhook(orgId, url, events, format),
     onSuccess: async (r) => {
-      setSecret(r.secret);
       setProblem(null);
       await refresh();
+      if (format === "json") setSecret(r.secret);
+      else {
+        close();
+        toast.success("Notification added");
+      }
     },
     onError: (e) => setProblem(errorMessage(e)),
   });
@@ -900,13 +905,14 @@ export function WebhooksSection() {
     setSecret(null);
     setUrl("");
     setEvents(["translation.approved"]);
+    setFormat("json");
     setProblem(null);
   };
   if (!hasPermission("org.manage")) return null;
   return (
     <Section
-      title="Webhooks"
-      description="Signed HTTPS callbacks (X-Lokalize-Signature, HMAC-SHA256). Failed deliveries retry up to 5 times."
+      title="Webhooks and chat notifications"
+      description="Signed HTTPS callbacks (X-Lokalize-Signature, HMAC-SHA256), or plain messages to a Slack or Microsoft Teams incoming webhook. Failed deliveries retry up to 5 times."
       action={
         <Button variant="outline" onClick={() => setCreating(true)}>
           Add webhook
@@ -920,7 +926,11 @@ export function WebhooksSection() {
         emptyTitle="No webhooks yet"
       >
         {(hooks.data ?? []).map((h) => (
-          <Row key={h.id} title={h.url} hint={h.events.join(", ")}>
+          <Row
+            key={h.id}
+            title={h.url}
+            hint={`${h.format === "json" ? "Signed JSON" : h.format === "slack" ? "Slack" : "Teams"} · ${h.events.join(", ")}`}
+          >
             <Switch
               aria-label={`Enable ${h.url}`}
               checked={h.enabled}
@@ -974,6 +984,21 @@ export function WebhooksSection() {
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="wh-format">Send as</Label>
+                <select
+                  id="wh-format"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={format}
+                  onChange={(e) => setFormat(e.target.value as api.WebhookFormat)}
+                >
+                  {api.WEBHOOK_FORMATS.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
               </div>
               <fieldset className="space-y-1 text-sm">
                 {api.WEBHOOK_EVENTS.map((ev) => (

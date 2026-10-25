@@ -1265,7 +1265,7 @@ export const routes: Route[] = [
         webhooks: must(
           await ctx.db
             .from("webhooks")
-            .select("id, url, events, enabled, created_at")
+            .select("id, url, events, enabled, format, created_at")
             .eq("org_id", ctx.orgId)
             .order("created_at"),
         ),
@@ -1278,12 +1278,29 @@ export const routes: Route[] = [
     summary: "Create a webhook; the signing secret is shown once",
     body: z.object({
       url: z.string().url(),
-      events: z.array(z.enum(["translation.approved", "run.finished", "import.completed"])).min(1),
+      events: z
+        .array(
+          z.enum([
+            "translation.approved",
+            "translation.rejected",
+            "suggestion.created",
+            "task.created",
+            "run.finished",
+            "import.completed",
+          ]),
+        )
+        .min(1),
+      format: z.enum(["json", "slack", "teams"]).optional(),
     }),
     async run(ctx) {
-      const b = ctx.body as { url: string; events: string[] };
+      const b = ctx.body as { url: string; events: string[]; format?: string };
       return created(
-        await rpc(ctx, "create_webhook", { _org: ctx.orgId, _url: b.url, _events: b.events }),
+        await rpc(ctx, "create_webhook", {
+          _org: ctx.orgId,
+          _url: b.url,
+          _events: b.events,
+          ...(b.format ? { _format: b.format } : {}),
+        }),
       );
     },
   },

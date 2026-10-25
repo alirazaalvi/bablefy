@@ -1841,6 +1841,7 @@ export type Database = {
           created_by: string | null;
           enabled: boolean;
           events: string[];
+          format: string;
           id: string;
           org_id: string;
           secret: string;
@@ -1852,6 +1853,7 @@ export type Database = {
           created_by?: string | null;
           enabled?: boolean;
           events: string[];
+          format?: string;
           id?: string;
           org_id: string;
           secret: string;
@@ -1862,6 +1864,7 @@ export type Database = {
           created_by?: string | null;
           enabled?: boolean;
           events?: string[];
+          format?: string;
           id?: string;
           org_id?: string;
           secret?: string;
@@ -2428,7 +2431,10 @@ export type Database = {
         };
         Returns: string;
       };
-      create_webhook: { Args: { _events: string[]; _org: string; _url: string }; Returns: Json };
+      create_webhook: {
+        Args: { _events: string[]; _format?: string; _org: string; _url: string };
+        Returns: Json;
+      };
       credits_used: { Args: { _org: string }; Returns: number };
       dashboard_activity: {
         Args: { _limit?: number; _org: string };

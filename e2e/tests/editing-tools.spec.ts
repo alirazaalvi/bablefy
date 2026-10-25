@@ -177,3 +177,18 @@ test.describe("quality rules", () => {
     await expect(qa).toContainText("blocks approval");
   });
 });
+
+test.describe("chat notifications", () => {
+  test("adds a Slack notification without a signing secret and lists it", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Chat Co");
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Add webhook" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add webhook" });
+    await dialog.getByLabel("Endpoint URL").fill("https://hooks.slack.com/services/T000/B000/xxxx");
+    await dialog.getByLabel("Send as").selectOption("slack");
+    await dialog.getByLabel("task.created").check();
+    await dialog.getByRole("button", { name: "Add webhook" }).click();
+    await expect(page.getByText("Notification added")).toBeVisible();
+    await expect(page.getByText(/Slack · translation\.approved, task\.created/)).toBeVisible();
+  });
+});

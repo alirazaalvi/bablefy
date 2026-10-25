@@ -242,18 +242,32 @@ export function keyState(k: Pick<ApiKeyRow, "revoked_at" | "expires_at">, now = 
 export const revokeApiKey = (id: string) => rpc("revoke_api_key", { _id: id });
 
 // Webhooks (OPS-5) -------------------------------------------------------------------------------------------------
-export const WEBHOOK_EVENTS = ["translation.approved", "run.finished", "import.completed"] as const;
+export const WEBHOOK_EVENTS = [
+  "translation.approved",
+  "translation.rejected",
+  "suggestion.created",
+  "task.created",
+  "run.finished",
+  "import.completed",
+] as const;
+export type WebhookFormat = "json" | "slack" | "teams";
+export const WEBHOOK_FORMATS: { value: WebhookFormat; label: string }[] = [
+  { value: "json", label: "Signed JSON (for your own service)" },
+  { value: "slack", label: "Slack message" },
+  { value: "teams", label: "Microsoft Teams message" },
+];
 export interface WebhookRow {
   id: string;
   url: string;
   events: string[];
   enabled: boolean;
+  format: WebhookFormat;
 }
 export const fetchWebhooks = async (orgId: string) =>
   (check(
     await supabase
       .from("webhooks")
-      .select("id, url, events, enabled")
+      .select("id, url, events, enabled, format")
       .eq("org_id", orgId)
       .order("created_at"),
   ) as WebhookRow[]) ?? [];
@@ -277,7 +291,12 @@ export function validateWebhookUrl(url: string): string | null {
     return "Webhook URLs must be public addresses.";
   return null;
 }
-export async function createWebhook(orgId: string, url: string, events: string[]) {
+export async function createWebhook(
+  orgId: string,
+  url: string,
+  events: string[],
+  format: WebhookFormat = "json",
+) {
   const p = validateWebhookUrl(url);
   if (p) throw new Error(p);
   if (events.length === 0) throw new Error("Choose at least one event.");
@@ -285,6 +304,7 @@ export async function createWebhook(orgId: string, url: string, events: string[]
     _org: orgId,
     _url: url.trim(),
     _events: events,
+    _format: format,
   });
 }
 export const setWebhookEnabled = async (id: string, enabled: boolean) =>

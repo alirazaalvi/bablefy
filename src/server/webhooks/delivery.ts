@@ -1,5 +1,7 @@
 // OPS-5: signed, SSRF-safe, retried webhook delivery. Retry state lives in the database (claim/complete RPCs).
 
+import { chatBody, type ChatFormat } from "./chat";
+
 export interface Delivery {
   id: string;
   org_id: string;
@@ -102,7 +104,9 @@ interface Admin {
       eq(
         c: string,
         v: unknown,
-      ): { maybeSingle(): Result<{ url: string; secret: string; enabled: boolean }> };
+      ): {
+        maybeSingle(): Result<{ url: string; secret: string; enabled: boolean; format?: string }>;
+      };
     };
   };
 }
@@ -128,7 +132,7 @@ export async function deliverPending(
     try {
       const { data: hook } = await deps.admin
         .from("webhooks")
-        .select("url, secret, enabled")
+        .select("url, secret, enabled, format")
         .eq("id", d.webhook_id)
         .maybeSingle();
       if (!hook || !hook.enabled) {
@@ -137,23 +141,25 @@ export async function deliverPending(
         continue;
       }
       await assertPublicTarget(hook.url, deps.resolve);
-      const body = JSON.stringify({
-        id: d.id,
-        event: d.event,
-        created_at: d.created_at,
-        data: d.payload,
-      });
+      const chat = hook.format === "slack" || hook.format === "teams";
+      const body = JSON.stringify(
+        chat
+          ? chatBody(hook.format as ChatFormat, d.event, d.payload)
+          : { id: d.id, event: d.event, created_at: d.created_at, data: d.payload },
+      );
       const t = Math.floor((deps.now?.() ?? Date.now()) / 1000);
       const res = await f(hook.url, {
         method: "POST",
         redirect: "manual",
         signal: AbortSignal.timeout(10_000),
-        headers: {
-          "Content-Type": "application/json",
-          "X-Lokalize-Event": d.event,
-          "X-Lokalize-Delivery": d.id,
-          "X-Lokalize-Signature": `t=${t},v1=${await sign(hook.secret, t, body)}`,
-        },
+        headers: chat
+          ? { "Content-Type": "application/json" }
+          : {
+              "Content-Type": "application/json",
+              "X-Lokalize-Event": d.event,
+              "X-Lokalize-Delivery": d.id,
+              "X-Lokalize-Signature": `t=${t},v1=${await sign(hook.secret, t, body)}`,
+            },
         body,
       });
       await complete(res.status, res.ok ? null : `HTTP ${res.status}`);
