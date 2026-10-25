@@ -1221,6 +1221,108 @@ export type Database = {
           },
         ];
       };
+      suggestion_votes: {
+        Row: {
+          org_id: string;
+          suggestion_id: string;
+          user_id: string;
+          vote: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          org_id: string;
+          suggestion_id: string;
+          user_id: string;
+          vote: number;
+        };
+        Update: {
+          org_id?: string;
+          suggestion_id?: string;
+          user_id?: string;
+          vote?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "suggestion_votes_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "suggestion_votes_suggestion_id_fkey";
+            columns: ["suggestion_id"];
+            isOneToOne: false;
+            referencedRelation: "suggestions";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      suggestions: {
+        Row: {
+          author_id: string;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          org_id: string;
+          project_id: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          status: string;
+          value: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id: string;
+          created_at?: string;
+          id?: string;
+          key_id: string;
+          locale: string;
+          org_id: string;
+          project_id: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          status?: string;
+          value: string;
+        };
+        Update: {
+          author_id?: string;
+          created_at?: string;
+          id?: string;
+          key_id?: string;
+          locale?: string;
+          org_id?: string;
+          project_id?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+          status?: string;
+          value?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "suggestions_key_id_fkey";
+            columns: ["key_id"];
+            isOneToOne: false;
+            referencedRelation: "keys";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "suggestions_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "suggestions_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       task_assignees: {
         Row: {
           org_id: string;
@@ -2000,7 +2102,56 @@ export type Database = {
     };
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: string };
+      accept_suggestion: {
+        Args: { _id: string };
+        Returns: {
+          author_id: string | null;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          low_confidence: boolean;
+          org_id: string;
+          outdated: boolean;
+          project_id: string;
+          reject_reason: string | null;
+          reviewer_id: string | null;
+          self_approved: boolean;
+          status: Database["public"]["Enums"]["translation_status"];
+          updated_at: string;
+          value: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "translations";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       add_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
+      add_suggestion: {
+        Args: { _key: string; _locale: string; _value: string };
+        Returns: {
+          author_id: string;
+          created_at: string;
+          id: string;
+          key_id: string;
+          locale: string;
+          org_id: string;
+          project_id: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          status: string;
+          value: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "suggestions";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       admin_audit: { Args: { _limit?: number; _offset?: number }; Returns: Json };
       admin_delete_org: {
         Args: { _actor: string; _confirm: string; _org: string };
@@ -2381,6 +2532,7 @@ export type Database = {
           user_id: string;
         }[];
       };
+      list_suggestions: { Args: { _key: string; _locale: string }; Returns: Json };
       list_tasks: {
         Args: { _mine?: boolean; _org: string; _project?: string; _status?: string };
         Returns: {
@@ -2487,6 +2639,7 @@ export type Database = {
         Args: { _chars: number; _org: string; _project: string; _run: string; _source: string };
         Returns: number;
       };
+      reject_suggestion: { Args: { _id: string }; Returns: undefined };
       remove_member: { Args: { _org: string; _user: string }; Returns: undefined };
       remove_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
       report_cost_estimate: {
@@ -2719,6 +2872,7 @@ export type Database = {
           used: number;
         }[];
       };
+      vote_suggestion: { Args: { _id: string; _vote: number }; Returns: undefined };
       word_count: { Args: { _t: string }; Returns: number };
       write_audit: {
         Args: {

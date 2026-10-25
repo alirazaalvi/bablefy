@@ -824,6 +824,68 @@ export const routes: Route[] = [
     },
   },
 
+  // Suggestions and voting. These act as a person (votes and authorship are per user), so API keys cannot use them.
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/projects/:projectId/keys/:keyId/translations/:locale/suggestions",
+    summary: "Open suggestions for a translation, best-voted first",
+    async run(ctx) {
+      const k = await keyInProject(ctx, await project(ctx));
+      return rpc(ctx, "list_suggestions", {
+        _key: k.id,
+        _locale: locale.parse(ctx.params["locale"]),
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/keys/:keyId/translations/:locale/suggestions",
+    summary: "Suggest a translation without changing the live one",
+    body: z.object({ value: z.string().min(1).max(5000) }),
+    async run(ctx) {
+      const k = await keyInProject(ctx, await project(ctx, true));
+      return rpc(ctx, "add_suggestion", {
+        _key: k.id,
+        _locale: locale.parse(ctx.params["locale"]),
+        _value: (ctx.body as { value: string }).value,
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/suggestions/:suggestionId/vote",
+    summary: "Vote on a suggestion: 1, -1, or 0 to withdraw",
+    body: z.object({ vote: z.union([z.literal(1), z.literal(-1), z.literal(0)]) }),
+    async run(ctx) {
+      await rpc(ctx, "vote_suggestion", {
+        _id: validId(ctx.params["suggestionId"]!, "suggestion"),
+        _vote: (ctx.body as { vote: number }).vote,
+      });
+      return noContent();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/suggestions/:suggestionId/accept",
+    summary: "Accept a suggestion; it becomes the translation as a draft",
+    async run(ctx) {
+      return rpc(ctx, "accept_suggestion", {
+        _id: validId(ctx.params["suggestionId"]!, "suggestion"),
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/suggestions/:suggestionId/reject",
+    summary: "Reject a suggestion (editors) or withdraw your own",
+    async run(ctx) {
+      await rpc(ctx, "reject_suggestion", {
+        _id: validId(ctx.params["suggestionId"]!, "suggestion"),
+      });
+      return noContent();
+    },
+  },
+
   // Workflows (AIW) ----------------------------------------------------------------------------------
   {
     method: "GET",

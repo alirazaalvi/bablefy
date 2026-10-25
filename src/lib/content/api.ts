@@ -393,3 +393,31 @@ export const replaceTranslations = (
     _dry_run: dryRun,
     _include_approved: i.includeApproved,
   });
+
+export interface Suggestion {
+  id: string;
+  value: string;
+  author_id: string;
+  created_at: string;
+  score: number;
+  up: number;
+  down: number;
+  my_vote: number;
+}
+export async function fetchSuggestions(keyId: string, locale: string): Promise<Suggestion[]> {
+  return (
+    (check(
+      await supabase.rpc("list_suggestions", { _key: keyId, _locale: locale }),
+    ) as unknown as Suggestion[]) ?? []
+  );
+}
+export async function addSuggestion(keyId: string, locale: string, value: string) {
+  if (!value.trim()) throw new Error("Write a suggestion first.");
+  check(await supabase.rpc("add_suggestion", { _key: keyId, _locale: locale, _value: value }));
+}
+export const voteSuggestion = async (id: string, vote: -1 | 0 | 1) =>
+  void check(await supabase.rpc("vote_suggestion", { _id: id, _vote: vote }));
+export const acceptSuggestion = async (id: string) =>
+  void check(await supabase.rpc("accept_suggestion", { _id: id }));
+export const rejectSuggestion = async (id: string) =>
+  void check(await supabase.rpc("reject_suggestion", { _id: id }));

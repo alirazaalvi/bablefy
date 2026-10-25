@@ -12,6 +12,7 @@ import {
   AssetPanel,
   CommentsPanel,
   HistoryPanel,
+  SuggestionsPanel,
   QaPanel,
   TmPanel,
 } from "@/components/tms/editor/panels";
@@ -363,6 +364,9 @@ function LocalePane({
           <TabsTrigger value="mt" className="h-6 text-xs">
             AI / Machine Translation
           </TabsTrigger>
+          <TabsTrigger value="suggestions" className="h-6 text-xs">
+            Suggestions
+          </TabsTrigger>
           <TabsTrigger value="history" className="h-6 text-xs">
             History
           </TabsTrigger>
@@ -391,6 +395,15 @@ function LocalePane({
             cell={cell}
             canRun={canAi}
             onDone={onChanged}
+          />
+        </TabsContent>
+        <TabsContent value="suggestions" className="mt-3">
+          <SuggestionsPanel
+            keyId={row.key_id}
+            locale={locale}
+            canSuggest={hasPermission("translations.suggest")}
+            canEdit={canEdit}
+            onAccepted={onChanged}
           />
         </TabsContent>
         <TabsContent value="history" className="mt-3">

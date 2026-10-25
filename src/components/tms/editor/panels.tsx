@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ImagePlus, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, ImagePlus, Sparkles, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Pill, StatusBadge, Tokenized } from "@/components/tms/status";
@@ -11,14 +11,19 @@ import { relativeTime } from "@/lib/team/format";
 import { fetchMembers } from "@/lib/team/api";
 import { applyTmMatch, useTmMatches } from "@/lib/glossary/tm";
 import {
+  acceptSuggestion,
   addComment,
+  addSuggestion,
   deleteComment,
   editComment,
   extractMentions,
   fetchComments,
   fetchHistory,
   fetchQa,
+  fetchSuggestions,
+  rejectSuggestion,
   restoreRevision,
+  voteSuggestion,
   type TranslationCell,
 } from "@/lib/content/api";
 import { aiTranslate } from "@/lib/content/ai-translate-port";
@@ -260,6 +265,162 @@ export function HistoryPanel({
         </li>
       ))}
     </ol>
+  );
+}
+
+/** Proposals for a translation. Members vote; an editor accepts one, which becomes a draft for the normal review. */
+export function SuggestionsPanel({
+  keyId,
+  locale,
+  canSuggest,
+  canEdit,
+  onAccepted,
+}: {
+  keyId: string;
+  locale: string;
+  canSuggest: boolean;
+  canEdit: boolean;
+  onAccepted: () => void;
+}) {
+  const { current, userId } = useTenant();
+  const qc = useQueryClient();
+  const orgId = current!.id;
+  const key = tenantKey("suggestions", orgId, keyId, locale);
+  const { data = [], isLoading } = useQuery({
+    queryKey: key,
+    queryFn: () => fetchSuggestions(keyId, locale),
+  });
+  const members = useQuery({
+    queryKey: tenantKey("members", orgId),
+    queryFn: () => fetchMembers(orgId),
+  });
+  const [text, setText] = useState("");
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  const fail = (e: unknown) => toast.error(errorMessage(e));
+  const add = useMutation({
+    mutationFn: () => addSuggestion(keyId, locale, text),
+    onSuccess: async () => {
+      setText("");
+      await refresh();
+    },
+    onError: fail,
+  });
+  const vote = useMutation({
+    mutationFn: (v: { id: string; vote: -1 | 0 | 1 }) => voteSuggestion(v.id, v.vote),
+    onSuccess: refresh,
+    onError: fail,
+  });
+  const accept = useMutation({
+    mutationFn: acceptSuggestion,
+    onSuccess: async () => {
+      toast.success("Suggestion accepted as a draft");
+      await refresh();
+      onAccepted();
+    },
+    onError: fail,
+  });
+  const reject = useMutation({ mutationFn: rejectSuggestion, onSuccess: refresh, onError: fail });
+  const name = (id: string) => members.data?.find((m) => m.user_id === id);
+  return (
+    <div className="space-y-3">
+      {isLoading ? (
+        <p className="text-xs text-muted-foreground">Loading suggestions…</p>
+      ) : data.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No open suggestions.</p>
+      ) : (
+        <ul className="space-y-2">
+          {data.map((s) => {
+            const mine = s.author_id === userId;
+            return (
+              <li key={s.id} className="panel p-2.5 text-sm">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {name(s.author_id)?.display_name ?? name(s.author_id)?.email ?? "Member"}
+                  </span>
+                  <span>{relativeTime(s.created_at)}</span>
+                </div>
+                <div className="mt-1 break-words">
+                  <Tokenized text={s.value} />
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1" role="group" aria-label="Votes">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Upvote suggestion"
+                      aria-pressed={s.my_vote === 1}
+                      disabled={!canSuggest || mine || vote.isPending}
+                      onClick={() => vote.mutate({ id: s.id, vote: s.my_vote === 1 ? 0 : 1 })}
+                      className={cn(s.my_vote === 1 && "text-primary")}
+                    >
+                      <ThumbsUp className="size-3" />
+                    </Button>
+                    <span className="min-w-6 text-center text-xs tabular-nums" aria-label="Score">
+                      {s.score}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Downvote suggestion"
+                      aria-pressed={s.my_vote === -1}
+                      disabled={!canSuggest || mine || vote.isPending}
+                      onClick={() => vote.mutate({ id: s.id, vote: s.my_vote === -1 ? 0 : -1 })}
+                      className={cn(s.my_vote === -1 && "text-danger")}
+                    >
+                      <ThumbsDown className="size-3" />
+                    </Button>
+                  </div>
+                  <div className="flex gap-1">
+                    {(mine || canEdit) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={reject.isPending}
+                        onClick={() => reject.mutate(s.id)}
+                      >
+                        {mine && !canEdit ? "Withdraw" : "Reject"}
+                      </Button>
+                    )}
+                    {canEdit && (
+                      <Button
+                        size="sm"
+                        disabled={accept.isPending}
+                        onClick={() => accept.mutate(s.id)}
+                      >
+                        Accept
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {canSuggest && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate();
+          }}
+          className="space-y-2"
+        >
+          <textarea
+            aria-label="Suggest a translation"
+            rows={2}
+            placeholder="Suggest a translation…"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary"
+          />
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" disabled={add.isPending || !text.trim()}>
+              Suggest
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
