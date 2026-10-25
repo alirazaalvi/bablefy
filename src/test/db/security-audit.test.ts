@@ -46,6 +46,18 @@ describe.skipIf(!hasDb)("schema security audit", () => {
     ]);
   });
 
+  it("lists auth-schema functions that signed-out or signed-in users can run beyond the identity helpers", async () => {
+    const rows = await q<{ f: string; r: string }>(`
+      select p.oid::regprocedure::text as f, r.rolname as r
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      cross join (select rolname from pg_roles where rolname in ('anon', 'authenticated')) r
+      where n.nspname = 'auth' and p.prokind = 'f' and has_function_privilege(r.rolname, p.oid, 'execute')
+        and p.proname not in ('uid', 'email', 'role', 'jwt')
+      order by 1, 2`);
+    console.log("AUTH FUNCTIONS OPEN TO USERS:", JSON.stringify(rows));
+    expect(rows).toEqual([]);
+  });
+
   it("lists privileged functions that signed-in users can run", async () => {
     const rows = await q<{ f: string }>(`
       select p.oid::regprocedure::text as f from pg_proc p join pg_namespace n on n.oid = p.pronamespace

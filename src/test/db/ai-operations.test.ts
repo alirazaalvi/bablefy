@@ -216,3 +216,62 @@ describe.skipIf(!hasDb)("AI operations storage", () => {
     ).toHaveLength(0);
   });
 });
+
+describe.skipIf(!hasDb)("retention", () => {
+  const db = useDb();
+  it("trims old working data in batches, keeps records, and runs one at a time", async () => {
+    const owner = await db.user();
+    const org = await db.org(owner);
+    const o = await db.as(owner);
+    await o.q(
+      "select public.create_webhook($1,'https://hooks.slack.com/services/x',array['task.created'])",
+      [org],
+    );
+    const ins = (status: string, age: string) =>
+      db.admin.q(
+        `insert into public.webhook_deliveries(org_id, webhook_id, event, payload, status, created_at) select org_id, id, 'task.created', '{}', $1, now() - $2::interval from public.webhooks where org_id = $3`,
+        [status, age, org],
+      );
+    await ins("delivered", "40 days");
+    await ins("delivered", "2 days");
+    await ins("failed", "40 days");
+    await ins("failed", "100 days");
+    await db.admin.q(
+      "insert into public.rate_limits(bucket, window_start, hits) values ('old', now() - interval '3 days', 1), ('new', now(), 1)",
+    );
+    await db.admin.q(
+      "insert into auth.password_resets(token_hash, user_id, expires_at) values ('x', $1, now() - interval '10 days'), ('y', $1, now() + interval '1 hour')",
+      [owner],
+    );
+    await db.admin
+      .q(
+        "insert into public.audit_log(org_id, actor_id, action, entity_type) values ($1, $2, 'keep.me', 'x')",
+        [org, owner],
+      )
+      .catch(() => undefined);
+    const svc = await db.service();
+    const r = (
+      await svc.q<{ r: Record<string, number> }>("select public.run_maintenance() as r")
+    )[0]!.r;
+    expect(r).toMatchObject({ webhook_deliveries: 2, rate_limits: 1, password_resets: 1 });
+    const left = await db.admin.q<{ status: string }>(
+      "select status from public.webhook_deliveries where org_id = $1 order by status",
+      [org],
+    );
+    expect(left.map((x) => x.status)).toEqual(["delivered", "failed"]);
+    expect((await db.admin.q("select 1 from public.rate_limits where bucket = 'new'")).length).toBe(
+      1,
+    );
+    expect(
+      (await db.admin.q("select 1 from auth.password_resets where token_hash = 'y'")).length,
+    ).toBe(1);
+    // A second call while the first holds the lease does nothing; afterwards it runs again.
+    await svc.q("select public.job_lease('maintenance', 60)");
+    expect(
+      (await svc.q<{ r: { skipped?: boolean } }>("select public.run_maintenance() as r"))[0]!.r,
+    ).toEqual({ skipped: true });
+    await expect((await db.as(owner)).q("select public.run_maintenance()")).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});

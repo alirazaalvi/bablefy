@@ -54,7 +54,7 @@ Server-only environment variables (never exposed to the browser):
 | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing |
 | `LOVABLE_CRON_SECRET`                                     | Bearer secret for scheduler calls                                                                           |
 
-Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/jobs/ai_digest`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
+Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/jobs/ai_digest`, `POST /api/public/jobs/maintenance`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
 
 ## Deploying to Cloudflare Workers
 
@@ -109,6 +109,16 @@ Compared with Lokalise and Crowdin, Bablefy covers the core workflow: projects, 
 - **GitHub Action:** [action/](action/README.md) runs `pull`, `push` or `pretranslate` in CI. The CLI and `@bablefy/js` are ready to publish to npm (metadata, type declarations, a manual `publish-packages` workflow with a dry-run default); publishing needs your npm account and an `NPM_TOKEN` secret.
 
 Not built yet: screenshots and in-context editing (no object storage), screenshot-aware AI context, a real-expansion layout preview, arbitrary named branches, Figma, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
+
+## Security model
+
+- **Tenant isolation is enforced in Postgres.** Every table is under row level security; a schema test (`src/test/db/security-audit.test.ts`) fails the build if a table lacks it, a read policy does not tie rows to the caller's membership, or a write grant has no policy. `src/test/db/cross-tenant-features.test.ts` tries to read, write and run functions across organizations.
+- **Function privileges are explicit.** Signed-out visitors can run exactly three lookups (`password_signin_allowed`, `sso_lookup`, `preview_invitation`); service-only functions (`system_*`, `admin_*`, `ai_*`, rate limiting, auth internals) are not executable by signed-in users, and new functions start closed (migration 0035). The audit test pins all of this.
+- **Browser hardening.** Every response carries `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and (over https) HSTS; HTML pages in production carry a Content-Security-Policy that limits scripts, styles, fonts, connections and framing to the app itself. Inline scripts remain allowed because server rendering emits them.
+- **Abuse limits.** Sign-in, sign-up, resets, two-factor, password changes, `/api/db`, the REST API, OTA delivery and the AI endpoints are rate limited; request bodies are read with a hard size cap even when a client lies about its length; the database enforces size limits on strings, translations and memory; each request has a statement timeout.
+- **Untrusted text never becomes instructions.** User content sent to a model is quoted as data, model output is validated against a schema, and nothing a model says is executed. Custom QA regular expressions cannot use back-references.
+- **Automation is bounded and idempotent.** Scheduled AI jobs hold a lease so runs cannot overlap, notice failing items and skip them for a day, and only fill empty translations so they never replace a person's text. A maintenance job trims delivery logs, finished jobs, rate-limit rows and expired tokens; audit logs, translation history and usage events are kept.
+- **Known trade-offs.** Access tokens live 15 minutes, so a disabled account can keep using an already-issued token for up to that long (its refresh tokens are revoked immediately). Sign-up says when an email is already registered. The membership helpers (`is_org_member`, `has_permission`, ...) can be asked about any user id by a signed-in user who already knows two unguessable UUIDs. Remaining `npm audit` findings are development-time tools (Vite dev server, drizzle-kit's bundled esbuild), not shipped code.
 
 ## Platform admin (super admin)
 
