@@ -495,6 +495,62 @@ export type Database = {
           },
         ];
       };
+      key_issue_links: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          key_id: string;
+          org_id: string;
+          project_id: string;
+          title: string;
+          url: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_id: string;
+          org_id: string;
+          project_id: string;
+          title?: string;
+          url: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          key_id?: string;
+          org_id?: string;
+          project_id?: string;
+          title?: string;
+          url?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "key_issue_links_key_id_fkey";
+            columns: ["key_id"];
+            isOneToOne: false;
+            referencedRelation: "keys";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "key_issue_links_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "key_issue_links_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       keys: {
         Row: {
           context: string;
@@ -2558,6 +2614,25 @@ export type Database = {
         }[];
       };
       leave_organization: { Args: { _org: string }; Returns: undefined };
+      link_key_issue: {
+        Args: { _key: string; _title?: string; _url: string };
+        Returns: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          key_id: string;
+          org_id: string;
+          project_id: string;
+          title: string;
+          url: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "key_issue_links";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       list_keys: {
         Args: {
           _after_id?: string;
@@ -2915,6 +2990,7 @@ export type Database = {
       tm_update: { Args: { _id: string; _target: string }; Returns: undefined };
       touch_last_active: { Args: { _org: string }; Returns: undefined };
       transfer_ownership: { Args: { _org: string; _to: string }; Returns: undefined };
+      unlink_key_issue: { Args: { _id: string }; Returns: undefined };
       update_task: {
         Args: {
           _assignees: string[];

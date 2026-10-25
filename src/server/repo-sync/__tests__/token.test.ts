@@ -93,6 +93,7 @@ describe("testRepoConnection", () => {
           testConnection: async () => {},
           readFile: async () => null,
           openPullRequest: async () => ({ url: "" }),
+          createIssue: async () => ({ url: "" }),
         }),
       },
       { projectId: "p1" },
@@ -112,6 +113,7 @@ describe("testRepoConnection", () => {
       },
       readFile: async () => null,
       openPullRequest: async () => ({ url: "" }),
+      createIssue: async () => ({ url: "" }),
     });
     const out = await testRepoConnection(
       { supabase, admin, userId: "u", decrypt: async () => "tok", makeProvider: make },
@@ -126,6 +128,7 @@ describe("testRepoConnection", () => {
       },
       readFile: async () => null,
       openPullRequest: async () => ({ url: "" }),
+      createIssue: async () => ({ url: "" }),
     });
     const out2 = await testRepoConnection(
       { supabase, admin, userId: "u", decrypt: async () => "tok", makeProvider: boom },

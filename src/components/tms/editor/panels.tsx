@@ -1,6 +1,14 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ImagePlus, Sparkles, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ExternalLink,
+  ImagePlus,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Pill, StatusBadge, Tokenized } from "@/components/tms/status";
@@ -19,13 +27,18 @@ import {
   extractMentions,
   fetchComments,
   fetchHistory,
+  fetchKeyIssues,
+  fetchProjectRepo,
+  linkKeyIssue,
   fetchQa,
   fetchSuggestions,
   rejectSuggestion,
   restoreRevision,
+  unlinkKeyIssue,
   voteSuggestion,
   type TranslationCell,
 } from "@/lib/content/api";
+import { createKeyIssueFn } from "@/lib/projects/repo-sync.functions";
 import { aiTranslate } from "@/lib/content/ai-translate-port";
 import { deleteAsset, fetchAssets, uploadAsset } from "@/lib/content/assets";
 import type { EnvironmentName } from "@/lib/projects/api";
@@ -419,6 +432,133 @@ export function SuggestionsPanel({
             </Button>
           </div>
         </form>
+      )}
+    </div>
+  );
+}
+
+/** Issue links for a string: any tracker URL, plus a one-click issue in the project's connected repository. */
+export function IssuesPanel({
+  keyId,
+  projectId,
+  locale,
+  canEdit,
+}: {
+  keyId: string;
+  projectId: string;
+  locale: string;
+  canEdit: boolean;
+}) {
+  const { current } = useTenant();
+  const qc = useQueryClient();
+  const orgId = current!.id;
+  const key = tenantKey("key-issues", orgId, keyId);
+  const { data = [], isLoading } = useQuery({
+    queryKey: key,
+    queryFn: () => fetchKeyIssues(keyId),
+  });
+  const repo = useQuery({
+    queryKey: tenantKey("project-repo", orgId, projectId),
+    queryFn: () => fetchProjectRepo(projectId),
+  });
+  const [url, setUrl] = useState("");
+  const [note, setNote] = useState("");
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
+  const fail = (e: unknown) => toast.error(errorMessage(e));
+  const link = useMutation({
+    mutationFn: () => linkKeyIssue(keyId, url),
+    onSuccess: async () => {
+      setUrl("");
+      await refresh();
+    },
+    onError: fail,
+  });
+  const unlink = useMutation({ mutationFn: unlinkKeyIssue, onSuccess: refresh, onError: fail });
+  const create = useMutation({
+    mutationFn: () =>
+      createKeyIssueFn({ data: { keyId, locale, ...(note.trim() ? { note } : {}) } }),
+    onSuccess: async () => {
+      setNote("");
+      toast.success("Issue created and linked");
+      await refresh();
+    },
+    onError: fail,
+  });
+  const canCreate = canEdit && repo.data?.status === "connected";
+  return (
+    <div className="space-y-3">
+      {isLoading ? (
+        <p className="text-xs text-muted-foreground">Loading issues…</p>
+      ) : data.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No linked issues.</p>
+      ) : (
+        <ul className="space-y-2">
+          {data.map((i) => (
+            <li key={i.id} className="panel flex items-center justify-between gap-2 p-2.5 text-sm">
+              <a
+                href={i.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-w-0 items-center gap-1.5 text-primary hover:underline"
+              >
+                <ExternalLink className="size-3 shrink-0" />
+                <span className="truncate">{i.title || i.url}</span>
+              </a>
+              {canEdit && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Unlink ${i.title || i.url}`}
+                  onClick={() => unlink.mutate(i.id)}
+                >
+                  <Trash2 className="size-3" />
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canEdit && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            link.mutate();
+          }}
+          className="flex gap-2"
+        >
+          <input
+            aria-label="Issue URL"
+            placeholder="https://github.com/org/repo/issues/12"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            className="h-9 min-w-0 flex-1 rounded border border-input bg-card px-2.5 text-sm outline-none focus:border-primary"
+          />
+          <Button type="submit" size="sm" disabled={link.isPending || !url.trim()}>
+            Link
+          </Button>
+        </form>
+      )}
+      {canCreate && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <textarea
+            aria-label="Issue note"
+            rows={2}
+            placeholder="Optional note for the new issue…"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary"
+          />
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={create.isPending}
+              onClick={() => create.mutate()}
+            >
+              Create issue in {repo.data!.repo}
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );

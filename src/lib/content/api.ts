@@ -421,3 +421,37 @@ export const acceptSuggestion = async (id: string) =>
   void check(await supabase.rpc("accept_suggestion", { _id: id }));
 export const rejectSuggestion = async (id: string) =>
   void check(await supabase.rpc("reject_suggestion", { _id: id }));
+
+export interface KeyIssue {
+  id: string;
+  url: string;
+  title: string;
+  created_at: string;
+}
+export async function fetchKeyIssues(keyId: string): Promise<KeyIssue[]> {
+  return (
+    (check(
+      await supabase
+        .from("key_issue_links")
+        .select("id, url, title, created_at")
+        .eq("key_id", keyId)
+        .order("created_at"),
+    ) as KeyIssue[]) ?? []
+  );
+}
+export const linkKeyIssue = async (keyId: string, url: string) =>
+  void check(await supabase.rpc("link_key_issue", { _key: keyId, _url: url.trim() }));
+export const unlinkKeyIssue = async (id: string) =>
+  void check(await supabase.rpc("unlink_key_issue", { _id: id }));
+/** The repository connected to a project, when there is one that can receive issues. */
+export async function fetchProjectRepo(
+  projectId: string,
+): Promise<{ provider: string; repo: string; status: string } | null> {
+  return check(
+    await supabase
+      .from("repo_sync_configs")
+      .select("provider, repo, status")
+      .eq("project_id", projectId)
+      .maybeSingle(),
+  ) as { provider: string; repo: string; status: string } | null;
+}

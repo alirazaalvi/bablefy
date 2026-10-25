@@ -17,6 +17,8 @@ export interface RepoProvider {
   /** Returns null when the file does not exist. */
   readFile(path: string): Promise<string | null>;
   openPullRequest(input: PullRequestInput): Promise<{ url: string }>;
+  /** Opens an issue in the repository (used to raise a question about a string). */
+  createIssue(input: { title: string; body: string }): Promise<{ url: string }>;
 }
 
 export class ProviderError extends Error {
@@ -109,6 +111,15 @@ function github(ref: RepoRef, f: F): RepoProvider {
       ).json()) as { html_url: string };
       return { url: pr.html_url };
     },
+    async createIssue({ title, body }) {
+      const issue = (await (
+        await ensureOk(
+          await call("/issues", { method: "POST", body: JSON.stringify({ title, body }) }),
+          "Creating issue",
+        )
+      ).json()) as { html_url: string };
+      return { url: issue.html_url };
+    },
   };
 }
 
@@ -174,6 +185,18 @@ function gitlab(ref: RepoRef, f: F): RepoProvider {
         )
       ).json()) as { web_url: string };
       return { url: mr.web_url };
+    },
+    async createIssue({ title, body }) {
+      const issue = (await (
+        await ensureOk(
+          await call("/issues", {
+            method: "POST",
+            body: JSON.stringify({ title, description: body }),
+          }),
+          "Creating issue",
+        )
+      ).json()) as { web_url: string };
+      return { url: issue.web_url };
     },
   };
 }

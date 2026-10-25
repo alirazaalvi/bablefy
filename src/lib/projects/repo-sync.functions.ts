@@ -38,3 +38,26 @@ export const testRepoConnectionFn = createServerFn({ method: "POST" })
       data,
     );
   });
+
+export const createKeyIssueFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      keyId: z.string().uuid(),
+      locale: z.string().max(20).optional(),
+      note: z.string().max(2000).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { decryptSecret } = await import("@/server/secrets/crypto");
+    const { createKeyIssue } = await import("@/server/repo-sync/issues");
+    return createKeyIssue(
+      {
+        supabase: context.supabase as never,
+        admin: supabaseAdmin as never,
+        decrypt: decryptSecret,
+      },
+      data,
+    );
+  });

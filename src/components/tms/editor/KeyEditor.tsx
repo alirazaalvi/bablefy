@@ -12,6 +12,7 @@ import {
   AssetPanel,
   CommentsPanel,
   HistoryPanel,
+  IssuesPanel,
   SuggestionsPanel,
   QaPanel,
   TmPanel,
@@ -373,6 +374,9 @@ function LocalePane({
           <TabsTrigger value="comments" className="h-6 text-xs">
             Comments
           </TabsTrigger>
+          <TabsTrigger value="issues" className="h-6 text-xs">
+            Issues
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="tm" className="mt-3">
           <TmPanel
@@ -420,6 +424,9 @@ function LocalePane({
             locale={locale}
             canComment={hasPermission("translations.edit") || hasPermission("translations.approve")}
           />
+        </TabsContent>
+        <TabsContent value="issues" className="mt-3">
+          <IssuesPanel keyId={row.key_id} projectId={projectId} locale={locale} canEdit={canEdit} />
         </TabsContent>
       </Tabs>
     </div>
