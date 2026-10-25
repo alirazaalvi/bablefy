@@ -56,6 +56,10 @@ const LIMITS: Record<string, [number, number]> = {
   "reset/confirm": [20, 3600],
   verify: [30, 3600],
   "resend-verification": [20, 3600],
+  "signin/mfa": [40, 600],
+  "mfa/setup": [20, 3600],
+  "mfa/enable": [30, 3600],
+  "mfa/disable": [20, 3600],
 };
 
 /**
@@ -131,6 +135,29 @@ export async function handleAuth(
             ua,
           ),
         );
+      case "signin/mfa":
+        return setSession(
+          await deps.service.completeMfa(
+            { mfaToken: String(body["mfaToken"] ?? ""), code: String(body["code"] ?? "") },
+            ua,
+          ),
+        );
+      case "mfa/status":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        return json(200, await deps.service.mfaStatus(who.sub));
+      case "mfa/setup":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        return json(200, await deps.service.mfaSetup(who.sub));
+      case "mfa/enable":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        return json(200, await deps.service.mfaEnable(who.sub, String(body["code"] ?? "")));
+      case "mfa/disable":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        await deps.service.mfaDisable(who.sub, {
+          password: String(body["password"] ?? ""),
+          code: String(body["code"] ?? ""),
+        });
+        return json(200, { ok: true });
       case "refresh":
         try {
           return setSession(await deps.service.refresh(refreshToken, ua));
@@ -171,7 +198,8 @@ export async function handleAuth(
         return json(404, { error: "Not found" });
     }
   } catch (e) {
-    if (e instanceof AuthError) return json(e.status, { error: e.message, code: e.code });
+    if (e instanceof AuthError)
+      return json(e.status, { error: e.message, code: e.code, ...e.extra });
     console.error("[auth] unexpected error", e);
     return json(500, { error: "Internal error", code: "internal" });
   }

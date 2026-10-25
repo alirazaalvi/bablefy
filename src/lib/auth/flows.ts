@@ -35,7 +35,11 @@ export async function signUpWithPassword(
 export async function signInWithPassword(
   email: string,
   password: string,
-): Promise<Ok | Fail<"invalid" | "unconfirmed" | "sso_required" | "error">> {
+): Promise<
+  | Ok
+  | Fail<"invalid" | "unconfirmed" | "sso_required" | "error">
+  | (Fail<"mfa"> & { mfaToken: string })
+> {
   const allowed = await supabase.rpc("password_signin_allowed", { _email: email });
   if (allowed.data === false)
     return {
@@ -45,6 +49,9 @@ export async function signInWithPassword(
     };
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (!error) return { ok: true };
+  const challenge = (error as { mfaToken?: string }).mfaToken;
+  if (error.code === "mfa_required" && challenge)
+    return { ok: false, reason: "mfa", message: error.message, mfaToken: challenge };
   if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message)) {
     return {
       ok: false,
@@ -56,6 +63,21 @@ export async function signInWithPassword(
     return { ok: false, reason: "invalid", message: "Invalid email or password" };
   }
   return { ok: false, reason: "error", message: errorMessage(error) };
+}
+
+type MfaApi = {
+  signInWithMfa(t: string, c: string): Promise<{ error: { message: string } | null }>;
+  mfaStatus(): Promise<{ enabled: boolean; recoveryLeft: number }>;
+  mfaSetup(): Promise<{ secret: string; uri: string } | { message: string }>;
+  mfaEnable(c: string): Promise<{ recoveryCodes: string[] } | { message: string }>;
+  mfaDisable(p: string, c: string): Promise<{ message: string } | null>;
+};
+export const mfaApi = () => supabase.auth as unknown as MfaApi;
+
+/** Completes a sign-in that asked for a second factor. */
+export async function completeMfaSignIn(mfaToken: string, code: string): Promise<Ok | Fail> {
+  const { error } = await mfaApi().signInWithMfa(mfaToken, code);
+  return error ? { ok: false, message: error.message } : { ok: true };
 }
 
 /** Sends another verification email to the signed-in account (`email` is kept for the legacy call signature). */

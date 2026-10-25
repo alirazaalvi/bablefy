@@ -9,6 +9,7 @@ import {
   QaRulesSection,
   ProvidersSection,
   SsoSection,
+  TwoFactorSection,
   WebhooksSection,
 } from "@/lib/settings/SettingsPanels";
 
@@ -35,6 +36,7 @@ function SettingsPage() {
     <div>
       <PageHeader title="Settings" subtitle={`Tenant preferences · ${current!.name}`} />
       <div className="max-w-4xl p-5 lg:p-8">
+        <TwoFactorSection />
         <OrganizationSection />
         <PlanUsageSection />
         <SsoSection />

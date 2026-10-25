@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { relativeTime } from "@/lib/team/format";
 import { fetchMembers, ROLE_LABELS, ROLES } from "@/lib/team/api";
 import { downloadText } from "@/lib/glossary/api";
+import { mfaApi } from "@/lib/auth/flows";
 import * as api from "@/lib/settings/api";
 import { supabase } from "@/integrations/supabase/client";
 import { saveProviderKeyFn, saveSsoSecretFn } from "@/lib/settings/settings.functions";
@@ -1358,6 +1359,235 @@ export function QaRulesSection() {
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>
                 Add rule
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </Section>
+  );
+}
+
+/** Authenticator-app two-factor sign-in. Setup shows the key to type into the app; recovery codes appear once. */
+export function TwoFactorSection() {
+  const qc = useQueryClient();
+  const { userId } = useTenant();
+  const key = ["mfa-status", userId];
+  const status = useQuery({ queryKey: key, queryFn: () => mfaApi().mfaStatus() });
+  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [disabling, setDisabling] = useState(false);
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const failed = (r: unknown): r is { message: string } =>
+    !!r && typeof r === "object" && "message" in r;
+  const start = useMutation({
+    mutationFn: () => mfaApi().mfaSetup(),
+    onSuccess: (r) => {
+      if (failed(r)) setProblem(r.message);
+      else {
+        setSetup(r);
+        setProblem(null);
+      }
+    },
+    onError: (e) => setProblem(errorMessage(e)),
+  });
+  const enable = useMutation({
+    mutationFn: () => mfaApi().mfaEnable(code),
+    onSuccess: async (r) => {
+      if (failed(r)) return setProblem(r.message);
+      setCodes(r.recoveryCodes);
+      setSetup(null);
+      setCode("");
+      setProblem(null);
+      await qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => setProblem(errorMessage(e)),
+  });
+  const disable = useMutation({
+    mutationFn: () => mfaApi().mfaDisable(password, code),
+    onSuccess: async (r) => {
+      if (r) return setProblem(r.message);
+      setDisabling(false);
+      setPassword("");
+      setCode("");
+      setProblem(null);
+      toast.success("Two-factor authentication is off");
+      await qc.invalidateQueries({ queryKey: key });
+    },
+    onError: (e) => setProblem(errorMessage(e)),
+  });
+  const on = status.data?.enabled === true;
+  return (
+    <Section
+      title="Two-factor authentication"
+      description="Require a code from an authenticator app (1Password, Google Authenticator, Authy) when you sign in with your password."
+      action={
+        on ? (
+          <Button variant="outline" onClick={() => setDisabling(true)}>
+            Turn off
+          </Button>
+        ) : (
+          <Button variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
+            Set up
+          </Button>
+        )
+      }
+    >
+      <Row
+        title={on ? "On" : "Off"}
+        hint={
+          on
+            ? `${status.data?.recoveryLeft ?? 0} recovery codes left`
+            : "Your account is protected by your password only."
+        }
+      >
+        <Pill className={on ? "text-success" : ""}>{on ? "Protected" : "Not set up"}</Pill>
+      </Row>
+      {problem && !setup && !disabling && (
+        <p role="alert" className="px-4 py-3 text-xs text-danger">
+          {problem}
+        </p>
+      )}
+      <Dialog
+        open={!!setup}
+        onOpenChange={(o) => {
+          if (!o) {
+            setSetup(null);
+            setCode("");
+            setProblem(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Set up two-factor authentication</DialogTitle>
+            <DialogDescription>
+              In your authenticator app choose “enter a setup key”, paste this key, then type the
+              6-digit code it shows.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              enable.mutate();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-secret">Setup key</Label>
+              <Input
+                id="mfa-secret"
+                readOnly
+                value={setup?.secret ?? ""}
+                onFocus={(e) => e.currentTarget.select()}
+                className="font-mono text-xs"
+              />
+              <a href={setup?.uri} className="text-xs text-primary hover:underline">
+                Open in an authenticator app on this device
+              </a>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-verify">6-digit code</Label>
+              <Input
+                id="mfa-verify"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </div>
+            {problem && (
+              <p role="alert" className="text-xs text-danger">
+                {problem}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="submit" disabled={enable.isPending || !code.trim()}>
+                Turn on
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!codes} onOpenChange={(o) => !o && setCodes(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save your recovery codes</DialogTitle>
+            <DialogDescription>
+              Each code works once if you lose your authenticator. They are shown only now.
+            </DialogDescription>
+          </DialogHeader>
+          <pre
+            aria-label="Recovery codes"
+            className="rounded border border-border bg-muted/40 p-3 font-mono text-sm"
+          >
+            {(codes ?? []).join("\n")}
+          </pre>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => downloadText("bablefy-recovery-codes.txt", (codes ?? []).join("\n"))}
+            >
+              Download
+            </Button>
+            <Button onClick={() => setCodes(null)}>I have saved them</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={disabling}
+        onOpenChange={(o) => {
+          if (!o) {
+            setDisabling(false);
+            setPassword("");
+            setCode("");
+            setProblem(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Turn off two-factor authentication</DialogTitle>
+            <DialogDescription>
+              Confirm with your password and a current code (or a recovery code).
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              disable.mutate();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-off-pw">Password</Label>
+              <Input
+                id="mfa-off-pw"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-off-code">Code</Label>
+              <Input id="mfa-off-code" value={code} onChange={(e) => setCode(e.target.value)} />
+            </div>
+            {problem && (
+              <p role="alert" className="text-xs text-danger">
+                {problem}
+              </p>
+            )}
+            <DialogFooter>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={disable.isPending || !password || !code.trim()}
+              >
+                Turn off
               </Button>
             </DialogFooter>
           </form>

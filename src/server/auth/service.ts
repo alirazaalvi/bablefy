@@ -1,6 +1,14 @@
 // Authentication service: sign-up, sign-in, refresh-token rotation, sign-out, password change and reset.
 // Storage and atomic rules live in SQL (auth.* functions); this layer hashes passwords and signs tokens.
-import { signAccessToken, b64url } from "./jwt";
+import { signAccessToken, signJwt, verifyJwt, b64url, ISSUER } from "./jwt";
+import {
+  newRecoveryCodes,
+  newSecret,
+  normalizeRecovery,
+  otpauthUri,
+  stepAt,
+  verifyTotp,
+} from "./totp";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "./password";
 
 export type Sql = (sql: string, params: unknown[]) => Promise<Record<string, unknown>[]>;
@@ -10,6 +18,8 @@ export class AuthError extends Error {
     readonly status: 400 | 401 | 403 | 409 | 429,
     readonly code: string,
     message: string,
+    /** Extra fields for the JSON body, e.g. the second-factor challenge token. */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -17,6 +27,7 @@ export class AuthError extends Error {
 
 export const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
+const MFA_CHALLENGE_SECONDS = 5 * 60;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export interface AuthUser {
@@ -25,6 +36,7 @@ export interface AuthUser {
   display_name: string | null;
   is_platform_admin: boolean;
   email_verified: boolean;
+  mfa_enabled: boolean;
 }
 export interface Tokens {
   accessToken: string;
@@ -38,6 +50,9 @@ export interface AuthDeps {
   sql: Sql;
   /** HMAC secret for access tokens (at least 32 characters). */
   secret: string;
+  /** Encrypts the TOTP shared secret before it is stored; two-factor setup is unavailable without it. */
+  encrypt?: ((plain: string) => Promise<string>) | undefined;
+  decrypt?: ((cipher: string) => Promise<string>) | undefined;
   sendResetEmail?: ((to: string, link: string) => Promise<void>) | undefined;
   /** When set, new accounts must confirm their address; without it (no email provider) accounts are verified at sign-up. */
   sendVerificationEmail?: ((to: string, link: string) => Promise<void>) | undefined;
@@ -72,6 +87,7 @@ export function createAuthService(deps: AuthDeps) {
       display_name: (row["display_name"] as string | null) ?? null,
       is_platform_admin: !!row["is_platform_admin"],
       email_verified: !!row["email_verified"],
+      mfa_enabled: !!(await one("select auth.mfa_enabled($1) as e", [id]))?.["e"],
     };
   }
 
@@ -112,6 +128,68 @@ export function createAuthService(deps: AuthDeps) {
       `${origin}/verify-email?token=${encodeURIComponent(token)}`,
     );
     return true;
+  }
+
+  const needCrypto = () => {
+    if (!deps.encrypt || !deps.decrypt)
+      throw new AuthError(
+        400,
+        "mfa_unavailable",
+        "Two-factor authentication is not available on this server.",
+      );
+    return { encrypt: deps.encrypt, decrypt: deps.decrypt };
+  };
+
+  /** Accepts an authenticator code (each time step once) or an unused recovery code. */
+  async function checkSecondFactor(userId: string, code: string): Promise<boolean> {
+    const attemptKey = `mfa:${userId}`;
+    if ((await one("select auth.attempts_exceeded($1) as blocked", [attemptKey]))?.["blocked"])
+      throw new AuthError(
+        429,
+        "too_many_attempts",
+        "Too many failed attempts. Try again in a few minutes.",
+      );
+    const state = await one("select * from auth.mfa_state($1)", [userId]);
+    let ok = false;
+    if (state?.["enabled"]) {
+      const given = String(code ?? "").trim();
+      if (/^[\d\s]{6,7}$/.test(given)) {
+        const step = await verifyTotp(
+          await needCrypto().decrypt(String(state!["secret_ciphertext"])),
+          given,
+          now().getTime(),
+        );
+        ok =
+          step !== null &&
+          !!(await one("select auth.mfa_use_step($1, $2) as ok", [userId, step]))?.["ok"];
+      } else if (given) {
+        ok = !!(
+          await one("select auth.mfa_use_recovery($1, $2) as ok", [
+            userId,
+            await hashToken(normalizeRecovery(given)),
+          ])
+        )?.["ok"];
+      }
+    }
+    await deps.sql("select auth.record_attempt($1, $2)", [attemptKey, ok]);
+    return ok;
+  }
+
+  async function challengeToken(userId: string, email: string): Promise<string> {
+    const t = Math.floor(now().getTime() / 1000);
+    return signJwt(
+      {
+        sub: userId,
+        email,
+        role: "authenticated",
+        aud: "authenticated",
+        iss: ISSUER,
+        sid: "mfa",
+        iat: t,
+        exp: t + MFA_CHALLENGE_SECONDS,
+      },
+      `${deps.secret}|mfa`,
+    );
   }
 
   return {
@@ -210,7 +288,91 @@ export function createAuthService(deps: AuthDeps) {
           "account_disabled",
           "This account has been disabled. Contact support.",
         );
-      return startSession(String(cred["user_id"]), userAgent);
+      const userId = String(cred["user_id"]);
+      if ((await one("select auth.mfa_enabled($1) as e", [userId]))?.["e"])
+        throw new AuthError(401, "mfa_required", "Enter your authentication code.", {
+          mfa_token: await challengeToken(userId, email),
+        });
+      return startSession(userId, userAgent);
+    },
+
+    /** Second step of sign-in: the challenge token from the password step plus an authenticator or recovery code. */
+    async completeMfa(
+      input: { mfaToken: string; code: string },
+      userAgent: string | null = null,
+    ): Promise<Tokens> {
+      const claims = await verifyJwt(
+        String(input.mfaToken ?? ""),
+        `${deps.secret}|mfa`,
+        Math.floor(now().getTime() / 1000),
+      );
+      if (!claims || claims.sid !== "mfa")
+        throw new AuthError(401, "mfa_expired", "That sign-in expired. Start again.");
+      if (!(await checkSecondFactor(claims.sub, input.code)))
+        throw new AuthError(400, "invalid_mfa_code", "That code is not valid.");
+      return startSession(claims.sub, userAgent);
+    },
+
+    async mfaStatus(userId: string): Promise<{ enabled: boolean; recoveryLeft: number }> {
+      const s = await one("select * from auth.mfa_state($1)", [userId]);
+      return { enabled: !!s?.["enabled"], recoveryLeft: Number(s?.["recovery_left"] ?? 0) };
+    },
+
+    /** Creates a pending secret. Nothing is enforced until the user proves they can generate a code. */
+    async mfaSetup(userId: string): Promise<{ secret: string; uri: string }> {
+      const { encrypt } = needCrypto();
+      const info = await userInfo(userId);
+      const secret = newSecret();
+      try {
+        await deps.sql("select auth.mfa_begin($1, $2)", [userId, await encrypt(secret)]);
+      } catch (e) {
+        if (/mfa_already_enabled/.test(String((e as Error).message)))
+          throw new AuthError(
+            409,
+            "mfa_already_enabled",
+            "Two-factor authentication is already on.",
+          );
+        throw e;
+      }
+      return { secret, uri: otpauthUri(secret, info.email) };
+    },
+
+    /** Confirms the first code, turns two-factor on and returns the recovery codes, shown only once. */
+    async mfaEnable(userId: string, code: string): Promise<{ recoveryCodes: string[] }> {
+      const { decrypt } = needCrypto();
+      const s = await one("select * from auth.mfa_state($1)", [userId]);
+      if (!s || s["enabled"])
+        throw new AuthError(400, "mfa_not_pending", "Start two-factor setup first.");
+      const step = await verifyTotp(
+        await decrypt(String(s["secret_ciphertext"])),
+        code,
+        now().getTime(),
+      );
+      if (
+        step === null ||
+        !(await one("select auth.mfa_use_step($1, $2) as ok", [userId, step]))?.["ok"]
+      )
+        throw new AuthError(400, "invalid_mfa_code", "That code is not valid.");
+      const codes = newRecoveryCodes();
+      await deps.sql("select auth.mfa_enable($1, $2::text[])", [
+        userId,
+        await Promise.all(codes.map((c) => hashToken(normalizeRecovery(c)))),
+      ]);
+      return { recoveryCodes: codes };
+    },
+
+    /** Turning two-factor off needs the password and a current code, so a stolen session cannot remove it. */
+    async mfaDisable(userId: string, input: { password: string; code: string }): Promise<void> {
+      const info = await userInfo(userId);
+      const cred = await one("select * from auth.find_credentials($1)", [info.email]);
+      if (
+        !cred ||
+        !(await verifyPassword(String(input.password ?? ""), String(cred["password_hash"])))
+      )
+        throw new AuthError(400, "invalid_credentials", "Password is incorrect.");
+      if (!(await checkSecondFactor(userId, input.code)))
+        throw new AuthError(400, "invalid_mfa_code", "That code is not valid.");
+      await deps.sql("select auth.mfa_disable($1)", [userId]);
     },
 
     /** Rotates the refresh token. Any failure means the client must sign in again. */

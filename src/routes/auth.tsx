@@ -13,6 +13,7 @@ import {
   resendConfirmation,
   safeRedirect,
   signInWithPassword,
+  completeMfaSignIn,
   signUpWithPassword,
   startSso,
 } from "@/lib/auth/flows";
@@ -53,6 +54,8 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [sent, setSent] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -87,6 +90,11 @@ function AuthPage() {
         }
         const r = await signInWithPassword(email, password);
         if (!r.ok) {
+          if (r.reason === "mfa" && "mfaToken" in r) {
+            setMfaToken(r.mfaToken);
+            setMfaCode("");
+            return;
+          }
           if (r.reason === "unconfirmed") setUnconfirmed(true);
           if (r.reason === "sso_required") {
             await sso();
@@ -105,6 +113,24 @@ function AuthPage() {
         if (r.signedIn) navigate({ to: target, replace: true });
         else toast.success("Account created. Sign in to continue.");
       }
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitMfa(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await completeMfaSignIn(mfaToken!, mfaCode);
+      if (!r.ok) {
+        toast.error(r.message);
+        if (/expired/i.test(r.message)) setMfaToken(null);
+        return;
+      }
+      navigate({ to: target, replace: true });
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -138,7 +164,34 @@ function AuthPage() {
             ? "We'll email you a link to choose a new password."
             : "Access every organization you belong to."}
         </p>
-        {mode === "forgot" && sent ? (
+        {mfaToken ? (
+          <form onSubmit={submitMfa} className="mt-6 space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-code">Authentication code</Label>
+              <Input
+                id="mfa-code"
+                autoComplete="one-time-code"
+                autoFocus
+                required
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={busy || !mfaCode.trim()}>
+              Verify
+            </Button>
+            <button
+              type="button"
+              className="w-full text-center text-sm text-primary"
+              onClick={() => setMfaToken(null)}
+            >
+              Back to sign in
+            </button>
+          </form>
+        ) : mode === "forgot" && sent ? (
           <p role="status" className="mt-6 text-sm">
             If an account exists for that address, a reset link is on its way.
           </p>

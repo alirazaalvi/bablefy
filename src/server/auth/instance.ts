@@ -1,5 +1,6 @@
 import { getRunner } from "@/server/db/instance";
 import { createEmailSender } from "@/server/email/sender";
+import { decryptSecret, encryptSecret } from "@/server/secrets/crypto";
 import { createAuthService } from "./service";
 
 export const jwtSecret = () => process.env["JWT_SECRET"];
@@ -13,6 +14,8 @@ export function getAuthService() {
   });
   return createAuthService({
     secret: jwtSecret() ?? "",
+    encrypt: (p) => encryptSecret(p),
+    decrypt: (c) => decryptSecret(c),
     sql: async (sql, params) =>
       (await getRunner().run({ role: "service_role" }, [{ sql, params }]))[0] ?? [],
     sendVerificationEmail: sender

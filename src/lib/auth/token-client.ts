@@ -6,6 +6,7 @@ export interface TokenUser {
   display_name: string | null;
   is_platform_admin?: boolean;
   email_verified?: boolean;
+  mfa_enabled?: boolean;
 }
 export interface TokenSession {
   accessToken: string;
@@ -19,6 +20,8 @@ export interface AuthFailure {
   message: string;
   code: string;
   status: number;
+  /** Present with code `mfa_required`: send it back with the authenticator code. */
+  mfaToken?: string;
 }
 export type Post = (
   path: string,
@@ -45,6 +48,7 @@ export function createTokenClient(post: Post, now: () => number = () => Date.now
     message: String(r.body["error"] ?? "Request failed"),
     code: String(r.body["code"] ?? "error"),
     status: r.status,
+    ...(typeof r.body["mfa_token"] === "string" ? { mfaToken: r.body["mfa_token"] } : {}),
   });
 
   /** Single-flight refresh using the cookie. Network errors keep the current session; a 401 ends it. */
@@ -117,6 +121,41 @@ export function createTokenClient(post: Post, now: () => number = () => Date.now
       submit("/api/auth/signup", { email, password, ...(name ? { name } : {}) }, "SIGNED_IN"),
     signIn: (email: string, password: string) =>
       submit("/api/auth/signin", { email, password }, "SIGNED_IN"),
+    signInMfa: (mfaToken: string, code: string) =>
+      submit("/api/auth/signin/mfa", { mfaToken, code }, "SIGNED_IN"),
+    async mfaStatus(): Promise<{ enabled: boolean; recoveryLeft: number }> {
+      const r = await post("/api/auth/mfa/status", {}, (await getSession())?.accessToken ?? null);
+      return {
+        enabled: r.body["enabled"] === true,
+        recoveryLeft: Number(r.body["recoveryLeft"] ?? 0),
+      };
+    },
+    async mfaSetup(): Promise<{ secret: string; uri: string } | AuthFailure> {
+      const r = await post("/api/auth/mfa/setup", {}, (await getSession())?.accessToken ?? null);
+      return r.status === 200
+        ? { secret: String(r.body["secret"]), uri: String(r.body["uri"]) }
+        : failure(r);
+    },
+    async mfaEnable(code: string): Promise<{ recoveryCodes: string[] } | AuthFailure> {
+      const r = await post(
+        "/api/auth/mfa/enable",
+        { code },
+        (await getSession())?.accessToken ?? null,
+      );
+      if (r.status !== 200) return failure(r);
+      await refresh();
+      return { recoveryCodes: r.body["recoveryCodes"] as string[] };
+    },
+    async mfaDisable(password: string, code: string): Promise<AuthFailure | null> {
+      const r = await post(
+        "/api/auth/mfa/disable",
+        { password, code },
+        (await getSession())?.accessToken ?? null,
+      );
+      if (r.status !== 200) return failure(r);
+      await refresh();
+      return null;
+    },
     async signOut(everywhere = false): Promise<void> {
       const token = session?.accessToken ?? null;
       session = null;

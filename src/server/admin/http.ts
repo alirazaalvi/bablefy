@@ -262,6 +262,14 @@ const routes: Route[] = [
   },
   {
     method: "POST",
+    pattern: "/users/:userId/reset-mfa",
+    run: async (c) => {
+      await fn(c, "public.admin_reset_mfa($1::uuid, $2::uuid)", [c.actor, id(c, "userId")]);
+      return { ok: true };
+    },
+  },
+  {
+    method: "POST",
     pattern: "/users/:userId/revoke-sessions",
     run: async (c) => {
       await fn(c, "public.admin_revoke_sessions($1::uuid, $2::uuid)", [c.actor, id(c, "userId")]);

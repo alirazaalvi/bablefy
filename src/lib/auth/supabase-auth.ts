@@ -25,6 +25,7 @@ const asError = (f: AuthFailure) => ({
   code: f.code,
   status: f.status,
   name: "AuthApiError",
+  ...(f.mfaToken ? { mfaToken: f.mfaToken } : {}),
 });
 const refuse = async () => ({
   data: {},
@@ -82,6 +83,17 @@ export function createAuthApi(tokens: TokenClient): AuthApi {
         ? { data: { user: null, session: null }, error: asError(r.error) }
         : { data: { user: asUser(r.session), session: asSession(r.session) }, error: null };
     },
+    /** Second step of sign-in with an authenticator or recovery code. */
+    async signInWithMfa(mfaToken: string, code: string) {
+      const r = await tokens.signInMfa(mfaToken, code);
+      return "error" in r
+        ? { data: { user: null, session: null }, error: asError(r.error) }
+        : { data: { user: asUser(r.session), session: asSession(r.session) }, error: null };
+    },
+    mfaStatus: () => tokens.mfaStatus(),
+    mfaSetup: () => tokens.mfaSetup(),
+    mfaEnable: (code: string) => tokens.mfaEnable(code),
+    mfaDisable: (password: string, code: string) => tokens.mfaDisable(password, code),
     async signOut(opts?: { scope?: string }) {
       await tokens.signOut(opts?.scope === "global");
       return { error: null };

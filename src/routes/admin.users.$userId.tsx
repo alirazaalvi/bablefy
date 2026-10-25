@@ -101,6 +101,15 @@ function UserPage() {
                   >
                     Sign out everywhere
                   </Button>
+                  <Button
+                    variant="outline"
+                    disabled={act.isPending}
+                    onClick={() =>
+                      act.mutate({ path: "/reset-mfa", done: "Two-factor authentication removed" })
+                    }
+                  >
+                    Reset two-factor
+                  </Button>
                   {u.disabled_at ? (
                     <Button
                       variant="outline"
