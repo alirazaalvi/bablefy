@@ -2243,6 +2243,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      activity_feed: {
+        Args: { _before?: string; _limit?: number; _org: string; _project?: string };
+        Returns: Json;
+      };
       add_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
       add_suggestion: {
         Args: { _key: string; _locale: string; _value: string };

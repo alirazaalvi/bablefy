@@ -249,3 +249,23 @@ test.describe("webhook delivery log", () => {
     await expect(log.getByText("translation.approved")).toBeVisible();
   });
 });
+
+test.describe("activity feed", () => {
+  test("lists recent translation work and filters by project", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Feed Co");
+    await createProject(page, "feed-app", "es");
+    await addKey(page, "feed.one", "Hello");
+    await page.goto("/strings");
+    await translate(page, "feed.one", "Hola");
+    await page.getByRole("link", { name: "Activity" }).click();
+    await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible();
+    const item = page.getByRole("listitem").filter({ hasText: "feed.one" }).first();
+    await expect(item).toContainText("edited");
+    await expect(item).toContainText("in feed-app");
+    await expect(item).toContainText("Hola");
+    await page
+      .getByRole("combobox", { name: "Project", exact: true })
+      .selectOption({ label: "feed-app" });
+    await expect(item).toBeVisible();
+  });
+});

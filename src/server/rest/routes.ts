@@ -1308,6 +1308,24 @@ export const routes: Route[] = [
   },
   {
     method: "GET",
+    pattern: "/orgs/:orgId/activity",
+    summary: "Recent translation work, comments and suggestions (query: project_id, before)",
+    async run(ctx) {
+      const project = ctx.query.get("project_id");
+      const before = ctx.query.get("before");
+      if (before && Number.isNaN(Date.parse(before)))
+        throw new HttpError(400, "before must be a timestamp");
+      return {
+        items: await rpc(ctx, "activity_feed", {
+          _org: ctx.orgId,
+          ...(project ? { _project: validId(project, "project") } : {}),
+          ...(before ? { _before: before } : {}),
+        }),
+      };
+    },
+  },
+  {
+    method: "GET",
     pattern: "/orgs/:orgId/webhooks/deliveries",
     summary: "Webhook delivery log (query: webhook_id, status, page)",
     async run(ctx) {
