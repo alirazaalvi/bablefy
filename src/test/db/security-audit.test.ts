@@ -169,3 +169,58 @@ describe.skipIf(!hasDb)("schema security audit", () => {
     expect(rows).toEqual([]);
   });
 });
+
+describe.skipIf(!hasDb)("size limits and pattern safety", () => {
+  const db = useDb();
+  it("refuses oversize text and back-referencing QA patterns", async () => {
+    const owner = await db.user();
+    const org = await db.org(owner);
+    const o = await db.as(owner);
+    const [{ id: project }] = await o.q<{ id: string }>(
+      "select public.create_project($1, 'web', '', 'json', 'en-US', array['es']) as id",
+      [org],
+    );
+    const big = (n: number) => "x".repeat(n);
+    expect(
+      await o.err(
+        "insert into public.keys(org_id, project_id, name, source_text) values ($1,$2,'a',$3)",
+        [org, project, big(100_001)],
+      ),
+    ).toMatch(/keys_source_text_len/);
+    expect(
+      await o.err(
+        "insert into public.keys(org_id, project_id, name, context) values ($1,$2,'b',$3)",
+        [org, project, big(5001)],
+      ),
+    ).toMatch(/keys_context_len/);
+    expect(
+      await o.err("insert into public.keys(org_id, project_id, name, tags) values ($1,$2,'c',$3)", [
+        org,
+        project,
+        Array.from({ length: 51 }, (_, i) => `t${i}`),
+      ]),
+    ).toMatch(/keys_tags_len/);
+    expect(
+      await o.err(
+        "insert into public.keys(org_id, project_id, name, source_text) values ($1,$2,'ok',$3)",
+        [org, project, big(100_000)],
+      ),
+    ).toBeNull();
+    const [{ id: key }] = await o.q<{ id: string }>("select id from public.keys where name = 'ok'");
+    expect(
+      await o.err("select public.save_translation($1,'es',$2,null,false)", [key, big(100_001)]),
+    ).toMatch(/translations_value_len/);
+    expect(
+      await o.err(
+        "insert into public.qa_rules(org_id, name, kind, pattern) values ($1,'r','forbidden_regex','(a+)\\1')",
+        [org],
+      ),
+    ).toMatch(/Back-references/);
+    expect(
+      await o.err(
+        "insert into public.qa_rules(org_id, name, kind, pattern) values ($1,'r','forbidden_regex','a{2,5}b')",
+        [org],
+      ),
+    ).toBeNull();
+  });
+});
