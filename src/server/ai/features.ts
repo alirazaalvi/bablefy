@@ -522,7 +522,7 @@ export async function extractGlossary(
 
 // 10. Project assistant --------------------------------------------------------------------------------------------
 const planSchema = z.object({
-  kind: z.enum(["answer", "search", "rewrite"]),
+  kind: z.enum(["answer", "search", "rewrite", "task", "glossary"]),
   answer: z.string().max(1500).optional(),
   search: z
     .object({
@@ -533,6 +533,22 @@ const planSchema = z.object({
     })
     .optional(),
   instruction: z.string().max(500).optional(),
+  task: z
+    .object({
+      kind: z.enum(["translate", "review"]),
+      locale: z.string().max(35),
+      title: z.string().min(1).max(120),
+      description: z.string().max(500).optional(),
+    })
+    .optional(),
+  glossary: z
+    .object({
+      term: z.string().min(1).max(100),
+      notes: z.string().max(300).optional(),
+      doNotTranslate: z.boolean().optional(),
+      translations: z.record(z.string(), z.string().max(200)).optional(),
+    })
+    .optional(),
 });
 const rewriteSchema = z.object({
   results: z.array(z.object({ id: z.string(), value: z.string().min(1).max(5000) })).max(30),
@@ -550,10 +566,27 @@ export interface AssistantMatch {
 export interface AssistantProposal extends AssistantMatch {
   after: string;
 }
+/** Something the assistant suggests doing; the user confirms and the client performs it with their own permissions. */
+export type AssistantAction =
+  | {
+      type: "task";
+      kind: "translate" | "review";
+      locale: string;
+      title: string;
+      description: string;
+    }
+  | {
+      type: "glossary";
+      term: string;
+      notes: string;
+      doNotTranslate: boolean;
+      translations: Record<string, string>;
+    };
 export interface AssistantReply {
   answer: string;
   matches: AssistantMatch[];
   proposals: AssistantProposal[];
+  actions: AssistantAction[];
   truncated: boolean;
 }
 
@@ -562,7 +595,7 @@ const REWRITE_LIMIT = 30;
 
 export async function askAssistant(
   deps: AiDeps,
-  req: { projectId: string; question: string },
+  req: { projectId: string; question: string; history?: { question: string; answer: string }[] },
 ): Promise<AssistantReply> {
   const { admin } = deps;
   const project = await loadProject(admin, req.projectId);
@@ -575,22 +608,77 @@ export async function askAssistant(
     '- Questions you can answer from the statistics: {"kind":"answer","answer":"..."}',
     '- Finding strings: {"kind":"search","search":{"text":"substring of the translation (optional)","status":"untranslated|draft|ai|review|approved|rejected (optional)","locale":"target language code (optional)","keyPrefix":"key name prefix (optional)"},"answer":"one sentence about what you are showing"}',
     '- Changing wording across strings (tone, formality, terminology): {"kind":"rewrite","search":{...as above...},"instruction":"what to change, applied to each matched translation","answer":"one sentence"}',
+    '- Creating a task for people to do: {"kind":"task","task":{"kind":"translate|review","locale":"target language code","title":"...","description":"..."},"answer":"one sentence"}',
+    '- Adding or changing a glossary term: {"kind":"glossary","glossary":{"term":"...","notes":"...","doNotTranslate":false,"translations":{"es":"..."}},"answer":"one sentence"}',
     "You cannot change anything yourself; a rewrite only proposes edits that the user must approve. Never invent counts.",
     `Project statistics (production): ${JSON.stringify(stats)}`,
     DATA_RULE,
   ].join("\n");
-  const plan = await completeJson(
-    llm,
-    { system, user: untrusted("request", req.question), maxTokens: 600 },
-    planSchema,
-  );
-  if (plan.kind === "answer" || !plan.search)
+  const earlier = (req.history ?? [])
+    .slice(-6)
+    .map((h) => `Q: ${clip(h.question, 300)}\nA: ${clip(h.answer, 300)}`)
+    .join("\n");
+  const user = [
+    earlier ? untrusted("earlier-conversation", earlier) : "",
+    untrusted("request", req.question),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const plan = await completeJson(llm, { system, user, maxTokens: 700 }, planSchema);
+  const empty = { matches: [], proposals: [], actions: [], truncated: false };
+  const targetLocales = async () => {
+    const { data: ls } = await admin
+      .from("project_locales")
+      .select("locale, is_source")
+      .eq("project_id", project.id);
+    return ((ls ?? []) as { locale: string; is_source: boolean }[])
+      .filter((l) => !l.is_source)
+      .map((l) => l.locale);
+  };
+  if (plan.kind === "task" && plan.task) {
+    const targets = await targetLocales();
+    if (!targets.includes(plan.task.locale))
+      return {
+        ...empty,
+        answer: `I can only create tasks for this project's languages (${targets.join(", ")}).`,
+      };
+    const t = plan.task;
     return {
-      answer: plan.answer ?? "I could not work out what to look for.",
-      matches: [],
-      proposals: [],
-      truncated: false,
+      ...empty,
+      answer: plan.answer ?? "Here is a task you can create.",
+      actions: [
+        {
+          type: "task",
+          kind: t.kind,
+          locale: t.locale,
+          title: t.title,
+          description: t.description ?? "",
+        },
+      ],
     };
+  }
+  if (plan.kind === "glossary" && plan.glossary) {
+    const targets = await targetLocales();
+    const g = plan.glossary;
+    const translations = Object.fromEntries(
+      Object.entries(g.translations ?? {}).filter(([l, v]) => targets.includes(l) && v.trim()),
+    );
+    return {
+      ...empty,
+      answer: plan.answer ?? "Here is a glossary entry you can add.",
+      actions: [
+        {
+          type: "glossary",
+          term: g.term,
+          notes: g.notes ?? "",
+          doNotTranslate: !!g.doNotTranslate,
+          translations: g.doNotTranslate ? {} : translations,
+        },
+      ],
+    };
+  }
+  if (plan.kind === "answer" || !plan.search)
+    return { ...empty, answer: plan.answer ?? "I could not work out what to look for." };
 
   const s = plan.search;
   let keyIds: string[] | null = null;
@@ -608,6 +696,7 @@ export async function askAssistant(
         answer: plan.answer ?? "No strings match.",
         matches: [],
         proposals: [],
+        actions: [],
         truncated: false,
       };
   }
@@ -659,10 +748,10 @@ export async function askAssistant(
   const answer =
     plan.answer ?? `Found ${matches.length}${truncated ? "+" : ""} matching translations.`;
   if (plan.kind === "search" || !plan.instruction)
-    return { answer, matches, proposals: [], truncated };
+    return { answer, matches, proposals: [], actions: [], truncated };
 
   const targets = matches.filter((m) => m.value !== "").slice(0, REWRITE_LIMIT);
-  if (targets.length === 0) return { answer, matches, proposals: [], truncated };
+  if (targets.length === 0) return { answer, matches, proposals: [], actions: [], truncated };
   const guideByLocale = new Map<string, string>();
   for (const l of new Set(targets.map((t) => t.locale)))
     guideByLocale.set(l, await styleGuideFor(admin, project.id, l));
@@ -696,7 +785,7 @@ export async function askAssistant(
     if (k.max_length && r.value.length > k.max_length) return [];
     return [{ ...t, after: r.value }];
   });
-  return { answer, matches, proposals, truncated };
+  return { answer, matches, proposals, actions: [], truncated };
 }
 
 // 11. Translate arbitrary text (comments, suggestions) -------------------------------------------------------------
@@ -801,3 +890,358 @@ export async function memoryCleanup(deps: AiDeps, req: { orgId: string }): Promi
 }
 
 export type { Llm };
+
+// Back-translation -------------------------------------------------------------------------------------------------
+const backSchema = z.object({
+  back: z.string().max(3000),
+  similarity: num,
+  differences: z
+    .array(z.object({ message: z.string().max(300) }))
+    .max(6)
+    .default([]),
+});
+
+/** Translates a translation back to the source language and reports where the meaning drifted. Nothing is stored. */
+export async function backTranslate(
+  deps: AiDeps,
+  req: { translationId: string },
+): Promise<{ back: string; similarity: number; differences: string[] }> {
+  const { admin } = deps;
+  const { data: t } = await admin
+    .from("translations")
+    .select("id, org_id, project_id, key_id, locale, value")
+    .eq("id", req.translationId)
+    .maybeSingle();
+  if (!t) throw new Error("Translation not found");
+  await requirePermission(deps, t.org_id, "translations.ai", "run AI checks");
+  if (!t.value) throw new Error("There is nothing to check yet");
+  const { data: key } = await admin
+    .from("keys")
+    .select("source_text")
+    .eq("id", t.key_id)
+    .maybeSingle();
+  if (!key) throw new Error("Key not found");
+  const project = await loadProject(admin, t.project_id);
+  const { llm } = await openLlm(deps, t.org_id, t.project_id, "back_translation");
+  const system = [
+    `You verify a translation by translating it back. Translate the ${t.locale} text into ${project.source_locale} literally, without looking at the original, then compare your back-translation with the original source and judge how well the meaning survived.`,
+    'Reply with only JSON: {"back":"your literal back-translation","similarity":0-100,"differences":[{"message":"what changed in meaning, tone or detail"}]}. Ignore harmless wording differences.',
+    DATA_RULE,
+  ].join("\n");
+  const user = `${untrusted("translation", t.value)}\n${untrusted("original-source", key.source_text)}`;
+  const r = await completeJson(llm, { system, user, maxTokens: 700 }, backSchema);
+  return {
+    back: r.back,
+    similarity: r.similarity,
+    differences: r.differences.map((d) => d.message),
+  };
+}
+
+// Alternatives (tone and length) -----------------------------------------------------------------------------------
+const variantsSchema = z.object({
+  formal: z.string().max(5000).optional(),
+  informal: z.string().max(5000).optional(),
+  shorter: z.string().max(5000).optional(),
+});
+export interface Variants {
+  formal?: string;
+  informal?: string;
+  shorter?: string;
+}
+
+/** Formal, informal and shorter versions of a translation. Versions that break placeholders, plurals or length are dropped. */
+export async function translationVariants(
+  deps: AiDeps,
+  req: { translationId: string },
+): Promise<Variants> {
+  const { admin } = deps;
+  const { data: t } = await admin
+    .from("translations")
+    .select("id, org_id, project_id, key_id, locale, value")
+    .eq("id", req.translationId)
+    .maybeSingle();
+  if (!t) throw new Error("Translation not found");
+  await requirePermission(deps, t.org_id, "translations.edit", "edit this translation");
+  if (!t.value) throw new Error("Translate this string first");
+  const { data: key } = await admin
+    .from("keys")
+    .select("source_text, max_length")
+    .eq("id", t.key_id)
+    .maybeSingle();
+  if (!key) throw new Error("Key not found");
+  const guide = await styleGuideFor(admin, t.project_id, t.locale);
+  const { llm } = await openLlm(deps, t.org_id, t.project_id, "variants");
+  const system = [
+    `Rewrite a ${t.locale} software translation in three alternative versions: "formal" (polite, formal register), "informal" (friendly, informal register) and "shorter" (as short as possible without losing meaning).`,
+    "Keep every placeholder exactly as written, keep ICU syntax valid, and keep the meaning.",
+    'Reply with only JSON: {"formal":"...","informal":"...","shorter":"..."}. Leave a key out if the language has no such distinction.',
+    guide,
+    DATA_RULE,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const r = await completeJson(
+    llm,
+    {
+      system,
+      user: `${untrusted("source", key.source_text)}\n${untrusted("translation", t.value)}`,
+      maxTokens: 900,
+    },
+    variantsSchema,
+  );
+  const ok = (v: string | undefined) =>
+    !!v &&
+    v.trim() !== "" &&
+    v !== t.value &&
+    missingPlaceholders(key.source_text, v).length === 0 &&
+    icuProblems(key.source_text, v, t.locale).length === 0 &&
+    !(key.max_length && v.length > key.max_length);
+  const out: Variants = {};
+  for (const k of ["formal", "informal", "shorter"] as const) if (ok(r[k])) out[k] = r[k]!;
+  return out;
+}
+
+// Consistency across the project ------------------------------------------------------------------------------------
+const consistencySchema = z.object({
+  findings: z
+    .array(
+      z.object({
+        term: z.string().max(100),
+        variants: z
+          .array(z.object({ text: z.string().max(100), keys: z.array(z.string()).max(8) }))
+          .min(2)
+          .max(5),
+        recommendation: z.string().max(300).default(""),
+      }),
+    )
+    .max(15),
+});
+export interface ConsistencyFinding {
+  term: string;
+  variants: { text: string; keys: string[] }[];
+  recommendation: string;
+}
+
+/** Finds source terms that are translated differently in different approved strings of one language. */
+export async function checkConsistency(
+  deps: AiDeps,
+  req: { projectId: string; locale: string },
+): Promise<ConsistencyFinding[]> {
+  const { admin } = deps;
+  const project = await loadProject(admin, req.projectId);
+  await requirePermission(deps, project.org_id, "translations.ai", "run AI checks");
+  const { data: trs } = await admin
+    .from("translations")
+    .select("key_id, value")
+    .eq("project_id", project.id)
+    .eq("locale", req.locale)
+    .eq("status", "approved")
+    .order("updated_at", { ascending: false })
+    .limit(120);
+  const rows = (trs ?? []) as { key_id: string; value: string }[];
+  if (rows.length < 4)
+    throw new Error("There are not enough approved translations in this language to compare yet.");
+  const { data: ks } = await admin
+    .from("keys")
+    .select("id, name, source_text")
+    .eq("environment", "production")
+    .in(
+      "id",
+      rows.map((r) => r.key_id),
+    );
+  const keys = new Map(
+    ((ks ?? []) as { id: string; name: string; source_text: string }[]).map((k) => [k.id, k]),
+  );
+  const pairs = rows.flatMap((r) =>
+    keys.get(r.key_id)
+      ? [
+          {
+            name: keys.get(r.key_id)!.name,
+            source: clip(keys.get(r.key_id)!.source_text, 200),
+            value: clip(r.value, 200),
+          },
+        ]
+      : [],
+  );
+  const names = new Set(pairs.map((p) => p.name));
+  const { llm } = await openLlm(deps, project.org_id, project.id, "consistency");
+  const system = [
+    `You audit terminology consistency in approved ${req.locale} translations of ${project.source_locale} software strings.`,
+    "Find a source word or phrase that is translated in two or more different ways across the strings, where one wording should be used everywhere (ignore grammatical inflection and context-dependent senses).",
+    'Reply with only JSON: {"findings":[{"term":"source term","variants":[{"text":"translation used","keys":["key names using it"]}],"recommendation":"which to use and why"}]}.',
+    DATA_RULE,
+  ].join("\n");
+  const user = untrusted(
+    "pairs",
+    pairs.map((p) => `${p.name} | ${p.source} | ${p.value}`).join("\n"),
+  );
+  const r = await completeJson(llm, { system, user, maxTokens: 2500 }, consistencySchema);
+  return r.findings.flatMap((f) => {
+    const variants = f.variants
+      .map((v) => ({ text: v.text, keys: v.keys.filter((k) => names.has(k)) }))
+      .filter((v) => v.keys.length > 0);
+    return variants.length >= 2
+      ? [{ term: f.term, variants, recommendation: f.recommendation }]
+      : [];
+  });
+}
+
+// Learning from reviewer corrections --------------------------------------------------------------------------------
+const learnSchema = z.object({ rules: z.array(z.string().min(3).max(200)).min(1).max(6) });
+
+/** Turns reviewers' corrections of AI translations into style-guide rules; the user decides whether to save them. */
+export async function learnStyle(
+  deps: AiDeps,
+  req: { projectId: string; locale: string },
+): Promise<{ instructions: string; examples: number }> {
+  const project = await loadProject(deps.admin, req.projectId);
+  await requirePermission(deps, project.org_id, "projects.configure", "change the style guide");
+  const { data } = await deps.admin.rpc("ai_feedback_examples", {
+    _project: project.id,
+    _locale: req.locale,
+    _limit: 15,
+  });
+  const ex = (data ?? []) as { source: string; ai: string; final: string }[];
+  if (ex.length < 3)
+    throw new Error(
+      "Not enough reviewer corrections yet. Learning needs at least 3 edited AI translations in this language.",
+    );
+  const { llm } = await openLlm(deps, project.org_id, project.id, "learn_style");
+  const system = [
+    `You study how reviewers corrected AI translations into ${req.locale} and write short, general style-guide rules that would have avoided those corrections (register, terminology, punctuation, length, word choice).`,
+    'Reply with only JSON: {"rules":["one rule per item, imperative, under 25 words"]}. Do not mention specific strings; skip one-off fixes.',
+    DATA_RULE,
+  ].join("\n");
+  const user = untrusted(
+    "corrections",
+    ex
+      .map(
+        (e) =>
+          `source: ${clip(e.source, 200)}\nAI: ${clip(e.ai, 200)}\nreviewer: ${clip(e.final, 200)}`,
+      )
+      .join("\n---\n"),
+  );
+  const r = await completeJson(llm, { system, user, maxTokens: 700 }, learnSchema);
+  return { instructions: r.rules.map((x) => `- ${x.trim()}`).join("\n"), examples: ex.length };
+}
+
+// Documents ---------------------------------------------------------------------------------------------------------
+const DOC_CHUNK = 3000;
+export function chunkDocument(text: string, size = DOC_CHUNK): string[] {
+  const chunks: string[] = [];
+  let cur = "";
+  const push = () => {
+    if (cur.trim()) chunks.push(cur);
+    cur = "";
+  };
+  for (const para of text.split(/\n{2,}/)) {
+    if (para.length > size) {
+      push();
+      // A paragraph longer than a chunk is split at sentence ends, then hard-cut as a last resort.
+      let piece = "";
+      for (const sentence of para.split(/(?<=[.!?。！？])\s+/)) {
+        if ((piece + " " + sentence).length > size && piece) {
+          chunks.push(piece);
+          piece = "";
+        }
+        piece = piece ? `${piece} ${sentence}` : sentence;
+        while (piece.length > size) {
+          chunks.push(piece.slice(0, size));
+          piece = piece.slice(size);
+        }
+      }
+      if (piece.trim()) chunks.push(piece);
+    } else if ((cur + "\n\n" + para).length > size) {
+      push();
+      cur = para;
+    } else cur = cur ? `${cur}\n\n${para}` : para;
+  }
+  push();
+  return chunks;
+}
+
+/** Translates plain text, Markdown or HTML while keeping its structure. */
+export async function translateDocument(
+  deps: AiDeps,
+  req: { orgId: string; text: string; targetLocale: string; format: "text" | "markdown" | "html" },
+): Promise<{ text: string; chunks: number }> {
+  await requireMember(deps, req.orgId);
+  if (!req.text.trim()) throw new Error("There is nothing to translate");
+  if (req.text.length > 20_000) throw new Error("Documents are limited to 20,000 characters here.");
+  const chunks = chunkDocument(req.text);
+  const { llm } = await openLlm(deps, req.orgId, null, "document");
+  const system = [
+    `Translate the document part inside <data> into ${req.targetLocale}.`,
+    req.format === "html"
+      ? "It is HTML: translate only the text, keep every tag, attribute and entity exactly."
+      : req.format === "markdown"
+        ? "It is Markdown: keep all Markdown syntax, links, code and formatting exactly; translate only the prose."
+        : "Keep line breaks and paragraph structure.",
+    "Keep names, numbers, URLs and placeholders unchanged. Reply with only the translated part, nothing else.",
+    DATA_RULE,
+  ].join("\n");
+  const out: string[] = [];
+  for (const c of chunks)
+    out.push(
+      (await llm.complete({ system, user: untrusted("document", c), maxTokens: 4000 })).trim(),
+    );
+  return { text: out.join("\n\n"), chunks: chunks.length };
+}
+
+// Workflow builder --------------------------------------------------------------------------------------------------
+const STEP_ORDER = ["extract", "pre_translate", "mt_llm", "qa", "review", "publish"] as const;
+const workflowSchema = z.object({
+  steps: z
+    .array(
+      z.object({
+        kind: z.enum(STEP_ORDER),
+        enabled: z.boolean().default(true),
+        quality_threshold: z.number().min(0).max(100).optional(),
+        glossary_enforcement: z.boolean().optional(),
+      }),
+    )
+    .min(1)
+    .max(6),
+  explanation: z.string().max(400).default(""),
+});
+export interface WorkflowDraft {
+  steps: {
+    kind: (typeof STEP_ORDER)[number];
+    enabled: boolean;
+    config: { quality_threshold?: number; glossary_enforcement?: boolean };
+  }[];
+  explanation: string;
+}
+
+/** Turns a plain-language description into workflow steps in the order the executor requires. Saving is up to the user. */
+export async function draftWorkflow(
+  deps: AiDeps,
+  req: { projectId: string; description: string },
+): Promise<WorkflowDraft> {
+  const project = await loadProject(deps.admin, req.projectId);
+  await requirePermission(deps, project.org_id, "projects.configure", "configure workflows");
+  const { llm } = await openLlm(deps, project.org_id, project.id, "workflow_builder");
+  const system = [
+    "You design a localization workflow from a description. Available steps, in the only order they can run:",
+    "extract (pull new strings from the repository), pre_translate (apply translation-memory matches), mt_llm (machine-translate the rest), qa (placeholder, length and glossary checks), review (send results at or above quality_threshold to reviewers), publish (open a pull request with approved translations).",
+    'Reply with only JSON: {"steps":[{"kind":"...","enabled":true,"quality_threshold":0-100 (review/qa only),"glossary_enforcement":true|false (mt_llm only)}],"explanation":"one sentence"}. Use each step at most once.',
+    DATA_RULE,
+  ].join("\n");
+  const r = await completeJson(
+    llm,
+    { system, user: untrusted("description", req.description), maxTokens: 600 },
+    workflowSchema,
+  );
+  const byKind = new Map(r.steps.map((s) => [s.kind, s]));
+  const steps = STEP_ORDER.flatMap((kind) => {
+    const s = byKind.get(kind);
+    if (!s) return [];
+    const config: { quality_threshold?: number; glossary_enforcement?: boolean } = {};
+    if (s.quality_threshold !== undefined && (kind === "review" || kind === "qa"))
+      config.quality_threshold = Math.round(s.quality_threshold);
+    if (s.glossary_enforcement !== undefined && kind === "mt_llm")
+      config.glossary_enforcement = s.glossary_enforcement;
+    return [{ kind, enabled: s.enabled, config }];
+  });
+  return { steps, explanation: r.explanation };
+}

@@ -4,14 +4,20 @@ import { z } from "zod";
 import { AiUnavailableError, BudgetExceededError, type AiDeps } from "@/server/ai/access";
 import {
   askAssistant,
+  backTranslate,
+  checkConsistency,
   describeKeys,
+  draftWorkflow,
   extractGlossary,
+  learnStyle,
   lintSource,
   memoryCleanup,
   reviewTranslations,
   suggestFix,
   summarizeReport,
+  translateDocument,
   translateText,
+  translationVariants,
 } from "@/server/ai/features";
 import { LlmError } from "@/server/ai/llm";
 import { ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
@@ -31,6 +37,26 @@ const body = z.discriminatedUnion("action", [
     action: z.literal("ask"),
     projectId: id,
     question: z.string().trim().min(2).max(500),
+    history: z
+      .array(z.object({ question: z.string().max(500), answer: z.string().max(1500) }))
+      .max(6)
+      .optional(),
+  }),
+  z.object({ action: z.literal("back_translate"), translationId: id }),
+  z.object({ action: z.literal("variants"), translationId: id }),
+  z.object({ action: z.literal("consistency"), projectId: id, locale: z.string().min(2).max(35) }),
+  z.object({ action: z.literal("learn_style"), projectId: id, locale: z.string().min(2).max(35) }),
+  z.object({
+    action: z.literal("draft_workflow"),
+    projectId: id,
+    description: z.string().trim().min(5).max(600),
+  }),
+  z.object({
+    action: z.literal("translate_document"),
+    orgId: id,
+    text: z.string().min(1).max(20000),
+    targetLocale: z.string().min(2).max(35),
+    format: z.enum(["text", "markdown", "html"]).default("text"),
   }),
   z.object({
     action: z.literal("translate_text"),
@@ -64,7 +90,23 @@ export async function runAction(deps: AiDeps, req: AiRunRequest): Promise<unknow
     case "extract_glossary":
       return extractGlossary(deps, req);
     case "ask":
-      return askAssistant(deps, { projectId: req.projectId, question: req.question });
+      return askAssistant(deps, {
+        projectId: req.projectId,
+        question: req.question,
+        ...(req.history ? { history: req.history } : {}),
+      });
+    case "back_translate":
+      return backTranslate(deps, req);
+    case "variants":
+      return translationVariants(deps, req);
+    case "consistency":
+      return checkConsistency(deps, req);
+    case "learn_style":
+      return learnStyle(deps, req);
+    case "draft_workflow":
+      return draftWorkflow(deps, req);
+    case "translate_document":
+      return translateDocument(deps, req);
     case "translate_text":
       return translateText(deps, req);
     case "summarize_report":
@@ -91,6 +133,8 @@ export async function handleAiRun(request: Request, deps: AiRunDeps): Promise<Re
     return Response.json({ result });
   } catch (e) {
     if (e instanceof ForbiddenError) return Response.json({ error: e.message }, { status: 403 });
+    if (e instanceof BudgetExceededError)
+      return Response.json({ error: e.message }, { status: 402 });
     if (e instanceof QuotaExceededError)
       return Response.json({ error: "Your plan's AI credit quota is exhausted." }, { status: 402 });
     if (e instanceof AiUnavailableError)

@@ -26,6 +26,8 @@ export function chatText(event: string, data: Record<string, unknown>): string {
       return `📋 New ${clean(data["kind"])} task “${clean(data["title"], 120)}” for ${clean(data["locale"])} in ${clean(data["project"])}${data["due_date"] ? `, due ${clean(data["due_date"], 10)}` : ""}`;
     case "translation.needs_attention":
       return `⚠️ Needs attention (AI score ${clean(data["score"], 3)}): ${where}${data["summary"] ? ` — ${clean(data["summary"])}` : ""}`;
+    case "digest.weekly":
+      return `📊 Weekly localization digest: ${clean(data["summary"], 1200)}`;
     case "run.finished":
       return `⚙️ Workflow run ${clean(data["status"])}`;
     case "import.completed":

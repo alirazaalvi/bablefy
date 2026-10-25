@@ -96,6 +96,52 @@ export function createFakeLlm(): Llm {
           answer: "Showing drafts.",
         });
       }
+      if (system.includes("verify a translation by translating it back")) {
+        const t = data(user, /^translation$/)[0]?.body ?? "";
+        return JSON.stringify({
+          back: `back(${t})`,
+          similarity: /malo/i.test(t) ? 40 : 92,
+          differences: /malo/i.test(t) ? [{ message: "Adds a negative nuance" }] : [],
+        });
+      }
+      if (system.includes("three alternative versions")) {
+        const t = data(user, /^translation$/)[0]?.body ?? "";
+        return JSON.stringify({
+          formal: `${t} (formal)`,
+          informal: `${t} (informal)`,
+          shorter: t.slice(0, Math.max(1, t.length - 1)),
+        });
+      }
+      if (system.includes("audit terminology consistency")) {
+        return JSON.stringify({
+          findings: [
+            {
+              term: "Save",
+              variants: [
+                { text: "Guardar", keys: ["inc.one"] },
+                { text: "Salvar", keys: ["inc.two"] },
+              ],
+              recommendation: "Use Guardar everywhere.",
+            },
+          ],
+        });
+      }
+      if (system.includes("study how reviewers corrected"))
+        return JSON.stringify({ rules: ["Use informal register.", "Keep sentences short."] });
+      if (system.includes("Translate the document part"))
+        return `[traducido] ${data(user, /^document$/)[0]?.body ?? ""}`;
+      if (system.includes("design a localization workflow")) {
+        return JSON.stringify({
+          steps: [
+            { kind: "qa", enabled: true, quality_threshold: 85 },
+            { kind: "pre_translate" },
+            { kind: "mt_llm", glossary_enforcement: true },
+          ],
+          explanation: "Memory first, then the model, then checks.",
+        });
+      }
+      if (system.includes("weekly localization digest"))
+        return "Good week: approvals kept pace. Focus next on the language furthest behind.";
       if (system.includes("Translate the text inside"))
         return `[traducido] ${data(user, /^text$/)[0]?.body ?? ""}`;
       if (system.includes("localization program manager"))
