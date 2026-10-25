@@ -2548,6 +2548,14 @@ export type Database = {
       };
       delete_organization: { Args: { _confirm: string; _org: string }; Returns: undefined };
       delete_project: { Args: { _confirm: string; _id: string }; Returns: undefined };
+      diff_environments: {
+        Args: {
+          _from: Database["public"]["Enums"]["environment"];
+          _project: string;
+          _to: Database["public"]["Enums"]["environment"];
+        };
+        Returns: Json;
+      };
       distribution_by_token: {
         Args: { _token: string };
         Returns: {
@@ -2687,6 +2695,22 @@ export type Database = {
         }[];
       };
       mark_notifications_read: { Args: { _ids?: string[] }; Returns: undefined };
+      merge_environments: {
+        Args: {
+          _from: Database["public"]["Enums"]["environment"];
+          _names?: string[];
+          _project: string;
+          _to: Database["public"]["Enums"]["environment"];
+        };
+        Returns: Json;
+      };
+      merge_path_ok: {
+        Args: {
+          _from: Database["public"]["Enums"]["environment"];
+          _to: Database["public"]["Enums"]["environment"];
+        };
+        Returns: boolean;
+      };
       my_org_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
       new_token: { Args: Record<PropertyKey, never>; Returns: string };
       notify: {

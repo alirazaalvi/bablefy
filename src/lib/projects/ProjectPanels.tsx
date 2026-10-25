@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Pill } from "@/components/tms/status";
+import { MergeDialog } from "@/lib/projects/MergeDialog";
 import { saveRepoTokenFn, testRepoConnectionFn } from "@/lib/projects/repo-sync.functions";
 import { DataState } from "@/components/tms/DataState";
 import { tenantKey, useTenant } from "@/lib/tenant";
@@ -395,6 +396,7 @@ export function DistributionPanel({ project }: { project: ProjectRow }) {
 export function PromotePanel({ project }: { project: ProjectRow }) {
   const { hasPermission } = useTenant();
   const [summary, setSummary] = useState<string | null>(null);
+  const [merging, setMerging] = useState(false);
   const run = useMutation({
     mutationFn: ({ from, to }: { from: "staging" | "dev"; to: "production" | "staging" }) =>
       promoteEnvironment(project.id, from, to),
@@ -423,6 +425,10 @@ export function PromotePanel({ project }: { project: ProjectRow }) {
         >
           Promote Dev → Staging
         </Button>
+        <Button variant="outline" onClick={() => setMerging(true)}>
+          Compare and merge…
+        </Button>
+        <MergeDialog project={project} open={merging} onOpenChange={setMerging} />
       </div>
       {summary && (
         <p role="status" className="mt-3 text-sm text-muted-foreground">

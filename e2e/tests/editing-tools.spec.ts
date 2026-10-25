@@ -192,3 +192,30 @@ test.describe("chat notifications", () => {
     await expect(page.getByText(/Slack · translation\.approved, task\.created/)).toBeVisible();
   });
 });
+
+test.describe("environment merge", () => {
+  test("compares environments and merges only the picked strings", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Merge Co");
+    await createProject(page, "merge-app", "es");
+    await addKey(page, "m.one", "One");
+    await addKey(page, "m.two", "Two");
+    await page.goto("/projects");
+    await page.getByRole("link", { name: /merge-app/ }).click();
+
+    await page.getByRole("button", { name: "Compare and merge…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Compare and merge environments" });
+    await dialog
+      .getByLabel("Direction")
+      .selectOption({ label: "Production → Staging (sync down)" });
+    await dialog.getByRole("button", { name: "Compare" }).click();
+    await expect(dialog.getByRole("status")).toContainText("2 strings differ");
+    await dialog.getByLabel("Merge m.two").uncheck();
+    await dialog.getByRole("button", { name: "Merge 1 selected" }).click();
+    await expect(dialog.getByRole("status")).toContainText("Merged: 1 created, 0 updated.");
+
+    await dialog.getByRole("button", { name: "Compare" }).click();
+    await expect(dialog.getByRole("status")).toContainText("1 string differs");
+    await expect(dialog.getByText("m.two")).toBeVisible();
+    await expect(dialog.getByText("m.one")).toHaveCount(0);
+  });
+});

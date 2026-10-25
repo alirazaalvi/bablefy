@@ -341,6 +341,40 @@ export const routes: Route[] = [
   },
   {
     method: "GET",
+    pattern: "/orgs/:orgId/projects/:projectId/environments/diff",
+    summary: "Compare two environments (query: from, to); lists strings that a merge would change",
+    async run(ctx) {
+      const p = await project(ctx);
+      return rpc(ctx, "diff_environments", {
+        _project: p.id,
+        _from: env.parse(ctx.query.get("from")),
+        _to: env.parse(ctx.query.get("to")),
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/environments/merge",
+    summary:
+      "Merge chosen strings (or all, without `keys`) and their approved translations between environments",
+    body: z.object({
+      from: env,
+      to: env,
+      keys: z.array(z.string().min(1).max(255)).max(1000).optional(),
+    }),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const b = ctx.body as { from: string; to: string; keys?: string[] };
+      return rpc(ctx, "merge_environments", {
+        _project: p.id,
+        _from: b.from,
+        _to: b.to,
+        ...(b.keys ? { _names: b.keys } : {}),
+      });
+    },
+  },
+  {
+    method: "GET",
     pattern: "/orgs/:orgId/projects/:projectId/status-counts",
     summary: "Translation counts by status",
     async run(ctx) {

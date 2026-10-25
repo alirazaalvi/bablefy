@@ -164,6 +164,40 @@ export interface PromotionSummary {
 export const promoteEnvironment = (projectId: string, from: EnvironmentName, to: EnvironmentName) =>
   rpc<PromotionSummary>("promote_environment", { _project: projectId, _from: from, _to: to });
 
+export const MERGE_PATHS: { from: EnvironmentName; to: EnvironmentName; label: string }[] = [
+  { from: "dev", to: "staging", label: "Dev → Staging" },
+  { from: "staging", to: "production", label: "Staging → Production" },
+  { from: "production", to: "staging", label: "Production → Staging (sync down)" },
+  { from: "staging", to: "dev", label: "Staging → Dev (sync down)" },
+];
+export interface EnvDiffItem {
+  name: string;
+  change: "added" | "source_changed" | "translations_changed";
+  /** Approved translations that differ from the target. */
+  translations: number;
+  /** Of those, how many replace a different approved translation in the target. */
+  overwrites: number;
+}
+export interface EnvDiff {
+  total: number;
+  only_in_target: number;
+  items: EnvDiffItem[];
+}
+export const diffEnvironments = (projectId: string, from: EnvironmentName, to: EnvironmentName) =>
+  rpc<EnvDiff>("diff_environments", { _project: projectId, _from: from, _to: to });
+export const mergeEnvironments = (
+  projectId: string,
+  from: EnvironmentName,
+  to: EnvironmentName,
+  names: string[],
+) =>
+  rpc<{ created: number; updated: number; not_found: number }>("merge_environments", {
+    _project: projectId,
+    _from: from,
+    _to: to,
+    _names: names,
+  });
+
 export interface RepoSyncConfig {
   project_id: string;
   provider: "github" | "gitlab";
