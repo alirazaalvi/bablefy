@@ -1307,6 +1307,35 @@ export const routes: Route[] = [
     },
   },
   {
+    method: "GET",
+    pattern: "/orgs/:orgId/webhooks/deliveries",
+    summary: "Webhook delivery log (query: webhook_id, status, page)",
+    async run(ctx) {
+      const page = intParam(ctx, "page", 1, 1, 100000);
+      const hook = ctx.query.get("webhook_id");
+      const status = ctx.query.get("status");
+      return rpc(ctx, "list_webhook_deliveries", {
+        _org: ctx.orgId,
+        ...(hook ? { _webhook: validId(hook, "webhook") } : {}),
+        ...(status ? { _status: status } : {}),
+        _limit: 25,
+        _offset: (page - 1) * 25,
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/webhooks/deliveries/:deliveryId/redeliver",
+    summary: "Send a delivery again (queues a copy; the original stays in the log)",
+    async run(ctx) {
+      return {
+        id: await rpc(ctx, "redeliver_webhook", {
+          _id: validId(ctx.params["deliveryId"]!, "delivery"),
+        }),
+      };
+    },
+  },
+  {
     method: "POST",
     pattern: "/orgs/:orgId/webhooks",
     summary: "Create a webhook; the signing secret is shown once",

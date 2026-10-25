@@ -869,6 +869,7 @@ export function WebhooksSection() {
     queryKey: tenantKey("webhooks", orgId),
     queryFn: () => api.fetchWebhooks(orgId),
   });
+  const [logFor, setLogFor] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["translation.approved"]);
@@ -932,6 +933,14 @@ export function WebhooksSection() {
             title={h.url}
             hint={`${h.format === "json" ? "Signed JSON" : h.format === "slack" ? "Slack" : "Teams"} · ${h.events.join(", ")}`}
           >
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Deliveries for ${h.url}`}
+              onClick={() => setLogFor(h.id)}
+            >
+              Deliveries
+            </Button>
             <Switch
               aria-label={`Enable ${h.url}`}
               checked={h.enabled}
@@ -948,6 +957,7 @@ export function WebhooksSection() {
           </Row>
         ))}
       </DataState>
+      <DeliveryLog orgId={orgId} webhookId={logFor} onClose={() => setLogFor(null)} />
       <Dialog open={creating} onOpenChange={(o) => !o && close()}>
         <DialogContent>
           <DialogHeader>
@@ -1594,5 +1604,122 @@ export function TwoFactorSection() {
         </DialogContent>
       </Dialog>
     </Section>
+  );
+}
+
+function DeliveryLog({
+  orgId,
+  webhookId,
+  onClose,
+}: {
+  orgId: string;
+  webhookId: string | null;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("");
+  const key = tenantKey("webhook-deliveries", orgId, webhookId, status, page);
+  const log = useQuery({
+    queryKey: key,
+    enabled: !!webhookId,
+    queryFn: () =>
+      api.fetchDeliveries(orgId, {
+        ...(webhookId ? { webhookId } : {}),
+        ...(status ? { status } : {}),
+        page,
+      }),
+  });
+  const again = useMutation({
+    mutationFn: api.redeliver,
+    onSuccess: async () => {
+      toast.success("Queued to send again");
+      await qc.invalidateQueries({ queryKey: tenantKey("webhook-deliveries", orgId) });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const pages = Math.max(1, Math.ceil((log.data?.total ?? 0) / 25));
+  return (
+    <Dialog open={!!webhookId} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Deliveries</DialogTitle>
+          <DialogDescription>
+            Every attempt to send an event. Failed deliveries retry up to 5 times; you can also send
+            one again.
+          </DialogDescription>
+        </DialogHeader>
+        <select
+          aria-label="Filter by status"
+          className="h-9 w-40 rounded-md border border-input bg-background px-2 text-sm"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">All</option>
+          <option value="delivered">Delivered</option>
+          <option value="failed">Failed</option>
+          <option value="pending">Pending</option>
+        </select>
+        <DataState
+          isLoading={log.isLoading}
+          error={log.error as Error | null}
+          isEmpty={(log.data?.rows.length ?? 0) === 0}
+          emptyTitle="No deliveries yet"
+        >
+          <ul className="max-h-80 divide-y divide-border overflow-auto rounded border border-border">
+            {(log.data?.rows ?? []).map((d) => (
+              <li key={d.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{d.event}</div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    {relativeTime(d.created_at)} · {d.host} · {d.attempts} attempt
+                    {d.attempts === 1 ? "" : "s"}
+                    {d.last_error ? ` · ${d.last_error}` : ""}
+                  </div>
+                </div>
+                <Pill className={d.status === "failed" ? "text-danger" : ""}>{d.status}</Pill>
+                {d.status !== "pending" && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Send ${d.event} again`}
+                    disabled={again.isPending}
+                    onClick={() => again.mutate(d.id)}
+                  >
+                    Send again
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </DataState>
+        {pages > 1 && (
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </Button>
+            <span>
+              Page {page} of {pages}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={page >= pages}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

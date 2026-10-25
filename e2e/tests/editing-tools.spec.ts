@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addKey, createProject, signUpWithOrg, uniqueEmail } from "../support/app";
+import { addKey, createProject, signUpWithOrg, sql, uniqueEmail } from "../support/app";
 
 const row = (page: Page, key: string) =>
   page.getByRole("row", { name: new RegExp(`^${key.replace(/\./g, "\\.")}\\b`) });
@@ -217,5 +217,35 @@ test.describe("environment merge", () => {
     await expect(dialog.getByRole("status")).toContainText("1 string differs");
     await expect(dialog.getByText("m.two")).toBeVisible();
     await expect(dialog.getByText("m.one")).toHaveCount(0);
+  });
+});
+
+test.describe("webhook delivery log", () => {
+  test("shows a failed delivery with its error and queues it again", async ({ page }) => {
+    const email = uniqueEmail();
+    await signUpWithOrg(page, email, "Log Co");
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Add webhook" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add webhook" });
+    await dialog.getByLabel("Endpoint URL").fill("https://hooks.slack.com/services/T0/B0/xxxx");
+    await dialog.getByLabel("Send as").selectOption("slack");
+    await dialog.getByRole("button", { name: "Add webhook" }).click();
+    await expect(page.getByText("Notification added")).toBeVisible();
+
+    await sql(
+      `insert into public.webhook_deliveries(org_id, webhook_id, event, payload, status, attempts, last_error)
+       select org_id, id, 'translation.approved', '{}', 'failed', 5, 'HTTP 500' from public.webhooks
+       where org_id = (select org_id from public.organization_members m join auth.users u on u.id = m.user_id where lower(u.email) = lower($1) limit 1)`,
+      [email],
+    );
+    await page.getByRole("button", { name: /^Deliveries for/ }).click();
+    const log = page.getByRole("dialog", { name: "Deliveries" });
+    await expect(log.getByText(/HTTP 500/)).toBeVisible();
+    await expect(log.getByText("https://hooks.slack.com", { exact: false })).toBeVisible();
+    await expect(log.getByText("xxxx")).toHaveCount(0);
+    await log.getByRole("button", { name: "Send translation.approved again" }).click();
+    await expect(page.getByText("Queued to send again")).toBeVisible();
+    await log.getByLabel("Filter by status").selectOption("pending");
+    await expect(log.getByText("translation.approved")).toBeVisible();
   });
 });

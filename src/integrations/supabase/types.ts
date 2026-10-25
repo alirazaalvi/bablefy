@@ -2302,6 +2302,7 @@ export type Database = {
         Args: { _actor: string; _org: string; _user: string };
         Returns: undefined;
       };
+      admin_reset_mfa: { Args: { _actor: string; _user: string }; Returns: undefined };
       admin_resolve_issue: {
         Args: { _action: string; _actor: string; _id: string; _type: string };
         Returns: undefined;
@@ -2694,6 +2695,16 @@ export type Database = {
           total: number;
         }[];
       };
+      list_webhook_deliveries: {
+        Args: {
+          _limit?: number;
+          _offset?: number;
+          _org: string;
+          _status?: string;
+          _webhook?: string;
+        };
+        Returns: Json;
+      };
       mark_notifications_read: { Args: { _ids?: string[] }; Returns: undefined };
       merge_environments: {
         Args: {
@@ -2799,6 +2810,7 @@ export type Database = {
         Args: { _chars: number; _org: string; _project: string; _run: string; _source: string };
         Returns: number;
       };
+      redeliver_webhook: { Args: { _id: string }; Returns: string };
       reject_suggestion: { Args: { _id: string }; Returns: undefined };
       remove_member: { Args: { _org: string; _user: string }; Returns: undefined };
       remove_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };

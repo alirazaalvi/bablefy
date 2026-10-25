@@ -386,6 +386,31 @@ export const setQaRuleEnabled = async (id: string, enabled: boolean) =>
 export const deleteQaRule = async (id: string) =>
   check(await supabase.from("qa_rules").delete().eq("id", id));
 
+export interface DeliveryRow {
+  id: string;
+  webhook_id: string;
+  host: string;
+  event: string;
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  response_status: number | null;
+  last_error: string | null;
+  created_at: string;
+  delivered_at: string | null;
+}
+export const fetchDeliveries = (
+  orgId: string,
+  p: { webhookId?: string; status?: string; page: number },
+) =>
+  rpc<{ total: number; rows: DeliveryRow[] }>("list_webhook_deliveries", {
+    _org: orgId,
+    ...(p.webhookId ? { _webhook: p.webhookId } : {}),
+    ...(p.status ? { _status: p.status } : {}),
+    _limit: 25,
+    _offset: (p.page - 1) * 25,
+  });
+export const redeliver = (id: string) => rpc<string>("redeliver_webhook", { _id: id });
+
 // Audit log (OPS-3) -------------------------------------------------------------------------------------------------
 export interface AuditRow {
   id: string;
