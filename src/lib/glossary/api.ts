@@ -250,3 +250,36 @@ export function downloadText(filename: string, text: string, mime = "text/plain"
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+export interface TmSegmentRow {
+  id: string;
+  source_locale: string;
+  target_locale: string;
+  source_text: string;
+  target_text: string;
+  project_id: string | null;
+  project_name: string | null;
+  /** Kept in sync with an approved translation, so it cannot be edited here. */
+  synced: boolean;
+  updated_at: string;
+}
+export async function searchTm(
+  orgId: string,
+  p: { q?: string; source?: string; target?: string; page: number; size?: number },
+): Promise<{ total: number; rows: TmSegmentRow[] }> {
+  const size = p.size ?? 25;
+  return check(
+    await supabase.rpc("tm_search", {
+      _org: orgId,
+      ...(p.q ? { _q: p.q } : {}),
+      ...(p.source ? { _source: p.source } : {}),
+      ...(p.target ? { _target: p.target } : {}),
+      _limit: size,
+      _offset: (p.page - 1) * size,
+    }),
+  ) as unknown as { total: number; rows: TmSegmentRow[] };
+}
+export const updateTmSegment = async (id: string, target: string) =>
+  void check(await supabase.rpc("tm_update", { _id: id, _target: target }));
+export const deleteTmSegments = async (ids: string[]) =>
+  Number(check(await supabase.rpc("tm_delete", { _ids: ids })));

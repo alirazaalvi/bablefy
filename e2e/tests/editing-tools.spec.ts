@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+import { addKey, createProject, signUpWithOrg, uniqueEmail } from "../support/app";
+
+const row = (page: Page, key: string) =>
+  page.getByRole("row", { name: new RegExp(`^${key.replace(/\./g, "\\.")}\\b`) });
+
+async function translate(page: Page, key: string, value: string) {
+  await row(page, key).getByRole("button", { name: "Edit" }).click();
+  const editor = page.getByRole("dialog", { name: key });
+  await editor.getByRole("textbox", { name: "Translation (es)" }).fill(value);
+  await editor.getByRole("button", { name: "Save draft" }).click();
+  await expect(editor.getByText(/draft/i).first()).toBeVisible();
+  await editor.getByRole("button", { name: "Close editor" }).click();
+}
+
+test.describe("find and replace", () => {
+  test("previews a replacement, then applies it to the chosen language as drafts", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Replace Co");
+    await createProject(page, "rep-app", "es");
+    await addKey(page, "sess.in", "Sign in");
+    await addKey(page, "sess.out", "Sign out");
+    await addKey(page, "other", "Other");
+    await page.goto("/strings");
+    await translate(page, "sess.in", "Iniciar sesion");
+    await translate(page, "sess.out", "Cerrar sesion");
+    await translate(page, "other", "Otro");
+
+    await page.getByRole("button", { name: "Find & replace" }).click();
+    const dialog = page.getByRole("dialog", { name: "Find and replace" });
+    await dialog.getByLabel("Find", { exact: true }).fill("sesion");
+    await dialog.getByLabel("Replace with").fill("sesión");
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.getByRole("status")).toContainText("2 matching, 2 will change");
+    await expect(dialog.getByText("Iniciar sesión")).toBeVisible();
+    await dialog.getByRole("button", { name: "Replace in 2" }).click();
+    await expect(
+      page.getByText("Replaced in 2 translations. They are drafts again."),
+    ).toBeVisible();
+
+    await row(page, "sess.in").getByRole("button", { name: "Edit" }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "sess.in" })
+        .getByRole("textbox", { name: "Translation (es)" }),
+    ).toHaveValue("Iniciar sesión");
+    await page.keyboard.press("Escape");
+    await row(page, "other").getByRole("button", { name: "Edit" }).click();
+    await expect(
+      page
+        .getByRole("dialog", { name: "other" })
+        .getByRole("textbox", { name: "Translation (es)" }),
+    ).toHaveValue("Otro");
+  });
+
+  test("literal matching: special characters are not patterns and whole-word matching works", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Literal Co");
+    await createProject(page, "lit-app", "es");
+    await addKey(page, "lit.one", "One");
+    await page.goto("/strings");
+    await translate(page, "lit.one", "gato (casa) concatenar");
+    await page.getByRole("button", { name: "Find & replace" }).click();
+    const dialog = page.getByRole("dialog", { name: "Find and replace" });
+    await dialog.getByLabel("Find", { exact: true }).fill("(casa)");
+    await dialog.getByLabel("Replace with").fill("[hogar]");
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.getByRole("status")).toContainText("1 will change");
+    await dialog.getByLabel("Find", { exact: true }).fill("gato");
+    await dialog.getByLabel("Whole word").check();
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.getByRole("status")).toContainText("1 will change");
+    await dialog.getByLabel("Find", { exact: true }).fill("cat");
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.getByRole("status")).toContainText("0 matching");
+    await expect(dialog.getByRole("button", { name: /^Replace/ })).toBeDisabled();
+  });
+});
+
+test.describe("translation memory management", () => {
+  const tmx = `<?xml version="1.0" encoding="UTF-8"?><tmx version="1.4"><header srclang="en-US"/><body>
+<tu><tuv xml:lang="en-US"><seg>Save changes</seg></tuv><tuv xml:lang="es"><seg>Guardar cambios</seg></tuv></tu>
+<tu><tuv xml:lang="en-US"><seg>Close window</seg></tuv><tuv xml:lang="es"><seg>Cerrar ventana</seg></tuv></tu>
+<tu><tuv xml:lang="en-US"><seg>Open file</seg></tuv><tuv xml:lang="de"><seg>Datei öffnen</seg></tuv></tu>
+</body></tmx>`;
+
+  test("imports a TMX, searches it, edits an imported segment and deletes segments", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Memory Mgmt Co");
+    await createProject(page, "tm-mgmt", "es, de");
+    await page.goto("/glossaries");
+    await page
+      .getByLabel("Import file")
+      .setInputFiles({ name: "memory.tmx", mimeType: "application/xml", buffer: Buffer.from(tmx) });
+    const panel = page.getByRole("region", { name: "Translation memory segments" });
+    await expect(panel.getByText("Guardar cambios")).toBeVisible();
+    await expect(panel.getByText("3 segments")).toBeVisible();
+
+    await panel.getByLabel("Search segments").fill("ventana");
+    await expect(panel.getByText("Cerrar ventana")).toBeVisible();
+    await expect(panel.getByText("Guardar cambios")).toHaveCount(0);
+    await panel.getByLabel("Search segments").fill("");
+    await panel.getByLabel("Target language").fill("de");
+    await expect(panel.getByText("Datei öffnen")).toBeVisible();
+    await expect(panel.getByText("Cerrar ventana")).toHaveCount(0);
+    await panel.getByLabel("Target language").fill("");
+
+    await panel.getByRole("button", { name: "Edit segment Save changes" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit segment" });
+    await dialog.getByLabel(/Translation \(es\)/).fill("Guarda los cambios");
+    await dialog.getByRole("button", { name: "Save segment" }).click();
+    await expect(page.getByText("Segment updated")).toBeVisible();
+    await expect(panel.getByText("Guarda los cambios")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Delete segment Close window" }).click();
+    await expect(panel.getByText("Cerrar ventana")).toHaveCount(0);
+    await panel.getByLabel("Select segment Save changes").check();
+    await panel.getByLabel("Select segment Open file").check();
+    await panel.getByRole("button", { name: /Delete selected \(2\)/ }).click();
+    await expect(panel.getByText("Translation memory is empty")).toBeVisible();
+  });
+
+  test("segments from approved translations are listed but cannot be edited here", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Synced Tm Co");
+    await createProject(page, "tm-sync", "es");
+    await addKey(page, "sync.key", "Hello world");
+    await page.goto("/strings");
+    await translate(page, "sync.key", "Hola mundo");
+    await row(page, "sync.key").getByRole("button", { name: "Edit" }).click();
+    await page
+      .getByRole("dialog", { name: "sync.key" })
+      .getByRole("button", { name: "Submit for review" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "sync.key" })
+      .getByRole("button", { name: "Close editor" })
+      .click();
+    await row(page, "sync.key").getByRole("button", { name: "Approve" }).click();
+    await expect(row(page, "sync.key").getByRole("button", { name: "es: Approved" })).toBeVisible();
+    await page.goto("/glossaries");
+    const panel = page.getByRole("region", { name: "Translation memory segments" });
+    await expect(panel.getByText("Hola mundo")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Edit segment Hello world" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Delete segment Hello world" })).toBeVisible();
+  });
+});

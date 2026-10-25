@@ -25,6 +25,7 @@ import {
   ExportDialog,
   ImportDialog,
   PreTranslateDialog,
+  ReplaceDialog,
 } from "@/components/tms/editor/FileDialogs";
 import { tenantKey, useTenant } from "@/lib/tenant";
 import { errorMessage } from "@/lib/errors";
@@ -119,7 +120,7 @@ function StringsPage() {
   const [tag, setTag] = useState<string | null>(null);
   const [open, setOpen] = useState<{ id: string; locale?: string } | null>(null);
   const [dialog, setDialog] = useState<
-    null | "add" | "import" | "export" | "pretranslate" | "ai" | "submit" | "approve"
+    null | "add" | "import" | "export" | "pretranslate" | "replace" | "ai" | "submit" | "approve"
   >(null);
   const [bulk, setBulk] = useState<{
     count: number | null;
@@ -366,6 +367,16 @@ function StringsPage() {
                 className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
               >
                 Pre-translate
+              </Button>
+            )}
+            {hasPermission("translations.edit") && pid && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setDialog("replace")}
+                className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
+              >
+                Find &amp; replace
               </Button>
             )}
             {hasPermission("translations.edit") && pid && (
@@ -702,6 +713,14 @@ function StringsPage() {
           />
           <PreTranslateDialog
             open={dialog === "pretranslate"}
+            onOpenChange={(o) => !o && setDialog(null)}
+            projectId={pid}
+            env={env}
+            locales={allTargets}
+            onDone={refresh}
+          />
+          <ReplaceDialog
+            open={dialog === "replace"}
             onOpenChange={(o) => !o && setDialog(null)}
             projectId={pid}
             env={env}

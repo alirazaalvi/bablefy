@@ -358,3 +358,38 @@ export async function preTranslate(
     _threshold: opts.threshold,
   });
 }
+
+export interface ReplaceResult {
+  dry_run: boolean;
+  matched: number;
+  changed: number;
+  skipped_approved: number;
+  skipped_placeholders: number;
+  samples: { key: string; before: string; after: string }[];
+}
+export interface ReplaceInput {
+  locale: string;
+  find: string;
+  replace: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+  includeApproved: boolean;
+}
+/** Find and replace in one language's translations; preview with `dryRun: true`, then apply. */
+export const replaceTranslations = (
+  projectId: string,
+  env: EnvironmentName,
+  i: ReplaceInput,
+  dryRun: boolean,
+) =>
+  rpc<ReplaceResult>("bulk_replace_translations", {
+    _project: projectId,
+    _env: env,
+    _locale: i.locale,
+    _find: i.find,
+    _replace: i.replace,
+    _match_case: i.matchCase,
+    _whole_word: i.wholeWord,
+    _dry_run: dryRun,
+    _include_approved: i.includeApproved,
+  });

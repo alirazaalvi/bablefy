@@ -42,6 +42,8 @@ import {
 } from "@/lib/glossary/formats";
 import { TermDialog } from "@/lib/glossary/TermDialog";
 
+import { TmPanel } from "@/lib/glossary/TmPanel";
+
 export const Route = createFileRoute("/_authenticated/glossaries")({
   head: () => ({
     meta: [
@@ -99,6 +101,7 @@ function Glossaries() {
     Promise.all([
       qc.invalidateQueries({ queryKey: tenantKey("glossary", orgId) }),
       qc.invalidateQueries({ queryKey: tenantKey("tm-stats", orgId) }),
+      qc.invalidateQueries({ queryKey: tenantKey("tm-segments", orgId) }),
     ]);
 
   const save = useMutation({
@@ -351,6 +354,9 @@ function Glossaries() {
             </table>
           </div>
         </DataState>
+      </div>
+      <div className="px-5 pb-8 lg:px-8">
+        <TmPanel />
       </div>
       <TermDialog
         open={dialogOpen}

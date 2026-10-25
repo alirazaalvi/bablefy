@@ -111,7 +111,7 @@ describe("glossaries page", () => {
   it("shows loading, empty and error states", async () => {
     supabaseMock.onTable("glossary_terms", () => []);
     renderPage();
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+    expect(screen.getAllByRole("status", { name: "Loading" }).length).toBeGreaterThan(0);
     expect(await screen.findByText("No glossary terms yet")).toBeInTheDocument();
     document.body.innerHTML = "";
     supabaseMock.onTable("glossary_terms", () => ({

@@ -513,6 +513,47 @@ export const routes: Route[] = [
   },
   {
     method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/replace",
+    summary:
+      "Find and replace in one language's translations (dry_run defaults to true: preview first)",
+    key: true,
+    body: z.object({
+      environment: env.default("production"),
+      locale,
+      find: z.string().min(1).max(200),
+      replace: z.string().max(2000).default(""),
+      match_case: z.boolean().default(false),
+      whole_word: z.boolean().default(false),
+      dry_run: z.boolean().default(true),
+      include_approved: z.boolean().default(false),
+    }),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const b = ctx.body as {
+        environment: string;
+        locale: string;
+        find: string;
+        replace: string;
+        match_case: boolean;
+        whole_word: boolean;
+        dry_run: boolean;
+        include_approved: boolean;
+      };
+      return rpc(ctx, "bulk_replace_translations", {
+        _project: p.id,
+        _env: b.environment,
+        _locale: b.locale,
+        _find: b.find,
+        _replace: b.replace,
+        _match_case: b.match_case,
+        _whole_word: b.whole_word,
+        _dry_run: b.dry_run,
+        _include_approved: b.include_approved,
+      });
+    },
+  },
+  {
+    method: "POST",
     pattern: "/orgs/:orgId/translations/:translationId/review",
     summary: "Approve or reject a translation",
     body: z.object({
@@ -727,6 +768,50 @@ export const routes: Route[] = [
         _project: b.project_id ?? null,
         _segments: b.segments,
       });
+    },
+  },
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/tm/segments",
+    summary:
+      "Browse and search translation-memory segments (query: q, source_locale, target_locale, page)",
+    key: true,
+    async run(ctx) {
+      const page = intParam(ctx, "page", 1, 1, 100000);
+      const sl = ctx.query.get("source_locale");
+      const tl = ctx.query.get("target_locale");
+      return rpc(ctx, "tm_search", {
+        _org: ctx.orgId,
+        ...(ctx.query.get("q") ? { _q: ctx.query.get("q") } : {}),
+        ...(sl ? { _source: locale.parse(sl) } : {}),
+        ...(tl ? { _target: locale.parse(tl) } : {}),
+        _limit: 25,
+        _offset: (page - 1) * 25,
+      });
+    },
+  },
+  {
+    method: "PUT",
+    pattern: "/orgs/:orgId/tm/segments/:segmentId",
+    summary: "Edit an imported translation-memory segment",
+    body: z.object({ target_text: z.string().min(1).max(10000) }),
+    async run(ctx) {
+      await rpc(ctx, "tm_update", {
+        _id: validId(ctx.params["segmentId"]!, "segment"),
+        _target: (ctx.body as { target_text: string }).target_text,
+      });
+      return noContent();
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/tm/segments/delete",
+    summary: "Delete translation-memory segments",
+    body: z.object({ ids: z.array(uuid).min(1).max(500) }),
+    async run(ctx) {
+      return {
+        deleted: await rpc(ctx, "tm_delete", { _ids: (ctx.body as { ids: string[] }).ids }),
+      };
     },
   },
   {

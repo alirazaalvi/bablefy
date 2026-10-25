@@ -225,4 +225,42 @@ describe.skipIf(!hasDb)("REST import/export with API keys", () => {
         .status,
     ).toBe(400);
   });
+
+  it("lets a key preview and apply find-and-replace, browse translation memory, but not edit or delete it", async () => {
+    const { org, project, key } = await setup();
+    await importFile(key, project, "en-US", { "a.b": "Sign in" });
+    await importFile(key, project, "es", { "a.b": "Iniciar sesion" });
+    const body = (over: object = {}) => ({
+      locale: "es",
+      find: "sesion",
+      replace: "sesión",
+      ...over,
+    });
+    const preview = await (await call(key, "POST", `/projects/${project}/replace`, body())).json();
+    expect(preview).toMatchObject({ dry_run: true, matched: 1, changed: 1 });
+    const applied = await (
+      await call(key, "POST", `/projects/${project}/replace`, body({ dry_run: false }))
+    ).json();
+    expect(applied).toMatchObject({ dry_run: false, changed: 1 });
+    const exported = await (
+      await call(key, "GET", `/projects/${project}/export?locale=es&all=true`)
+    ).json();
+    expect(JSON.parse(exported.text)).toEqual({ "a.b": "Iniciar sesión" });
+    expect(
+      (await call(key, "POST", `/projects/${project}/replace`, { locale: "es", find: "" })).status,
+    ).toBe(400);
+
+    await db.admin.q(
+      "insert into public.translation_memory(org_id, source_locale, target_locale, source_text, target_text) values ($1, 'en-US', 'es', 'Close', 'Cerrar')",
+      [org],
+    );
+    const list = await (await call(key, "GET", "/tm/segments?q=cerrar")).json();
+    expect(list).toMatchObject({
+      total: 1,
+      rows: [{ source_text: "Close", target_text: "Cerrar", synced: false }],
+    });
+    const id = list.rows[0].id;
+    expect((await call(key, "PUT", `/tm/segments/${id}`, { target_text: "x" })).status).toBe(403);
+    expect((await call(key, "POST", "/tm/segments/delete", { ids: [id] })).status).toBe(403);
+  });
 });

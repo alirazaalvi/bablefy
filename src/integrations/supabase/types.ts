@@ -2082,6 +2082,20 @@ export type Database = {
           scopes: string[];
         }[];
       };
+      bulk_replace_translations: {
+        Args: {
+          _dry_run?: boolean;
+          _env: Database["public"]["Enums"]["environment"];
+          _find: string;
+          _include_approved?: boolean;
+          _locale: string;
+          _match_case?: boolean;
+          _project: string;
+          _replace: string;
+          _whole_word?: boolean;
+        };
+        Returns: Json;
+      };
       bulk_review_translations: {
         Args: { _decision: string; _ids: string[]; _reason?: string };
         Returns: {
@@ -2647,6 +2661,7 @@ export type Database = {
         Args: { _kind: string; _status: Database["public"]["Enums"]["translation_status"] };
         Returns: boolean;
       };
+      tm_delete: { Args: { _ids: string[] }; Returns: number };
       tm_lookup: {
         Args: {
           _limit?: number;
@@ -2664,6 +2679,17 @@ export type Database = {
           target_text: string;
         }[];
       };
+      tm_search: {
+        Args: {
+          _limit?: number;
+          _offset?: number;
+          _org: string;
+          _q?: string;
+          _source?: string;
+          _target?: string;
+        };
+        Returns: Json;
+      };
       tm_stats: {
         Args: { _org: string };
         Returns: {
@@ -2672,6 +2698,7 @@ export type Database = {
           segments: number;
         }[];
       };
+      tm_update: { Args: { _id: string; _target: string }; Returns: undefined };
       touch_last_active: { Args: { _org: string }; Returns: undefined };
       transfer_ownership: { Args: { _org: string; _to: string }; Returns: undefined };
       update_task: {

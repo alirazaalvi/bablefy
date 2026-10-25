@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/errors";
 import { downloadText, readFileText } from "@/lib/glossary/api";
 import { exportFileFn, importFileFn } from "@/lib/content/files.functions";
-import { preTranslate } from "@/lib/content/api";
+import { preTranslate, replaceTranslations, type ReplaceResult } from "@/lib/content/api";
 import { FORMAT_OPTIONS, type EnvironmentName, type FileFormat } from "@/lib/projects/api";
 
 const field = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
@@ -402,6 +402,187 @@ export function PreTranslateDialog({
           <DialogFooter>
             <Button type="submit" disabled={run.isPending}>
               Pre-translate
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Find and replace in one language's translations: preview the changes, then apply them as drafts. */
+export function ReplaceDialog({
+  open,
+  onOpenChange,
+  projectId,
+  env,
+  locales,
+  onDone,
+}: Omit<Common, "format"> & { onDone: () => void }) {
+  const [locale, setLocale] = useState("");
+  const [find, setFind] = useState("");
+  const [replace, setReplace] = useState("");
+  const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [includeApproved, setIncludeApproved] = useState(false);
+  const [preview, setPreview] = useState<ReplaceResult | null>(null);
+  const input = {
+    locale: locale || locales[0] || "",
+    find,
+    replace,
+    matchCase,
+    wholeWord,
+    includeApproved,
+  };
+  const reset = () => setPreview(null);
+  const run = useMutation({
+    mutationFn: (dryRun: boolean) => replaceTranslations(projectId, env, input, dryRun),
+    onSuccess: (r) => {
+      if (r.dry_run) setPreview(r);
+      else {
+        toast.success(`Replaced in ${r.changed} translations. They are drafts again.`);
+        onDone();
+        onOpenChange(false);
+        setPreview(null);
+      }
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        onOpenChange(o);
+        if (!o) setPreview(null);
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Find and replace</DialogTitle>
+          <DialogDescription>
+            Changes translations in one language. Matching is literal (no patterns). Edited strings
+            become drafts; changes that would alter a string's placeholders are skipped.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run.mutate(true);
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="fr-locale">Language</Label>
+            <select
+              id="fr-locale"
+              className={field}
+              value={input.locale}
+              onChange={(e) => {
+                setLocale(e.target.value);
+                reset();
+              }}
+            >
+              {locales.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="fr-find">Find</Label>
+              <input
+                id="fr-find"
+                className={field}
+                value={find}
+                maxLength={200}
+                onChange={(e) => {
+                  setFind(e.target.value);
+                  reset();
+                }}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fr-replace">Replace with</Label>
+              <input
+                id="fr-replace"
+                className={field}
+                value={replace}
+                maxLength={2000}
+                onChange={(e) => {
+                  setReplace(e.target.value);
+                  reset();
+                }}
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={matchCase}
+                onChange={(e) => {
+                  setMatchCase(e.target.checked);
+                  reset();
+                }}
+              />{" "}
+              Match case
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={wholeWord}
+                onChange={(e) => {
+                  setWholeWord(e.target.checked);
+                  reset();
+                }}
+              />{" "}
+              Whole word
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={includeApproved}
+                onChange={(e) => {
+                  setIncludeApproved(e.target.checked);
+                  reset();
+                }}
+              />{" "}
+              Include approved (they go back to review)
+            </label>
+          </div>
+          {preview && (
+            <div role="status" className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+              <p>
+                {preview.matched} matching, <strong>{preview.changed} will change</strong>
+                {preview.skipped_approved ? `, ${preview.skipped_approved} approved skipped` : ""}
+                {preview.skipped_placeholders
+                  ? `, ${preview.skipped_placeholders} skipped to protect placeholders`
+                  : ""}
+                .
+              </p>
+              <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                {preview.samples.map((s) => (
+                  <li key={s.key}>
+                    <code>{s.key}</code>: {s.before} →{" "}
+                    <span className="text-foreground">{s.after}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="submit" variant="outline" disabled={run.isPending || !find}>
+              Preview
+            </Button>
+            <Button
+              type="button"
+              disabled={run.isPending || !preview || preview.changed === 0}
+              onClick={() => run.mutate(false)}
+            >
+              {preview ? `Replace in ${preview.changed}` : "Replace"}
             </Button>
           </DialogFooter>
         </form>
