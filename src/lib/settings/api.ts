@@ -292,6 +292,80 @@ export const setWebhookEnabled = async (id: string, enabled: boolean) =>
 export const deleteWebhook = async (id: string) =>
   check(await supabase.from("webhooks").delete().eq("id", id));
 
+// QA rules ------------------------------------------------------------------------------------------------------------
+export const QA_RULE_KINDS = [
+  { kind: "forbidden_term", label: "Must not contain a term", needsPattern: true },
+  { kind: "required_term", label: "Must contain a term", needsPattern: true },
+  { kind: "forbidden_regex", label: "Must not match a pattern (regex)", needsPattern: true },
+  { kind: "required_regex", label: "Must match a pattern (regex)", needsPattern: true },
+  { kind: "no_double_space", label: "No consecutive spaces", needsPattern: false },
+  { kind: "no_edge_space", label: "No leading or trailing whitespace", needsPattern: false },
+  {
+    kind: "same_end_punctuation",
+    label: "Same ending punctuation as the source",
+    needsPattern: false,
+  },
+  { kind: "not_identical_to_source", label: "Not identical to the source", needsPattern: false },
+] as const;
+export interface QaRule {
+  id: string;
+  name: string;
+  kind: string;
+  pattern: string;
+  severity: "warning" | "error";
+  enabled: boolean;
+  project_id: string | null;
+  locale: string | null;
+}
+export const fetchQaRules = async (orgId: string) =>
+  (check(
+    await supabase
+      .from("qa_rules")
+      .select("id, name, kind, pattern, severity, enabled, project_id, locale")
+      .eq("org_id", orgId)
+      .order("created_at"),
+  ) as QaRule[]) ?? [];
+export interface QaRuleInput {
+  name: string;
+  kind: string;
+  pattern: string;
+  severity: "warning" | "error";
+  projectId: string | null;
+  locale: string;
+}
+export function validateQaRule(r: QaRuleInput): string | null {
+  if (!r.name.trim()) return "Give the rule a name.";
+  const k = QA_RULE_KINDS.find((x) => x.kind === r.kind);
+  if (k?.needsPattern && !r.pattern.trim()) return "Enter the term or pattern.";
+  if (r.kind.endsWith("_regex")) {
+    try {
+      new RegExp(r.pattern);
+    } catch {
+      return "That is not a valid regular expression.";
+    }
+  }
+  return null;
+}
+export async function createQaRule(orgId: string, r: QaRuleInput) {
+  const p = validateQaRule(r);
+  if (p) throw new Error(p);
+  check(
+    await supabase.from("qa_rules").insert({
+      org_id: orgId,
+      name: r.name.trim(),
+      kind: r.kind,
+      pattern: r.pattern.trim(),
+      severity: r.severity,
+      project_id: r.projectId,
+      locale: r.locale.trim() || null,
+    }),
+  );
+}
+export const setQaRuleEnabled = async (id: string, enabled: boolean) =>
+  check(await supabase.from("qa_rules").update({ enabled }).eq("id", id));
+export const deleteQaRule = async (id: string) =>
+  check(await supabase.from("qa_rules").delete().eq("id", id));
+
 // Audit log (OPS-3) -------------------------------------------------------------------------------------------------
 export interface AuditRow {
   id: string;

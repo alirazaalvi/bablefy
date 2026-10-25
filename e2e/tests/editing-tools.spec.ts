@@ -149,3 +149,31 @@ test.describe("translation memory management", () => {
     await expect(panel.getByRole("button", { name: "Delete segment Hello world" })).toBeVisible();
   });
 });
+
+test.describe("quality rules", () => {
+  test("a blocking rule shows in the editor and a warning rule does not block", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "QA Co");
+    await createProject(page, "qa-app", "es");
+    await addKey(page, "qa.one", "Hello");
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Add rule" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add quality rule" });
+    await dialog.getByLabel("Name").fill("No freebies");
+    await dialog.getByLabel("Term or pattern").fill("gratis");
+    await dialog.getByLabel("When it fails").selectOption("error");
+    await dialog.getByRole("button", { name: "Add rule" }).click();
+    await expect(page.getByText("QA rule added")).toBeVisible();
+    await expect(page.getByText("Blocks approval").first()).toBeVisible();
+
+    await page.goto("/strings");
+    await row(page, "qa.one").getByRole("button", { name: "Edit" }).click();
+    const editor = page.getByRole("dialog", { name: "qa.one" });
+    await editor.getByRole("textbox", { name: "Translation (es)" }).fill("Hola gratis");
+    await editor.getByRole("button", { name: "Save draft" }).click();
+    const qa = editor.getByRole("region", { name: "QA warnings" });
+    await expect(qa).toContainText('No freebies: Contains "gratis"');
+    await expect(qa).toContainText("blocks approval");
+  });
+});

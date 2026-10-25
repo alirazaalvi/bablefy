@@ -6,6 +6,7 @@ import {
   AuditSection,
   OrganizationSection,
   PlanUsageSection,
+  QaRulesSection,
   ProvidersSection,
   SsoSection,
   WebhooksSection,
@@ -39,6 +40,7 @@ function SettingsPage() {
         <SsoSection />
         <ProvidersSection />
         <ApiKeysSection />
+        <QaRulesSection />
         <WebhooksSection />
         <AuditSection />
       </div>

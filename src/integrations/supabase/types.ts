@@ -1047,6 +1047,61 @@ export type Database = {
           },
         ];
       };
+      qa_rules: {
+        Row: {
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          kind: string;
+          locale: string | null;
+          name: string;
+          org_id: string;
+          pattern: string;
+          project_id: string | null;
+          severity: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          kind: string;
+          locale?: string | null;
+          name: string;
+          org_id: string;
+          pattern?: string;
+          project_id?: string | null;
+          severity?: string;
+        };
+        Update: {
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          kind?: string;
+          locale?: string | null;
+          name?: string;
+          org_id?: string;
+          pattern?: string;
+          project_id?: string | null;
+          severity?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "qa_rules_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "qa_rules_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       rate_limits: {
         Row: {
           bucket: string;

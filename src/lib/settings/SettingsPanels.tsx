@@ -23,6 +23,7 @@ import { relativeTime } from "@/lib/team/format";
 import { fetchMembers, ROLE_LABELS, ROLES } from "@/lib/team/api";
 import { downloadText } from "@/lib/glossary/api";
 import * as api from "@/lib/settings/api";
+import { supabase } from "@/integrations/supabase/client";
 import { saveProviderKeyFn, saveSsoSecretFn } from "@/lib/settings/settings.functions";
 
 const select = "h-9 rounded-md border border-input bg-background px-2 text-sm";
@@ -1124,6 +1125,219 @@ export function AuditSection() {
           </div>
         )}
       </DataState>
+    </Section>
+  );
+}
+
+export function QaRulesSection() {
+  const { current, hasPermission } = useTenant();
+  const orgId = current!.id;
+  const refresh = useRefresh("qa-rules");
+  const rules = useQuery({
+    queryKey: tenantKey("qa-rules", orgId),
+    queryFn: () => api.fetchQaRules(orgId),
+  });
+  const projects = useQuery({
+    queryKey: tenantKey("qa-rule-projects", orgId),
+    queryFn: async () =>
+      ((await supabase.from("projects").select("id, name").eq("org_id", orgId).order("name"))
+        .data ?? []) as { id: string; name: string }[],
+  });
+  const blank: api.QaRuleInput = {
+    name: "",
+    kind: "forbidden_term",
+    pattern: "",
+    severity: "warning",
+    projectId: null,
+    locale: "",
+  };
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState(blank);
+  const [problem, setProblem] = useState<string | null>(null);
+  const kind = api.QA_RULE_KINDS.find((k) => k.kind === form.kind)!;
+  const create = useMutation({
+    mutationFn: () => api.createQaRule(orgId, form),
+    onSuccess: async () => {
+      await refresh();
+      setCreating(false);
+      setForm(blank);
+      setProblem(null);
+      toast.success("QA rule added");
+    },
+    onError: (e) => setProblem(errorMessage(e)),
+  });
+  const toggle = useMutation({
+    mutationFn: ({ id, v }: { id: string; v: boolean }) => api.setQaRuleEnabled(id, v),
+    onSuccess: refresh,
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: api.deleteQaRule,
+    onSuccess: async () => {
+      await refresh();
+      toast.success("QA rule deleted");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!hasPermission("projects.configure")) return null;
+  const describe = (r: api.QaRule) => {
+    const label = api.QA_RULE_KINDS.find((k) => k.kind === r.kind)?.label ?? r.kind;
+    const where = [
+      r.project_id
+        ? (projects.data?.find((p) => p.id === r.project_id)?.name ?? "one project")
+        : "all projects",
+      r.locale ?? "all languages",
+    ].join(" · ");
+    return `${label}${r.pattern ? `: ${r.pattern}` : ""} · ${where}`;
+  };
+  return (
+    <Section
+      title="Quality rules"
+      description="Extra checks on every translation, shown in the editor. A rule set to Blocks approval stops a translation from being approved until it is fixed."
+      action={
+        <Button variant="outline" onClick={() => setCreating(true)}>
+          Add rule
+        </Button>
+      }
+    >
+      <DataState
+        isLoading={rules.isLoading}
+        error={rules.error as Error | null}
+        isEmpty={(rules.data?.length ?? 0) === 0}
+        emptyTitle="No custom rules yet"
+      >
+        {(rules.data ?? []).map((r) => (
+          <Row key={r.id} title={r.name} hint={describe(r)}>
+            <Pill className={r.severity === "error" ? "text-danger" : ""}>
+              {r.severity === "error" ? "Blocks approval" : "Warning"}
+            </Pill>
+            <Switch
+              aria-label={`Enable ${r.name}`}
+              checked={r.enabled}
+              onCheckedChange={(v) => toggle.mutate({ id: r.id, v })}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Delete ${r.name}`}
+              onClick={() => remove.mutate(r.id)}
+            >
+              Delete
+            </Button>
+          </Row>
+        ))}
+      </DataState>
+      <Dialog
+        open={creating}
+        onOpenChange={(o) => {
+          if (!o) {
+            setCreating(false);
+            setProblem(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add quality rule</DialogTitle>
+            <DialogDescription>Terms are matched ignoring case.</DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const p = api.validateQaRule(form);
+              if (p) setProblem(p);
+              else create.mutate();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-name">Name</Label>
+              <Input
+                id="qr-name"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-kind">Check</Label>
+              <select
+                id="qr-kind"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={form.kind}
+                onChange={(e) => setForm({ ...form, kind: e.target.value })}
+              >
+                {api.QA_RULE_KINDS.map((k) => (
+                  <option key={k.kind} value={k.kind}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {kind.needsPattern && (
+              <div className="space-y-1.5">
+                <Label htmlFor="qr-pattern">Term or pattern</Label>
+                <Input
+                  id="qr-pattern"
+                  value={form.pattern}
+                  onChange={(e) => setForm({ ...form, pattern: e.target.value })}
+                />
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="qr-project">Project</Label>
+                <select
+                  id="qr-project"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={form.projectId ?? ""}
+                  onChange={(e) => setForm({ ...form, projectId: e.target.value || null })}
+                >
+                  <option value="">All projects</option>
+                  {(projects.data ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="qr-locale">Language (optional)</Label>
+                <Input
+                  id="qr-locale"
+                  placeholder="all, or e.g. es"
+                  value={form.locale}
+                  onChange={(e) => setForm({ ...form, locale: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="qr-severity">When it fails</Label>
+              <select
+                id="qr-severity"
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={form.severity}
+                onChange={(e) =>
+                  setForm({ ...form, severity: e.target.value as "warning" | "error" })
+                }
+              >
+                <option value="warning">Show a warning</option>
+                <option value="error">Block approval</option>
+              </select>
+            </div>
+            {problem && (
+              <p role="alert" className="text-xs text-danger">
+                {problem}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="submit" disabled={create.isPending}>
+                Add rule
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </Section>
   );
 }
