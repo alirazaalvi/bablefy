@@ -1,3 +1,4 @@
+import { BodyTooLarge, readLimitedJson, readLimitedText } from "@/server/http/body";
 import { clientIp, tooMany, type Limiter } from "@/server/ratelimit";
 import { z } from "zod";
 import type { Database } from "./runner";
@@ -74,8 +75,13 @@ export async function handleDb(request: Request, deps: DbHttpDeps): Promise<Resp
     !request.headers.get("content-type")?.includes("application/json")
   )
     return json(400, { error: "Invalid request" });
-  const text = await request.text();
-  if (text.length > MAX_BODY) return json(413, { error: "Request body is too large" });
+  let text: string;
+  try {
+    text = await readLimitedText(request, MAX_BODY);
+  } catch (e) {
+    if (e instanceof BodyTooLarge) return json(413, { error: "Request body is too large" });
+    throw e;
+  }
   let parsed: z.infer<typeof body>;
   try {
     parsed = body.parse(JSON.parse(text));

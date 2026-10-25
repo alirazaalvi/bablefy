@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- rows come from the structural data client */
 // Everything Bablefy already knows about a string, packed into one block for the translation prompt: the project's
 // style guide, nearby strings, the same string in other languages, similar memory segments and plural requirements.
 import type { Db } from "@/server/ai/access";

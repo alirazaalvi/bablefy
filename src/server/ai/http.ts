@@ -1,3 +1,4 @@
+import { readLimitedJson } from "@/server/http/body";
 import { z } from "zod";
 import {
   ForbiddenError,
@@ -40,7 +41,7 @@ export async function handleTranslate(request: Request, deps: HttpDeps): Promise
     const d = await deps.limiter.check(`ai:${caller.userId}`, 90, 60);
     if (!d.allowed) return tooMany(d.retryAfter);
   }
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readLimitedJson(request, 64 * 1024).catch(() => null));
   if (!parsed.success)
     return Response.json(
       { error: "Invalid request", details: parsed.error.issues.map((i) => i.message) },

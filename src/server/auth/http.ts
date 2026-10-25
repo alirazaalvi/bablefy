@@ -1,3 +1,4 @@
+import { BodyTooLarge, readLimitedJson, readLimitedText } from "@/server/http/body";
 import { AuthError, validatePasswordPolicy, type AuthService, type Tokens } from "./service";
 import { verifyJwt, type AccessClaims } from "./jwt";
 import type { Identity } from "@/server/db/types";
@@ -84,8 +85,15 @@ export async function handleAuth(
         !request.headers.get("content-type")?.includes("application/json"))
     )
       return json(400, { error: "Invalid request", code: "bad_request" });
-    const text = request.method === "POST" ? await request.text() : "";
-    if (text.length > 10_000) return json(413, { error: "Request body is too large" });
+    let text = "";
+    if (request.method === "POST") {
+      try {
+        text = await readLimitedText(request, 10_000);
+      } catch (e) {
+        if (e instanceof BodyTooLarge) return json(413, { error: "Request body is too large" });
+        throw e;
+      }
+    }
     let body: Record<string, unknown> = {};
     if (text.trim()) {
       try {

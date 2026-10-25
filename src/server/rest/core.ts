@@ -1,5 +1,6 @@
 // REST layer (OPS-4): a framework-free router over the database API. Callers authenticate with a Supabase
 // access token (permissions are enforced in SQL under that user) or an `lk_` API key (org-scoped, read/write scopes).
+import { BodyTooLarge, readLimitedJson, readLimitedText } from "@/server/http/body";
 import { z } from "zod";
 import { ApiAuthError, requireScope, type ApiPrincipal } from "@/server/api-keys/auth";
 import { tooMany, type Limiter } from "@/server/ratelimit";
@@ -153,7 +154,13 @@ const isWrite = (m: string) => m !== "GET";
 
 async function readBody(request: Request): Promise<unknown> {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) return undefined;
-  const text = await request.text();
+  let text: string;
+  try {
+    text = await readLimitedText(request, 12 * 1024 * 1024);
+  } catch (e) {
+    if (e instanceof BodyTooLarge) throw new HttpError(413, "Request body is too large");
+    throw e;
+  }
   if (!text.trim()) return undefined;
   if (text.length > 12 * 1024 * 1024) throw new HttpError(413, "Request body is too large");
   try {

@@ -1,5 +1,6 @@
 // Platform administration API (/api/admin/*). Every request must carry a valid access token of a user listed in
 // public.platform_admins; the work itself runs as the service role through SQL functions that also write the audit log.
+import { BodyTooLarge, readLimitedJson, readLimitedText } from "@/server/http/body";
 import { z } from "zod";
 import type { Identity } from "@/server/db/types";
 import { identityFromRequest } from "@/server/auth/http";
@@ -422,8 +423,13 @@ export async function handleAdmin(
 
     let body: Record<string, unknown> = {};
     if (method !== "GET") {
-      const text = await request.text();
-      if (text.length > 20_000) return json(413, { error: "Request body is too large" });
+      let text: string;
+      try {
+        text = await readLimitedText(request, 20_000);
+      } catch (e) {
+        if (e instanceof BodyTooLarge) return json(413, { error: "Request body is too large" });
+        throw e;
+      }
       try {
         body = text.trim() ? JSON.parse(text) : {};
       } catch {

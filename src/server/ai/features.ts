@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- rows come from the structural data client and are validated where they matter */
 // AI features beyond plain translation. The model only ever returns structured data; nothing it says is executed.
 // Anything that would change a translation is either applied by the caller as the signed-in user (so permissions and
 // review rules still hold) or gated by a score, an unchanged text and the absence of blocking QA findings.

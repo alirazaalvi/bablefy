@@ -1,5 +1,6 @@
 // POST /api/ai/run: one endpoint for the AI features other than bulk translation. Authenticated with the caller's
 // access token; permissions are checked per action, in the database, before any model call is made.
+import { readLimitedJson } from "@/server/http/body";
 import { z } from "zod";
 import { AiUnavailableError, BudgetExceededError, type AiDeps } from "@/server/ai/access";
 import {
@@ -126,7 +127,7 @@ export async function handleAiRun(request: Request, deps: AiRunDeps): Promise<Re
     const d = await deps.limiter.check(`ai:${caller.userId}`, 90, 60);
     if (!d.allowed) return tooMany(d.retryAfter);
   }
-  const parsed = body.safeParse(await request.json().catch(() => null));
+  const parsed = body.safeParse(await readLimitedJson(request, 128 * 1024).catch(() => null));
   if (!parsed.success)
     return Response.json(
       { error: "Invalid request", details: parsed.error.issues.map((i) => i.message) },
