@@ -4,7 +4,10 @@ export type ChatFormat = "slack" | "teams";
 
 const clean = (v: unknown, max = 200) =>
   String(v ?? "")
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .split("")
+    .map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? " " : c))
+    .join("")
+    .replace(/ {2,}/g, " ")
     .replace(/[<>&]/g, (c) => ({ "<": "‹", ">": "›", "&": "＆" })[c]!)
     .trim()
     .slice(0, max);
