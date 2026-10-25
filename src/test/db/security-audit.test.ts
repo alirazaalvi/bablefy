@@ -142,4 +142,30 @@ describe.skipIf(!hasDb)("schema security audit", () => {
     ]);
     expect(rows.map((r) => r.f).filter((f) => !reviewed.has(f))).toEqual([]);
   });
+
+  it("lists read policies on org-scoped tables that do not tie the row to the caller's membership", async () => {
+    const rows = await q<{ t: string; policy: string; qual: string }>(`
+      select c.relname as t, pol.polname as policy, pg_get_expr(pol.polqual, pol.polrelid) as qual
+      from pg_policy pol join pg_class c on c.oid = pol.polrelid join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and pol.polcmd in ('r', '*')
+        and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped)
+        and (pg_get_expr(pol.polqual, pol.polrelid) is null
+          or pg_get_expr(pol.polqual, pol.polrelid) !~ '(is_org_member|has_permission|has_org_role|my_org_ids|auth\\.uid)')
+      order by 1, 2`);
+    console.log("WEAK READ POLICIES:", JSON.stringify(rows));
+    expect(rows).toEqual([]);
+  });
+
+  it("lists write policies on org-scoped tables whose check does not constrain org_id to the caller's organizations", async () => {
+    const rows = await q<{ t: string; policy: string; chk: string | null; qual: string | null }>(`
+      select c.relname as t, pol.polname as policy,
+             pg_get_expr(pol.polwithcheck, pol.polrelid) as chk, pg_get_expr(pol.polqual, pol.polrelid) as qual
+      from pg_policy pol join pg_class c on c.oid = pol.polrelid join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and pol.polcmd in ('a', 'w', '*')
+        and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped)
+        and coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), pg_get_expr(pol.polqual, pol.polrelid), '') !~ '(is_org_member|has_permission|has_org_role|my_org_ids|auth\\.uid)'
+      order by 1, 2`);
+    console.log("WEAK WRITE POLICIES:", JSON.stringify(rows));
+    expect(rows).toEqual([]);
+  });
 });

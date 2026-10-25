@@ -57,6 +57,7 @@ const LIMITS: Record<string, [number, number]> = {
   "reset/confirm": [20, 3600],
   verify: [30, 3600],
   "resend-verification": [20, 3600],
+  password: [10, 600],
   "signin/mfa": [40, 600],
   "mfa/setup": [20, 3600],
   "mfa/enable": [30, 3600],
