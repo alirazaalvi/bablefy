@@ -670,10 +670,11 @@ export function ApiKeysSection() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>(["read"]);
+  const [expiry, setExpiry] = useState("");
   const [shown, setShown] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const create = useMutation({
-    mutationFn: () => api.createApiKey(orgId, name, scopes),
+    mutationFn: () => api.createApiKey(orgId, name, scopes, expiry ? Number(expiry) : null),
     onSuccess: async (r) => {
       setShown(r.key);
       setProblem(null);
@@ -689,12 +690,23 @@ export function ApiKeysSection() {
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const rotate = useMutation({
+    mutationFn: (id: string) => api.rotateApiKey(id, 24),
+    onSuccess: async (r) => {
+      setCreating(true);
+      setShown(r.key);
+      await refresh();
+      toast.success("New key issued. The old key keeps working for 24 hours.");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const canManage = hasPermission("org.manage");
   const close = () => {
     setCreating(false);
     setShown(null);
     setName("");
     setScopes(["read"]);
+    setExpiry("");
     setProblem(null);
   };
   if (!canManage) return null;
@@ -718,20 +730,38 @@ export function ApiKeysSection() {
           <Row
             key={k.id}
             title={k.name}
-            hint={`lk_${k.prefix}… · ${k.scopes.join(", ")} · last used ${relativeTime(k.last_used_at)}`}
+            hint={`lk_${k.prefix}… · ${k.scopes.join(", ")} · last used ${relativeTime(k.last_used_at)}${k.expires_at ? ` · expires ${new Date(k.expires_at).toLocaleDateString()}` : ""}`}
           >
-            {k.revoked_at ? (
-              <Pill>revoked</Pill>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={`Revoke ${k.name}`}
-                onClick={() => revoke.mutate(k.id)}
-              >
-                Revoke
-              </Button>
-            )}
+            {(() => {
+              const state = api.keyState(k);
+              if (state === "revoked") return <Pill>revoked</Pill>;
+              if (state === "expired") return <Pill>expired</Pill>;
+              return (
+                <div className="flex items-center gap-1">
+                  {state === "rotating" ? (
+                    <Pill>replaced · stops {relativeTime(k.revoked_at)}</Pill>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Rotate ${k.name}`}
+                      disabled={rotate.isPending}
+                      onClick={() => rotate.mutate(k.id)}
+                    >
+                      Rotate
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Revoke ${k.name}`}
+                    onClick={() => revoke.mutate(k.id)}
+                  >
+                    Revoke
+                  </Button>
+                </div>
+              );
+            })()}
           </Row>
         ))}
       </DataState>
@@ -782,6 +812,20 @@ export function ApiKeysSection() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ak-expiry">Expires</Label>
+                <select
+                  id="ak-expiry"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={expiry}
+                  onChange={(e) => setExpiry(e.target.value)}
+                >
+                  <option value="">Never</option>
+                  <option value="30">In 30 days</option>
+                  <option value="90">In 90 days</option>
+                  <option value="365">In 1 year</option>
+                </select>
               </div>
               <fieldset className="flex gap-4 text-sm">
                 {["read", "write"].map((s) => (

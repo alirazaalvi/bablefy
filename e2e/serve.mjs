@@ -163,6 +163,8 @@ const app = spawn(
       ...process.env,
       DATABASE_URL: databaseUrl,
       DATABASE_DRIVER: "pg",
+      RATE_LIMITS: "off", // the suite signs up dozens of accounts from one address
+
       JWT_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456789",
       LOVABLE_CRON_SECRET: "e2e-cron-secret",
       APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),

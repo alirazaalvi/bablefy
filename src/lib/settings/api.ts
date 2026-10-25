@@ -196,24 +196,48 @@ export interface ApiKeyRow {
   scopes: string[];
   last_used_at: string | null;
   revoked_at: string | null;
+  expires_at: string | null;
   created_at: string;
 }
 export const fetchApiKeys = async (orgId: string) =>
   (check(
     await supabase
       .from("api_keys")
-      .select("id, name, prefix, scopes, last_used_at, revoked_at, created_at")
+      .select("id, name, prefix, scopes, last_used_at, revoked_at, expires_at, created_at")
       .eq("org_id", orgId)
       .order("created_at", { ascending: false }),
   ) as ApiKeyRow[]) ?? [];
-export async function createApiKey(orgId: string, name: string, scopes: string[]) {
+export async function createApiKey(
+  orgId: string,
+  name: string,
+  scopes: string[],
+  expiresInDays: number | null = null,
+) {
   if (!name.trim()) throw new Error("Give the key a name.");
   if (scopes.length === 0) throw new Error("Choose at least one scope.");
-  return rpc<{ id: string; key: string; prefix: string }>("create_api_key", {
-    _org: orgId,
-    _name: name.trim(),
-    _scopes: scopes,
+  return rpc<{ id: string; key: string; prefix: string; expires_at: string | null }>(
+    "create_api_key",
+    {
+      _org: orgId,
+      _name: name.trim(),
+      _scopes: scopes,
+      ...(expiresInDays ? { _expires_in_days: expiresInDays } : {}),
+    },
+  );
+}
+/** Issues a replacement key (same name, scopes and expiry window); the old key works for `graceHours` more. */
+export const rotateApiKey = (id: string, graceHours = 24) =>
+  rpc<{ id: string; key: string; prefix: string; old_valid_until: string }>("rotate_api_key", {
+    _id: id,
+    _grace_hours: graceHours,
   });
+/** The state of a key as shown in the list: active, expiring soon, rotating out (revoke scheduled) or ended. */
+export function keyState(k: Pick<ApiKeyRow, "revoked_at" | "expires_at">, now = Date.now()) {
+  const revoked = k.revoked_at ? new Date(k.revoked_at).getTime() : null;
+  if (revoked !== null && revoked <= now) return "revoked" as const;
+  if (k.expires_at && new Date(k.expires_at).getTime() <= now) return "expired" as const;
+  if (revoked !== null) return "rotating" as const;
+  return "active" as const;
 }
 export const revokeApiKey = (id: string) => rpc("revoke_api_key", { _id: id });
 

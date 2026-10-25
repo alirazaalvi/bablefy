@@ -1,6 +1,7 @@
 import { AuthError, validatePasswordPolicy, type AuthService, type Tokens } from "./service";
 import { verifyJwt, type AccessClaims } from "./jwt";
 import type { Identity } from "@/server/db/types";
+import { clientIp, tooMany, type Limiter } from "@/server/ratelimit";
 
 export const REFRESH_COOKIE = "lk_refresh";
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
@@ -43,7 +44,19 @@ export async function identityFromRequest(
 export interface AuthHttpDeps {
   service: AuthService;
   secret: string | undefined;
+  limiter?: Limiter | undefined;
 }
+
+/** [requests, window seconds] per client address and endpoint; per-account lockout still applies on top for sign-in. */
+const LIMITS: Record<string, [number, number]> = {
+  signup: [10, 3600],
+  signin: [40, 600],
+  refresh: [300, 60],
+  reset: [5, 3600],
+  "reset/confirm": [20, 3600],
+  verify: [30, 3600],
+  "resend-verification": [20, 3600],
+};
 
 /**
  * /api/auth/*: access tokens travel in memory/`Authorization`; the refresh token lives only in an HttpOnly,
@@ -77,6 +90,11 @@ export async function handleAuth(
       } catch {
         return json(400, { error: "Request body must be a JSON object", code: "bad_request" });
       }
+    }
+    const rule = LIMITS[route];
+    if (rule && deps.limiter) {
+      const d = await deps.limiter.check(`auth:${route}:${clientIp(request)}`, rule[0], rule[1]);
+      if (!d.allowed) return tooMany(d.retryAfter);
     }
     const refreshToken = readCookie(request, REFRESH_COOKIE);
     const who = await identityFromRequest(request, deps.secret);

@@ -2,6 +2,7 @@
 // (ETag + Cache-Control) so a CDN or the app's HTTP cache absorbs almost all traffic.
 import type { ExportResult } from "@/server/import-export/files";
 import { ADAPTERS, type FileFormat } from "@/server/formats";
+import { clientIp, tooMany, type Limiter } from "@/server/ratelimit";
 
 export interface Distribution {
   id: string;
@@ -18,6 +19,7 @@ export interface Distribution {
 export interface OtaDeps {
   lookup(token: string): Promise<Distribution | null>;
   load(d: Distribution, locale: string, format: FileFormat): Promise<ExportResult>;
+  limiter?: Limiter | undefined;
 }
 
 const CORS = {
@@ -64,6 +66,15 @@ export async function handleOta(request: Request, path: string, deps: OtaDeps): 
   if (request.method !== "GET" && request.method !== "HEAD") return err(405, "Method not allowed");
   const [token, file, ...extra] = path.split("/").filter(Boolean);
   if (!token || !file || extra.length || !TOKEN.test(token)) return err(404, "Not found");
+  if (deps.limiter) {
+    // Cached responses are cheap, but a cold request reads the database: bound both abusive addresses and hot tokens.
+    const [ip, tok] = await Promise.all([
+      deps.limiter.check(`ota-ip:${clientIp(request)}`, 600, 60),
+      deps.limiter.check(`ota-token:${token.slice(0, 16)}`, 6000, 60),
+    ]);
+    const blocked = [ip, tok].find((r) => !r.allowed);
+    if (blocked) return tooMany(blocked.retryAfter, CORS);
+  }
   const d = await deps.lookup(token);
   if (!d) return err(404, "Not found");
   if (file === "manifest.json")

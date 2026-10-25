@@ -2,6 +2,7 @@
 // access token (permissions are enforced in SQL under that user) or an `lk_` API key (org-scoped, read/write scopes).
 import { z } from "zod";
 import { ApiAuthError, requireScope, type ApiPrincipal } from "@/server/api-keys/auth";
+import { tooMany, type Limiter } from "@/server/ratelimit";
 
 type DbResult = { data: unknown; error: { message: string; code?: string } | null };
 // The query builder is deliberately loose: routes only use the chainable supabase-js surface.
@@ -21,6 +22,8 @@ export interface RestDeps {
   /** Verifies a Supabase access token and returns a client acting as that user, or null. */
   verifyUser(token: string): Promise<{ userId: string; db: Db } | null>;
   authenticateKey(request: Request): Promise<ApiPrincipal>;
+  /** Per-key / per-user request limiter (600 requests a minute); omitted in tests. */
+  limiter?: Limiter | undefined;
   /** When set, requests without an API key act as this user (authentication is disabled). */
   defaultUser?: () => { userId: string; db: Db };
 }
@@ -223,6 +226,12 @@ export async function handleRest(
       orgId = actor.principal.orgId;
     } else if (orgId && !z.string().uuid().safeParse(orgId).success) {
       throw new HttpError(400, "Invalid organization id");
+    }
+
+    if (deps.limiter) {
+      const who = actor.kind === "key" ? `key:${actor.principal.keyId}` : `user:${actor.userId}`;
+      const d = await deps.limiter.check(`rest:${who}`, 600, 60);
+      if (!d.allowed) return tooMany(d.retryAfter);
     }
 
     let body = await readBody(request);

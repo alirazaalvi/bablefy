@@ -7,7 +7,9 @@ async function handle({ request, params }: { request: Request; params: { _splat?
     import("@/integrations/supabase/client.server"),
     import("@/server/import-export/files"),
   ]);
+  const { getLimiter } = await import("@/server/ratelimit/instance");
   return handleOta(request, params._splat ?? "", {
+    limiter: getLimiter(),
     lookup: async (token) => {
       const { data, error } = await supabaseAdmin.rpc(
         "distribution_by_token" as never,

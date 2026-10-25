@@ -22,6 +22,7 @@ async function handle({ request, params }: { request: Request; params: { _splat?
   ]);
   return handleRest(request, `/${params._splat ?? ""}`, routes, {
     admin: supabaseAdmin as never,
+    limiter: (await import("@/server/ratelimit/instance")).getLimiter(),
     authenticateKey: (req) => authenticateApiKey(req, supabaseAdmin as never),
     verifyUser: async () => {
       const who = await identityFromRequest(request, jwtSecret());

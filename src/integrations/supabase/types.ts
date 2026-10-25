@@ -10,6 +10,7 @@ export type Database = {
         Row: {
           created_at: string;
           created_by: string | null;
+          expires_at: string | null;
           id: string;
           key_hash: string;
           last_used_at: string | null;
@@ -23,6 +24,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           created_by?: string | null;
+          expires_at?: string | null;
           id?: string;
           key_hash: string;
           last_used_at?: string | null;
@@ -35,6 +37,7 @@ export type Database = {
         Update: {
           created_at?: string;
           created_by?: string | null;
+          expires_at?: string | null;
           id?: string;
           key_hash?: string;
           last_used_at?: string | null;
@@ -1043,6 +1046,25 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      rate_limits: {
+        Row: {
+          bucket: string;
+          hits: number;
+          window_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bucket: string;
+          hits?: number;
+          window_start?: string;
+        };
+        Update: {
+          bucket?: string;
+          hits?: number;
+          window_start?: string;
+        };
+        Relationships: [];
       };
       repo_sync_configs: {
         Row: {
@@ -2139,7 +2161,10 @@ export type Database = {
         Args: { _error: string; _http: number; _id: string };
         Returns: undefined;
       };
-      create_api_key: { Args: { _name: string; _org: string; _scopes: string[] }; Returns: Json };
+      create_api_key: {
+        Args: { _expires_in_days?: number; _name: string; _org: string; _scopes: string[] };
+        Returns: Json;
+      };
       create_distribution: {
         Args: {
           _env: Database["public"]["Enums"]["environment"];
@@ -2436,12 +2461,40 @@ export type Database = {
           severity: string;
         }[];
       };
+      rate_limit_hit: {
+        Args: { _bucket: string; _limit: number; _window_seconds: number };
+        Returns: {
+          allowed: boolean;
+          remaining: number;
+          retry_after: number;
+        }[];
+      };
       record_mt_usage: {
         Args: { _chars: number; _org: string; _project: string; _run: string; _source: string };
         Returns: number;
       };
       remove_member: { Args: { _org: string; _user: string }; Returns: undefined };
       remove_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
+      report_cost_estimate: {
+        Args: {
+          _env?: Database["public"]["Enums"]["environment"];
+          _org: string;
+          _project?: string;
+          _rate_review?: number;
+          _rate_translate?: number;
+        };
+        Returns: Json;
+      };
+      report_summary: {
+        Args: {
+          _env?: Database["public"]["Enums"]["environment"];
+          _from?: string;
+          _org: string;
+          _project?: string;
+          _to?: string;
+        };
+        Returns: Json;
+      };
       require_permission: { Args: { _org: string; _perm: string }; Returns: undefined };
       resend_invitation: { Args: { _id: string }; Returns: Json };
       resolve_provider: { Args: { _org: string }; Returns: Json };
@@ -2504,6 +2557,7 @@ export type Database = {
       revoke_api_key: { Args: { _id: string }; Returns: undefined };
       revoke_distribution: { Args: { _id: string }; Returns: undefined };
       revoke_invitation: { Args: { _id: string }; Returns: undefined };
+      rotate_api_key: { Args: { _grace_hours?: number; _id: string }; Returns: Json };
       safe_uuid: { Args: { _t: string }; Returns: string };
       save_translation: {
         Args: {

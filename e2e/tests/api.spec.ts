@@ -91,4 +91,43 @@ test.describe("REST API", () => {
     await page.goto("/projects");
     await expect(page.getByRole("link", { name: /rest-made/ })).toBeVisible();
   });
+
+  test("creates a key that expires, rotates it without downtime and revokes the old one", async ({
+    page,
+    request,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Rotate Co");
+    await createProject(page, "rot-project", "es");
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Create API key" }).click();
+    await page.getByRole("dialog").getByRole("textbox", { name: /name/i }).fill("deploy");
+    await page.getByLabel("Expires").selectOption("90");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Create/ })
+      .last()
+      .click();
+    const reveal = page.getByRole("dialog", { name: "Copy your API key" });
+    const oldKey = await reveal.getByRole("textbox", { name: "API key" }).inputValue();
+    await reveal.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText(/expires \d/)).toBeVisible();
+    const projects = (key: string) =>
+      request.get("/api/public/v1/projects", { headers: { authorization: `Bearer ${key}` } });
+    expect((await projects(oldKey)).status()).toBe(200);
+
+    await page.getByRole("button", { name: "Rotate deploy" }).click();
+    const rotated = page.getByRole("dialog", { name: "Copy your API key" });
+    const newKey = await rotated.getByRole("textbox", { name: "API key" }).inputValue();
+    expect(newKey).not.toBe(oldKey);
+    await rotated.getByRole("button", { name: "Close" }).click();
+    // Both keys work during the 24 hour overlap, so a deployment can switch over without downtime.
+    expect((await projects(newKey)).status()).toBe(200);
+    expect((await projects(oldKey)).status()).toBe(200);
+    await expect(page.getByText(/replaced · stops/)).toBeVisible();
+
+    // The list shows the newest key first; revoke the old (replaced) one right away.
+    await page.getByRole("button", { name: "Revoke deploy" }).last().click();
+    expect((await projects(newKey)).status()).toBe(200);
+    await expect.poll(async () => (await projects(oldKey)).status()).toBe(401);
+  });
 });
