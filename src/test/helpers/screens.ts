@@ -24,4 +24,16 @@ export const SCREENS = [
     heading: "Team & RBAC",
   },
   { name: "Settings", load: () => import("@/routes/_authenticated/settings"), heading: "Settings" },
+  { name: "Tasks", load: () => import("@/routes/_authenticated/tasks.index"), heading: "Tasks" },
+  { name: "Activity", load: () => import("@/routes/_authenticated/activity"), heading: "Activity" },
+  {
+    name: "Review queue",
+    load: () => import("@/routes/_authenticated/review"),
+    heading: "Review queue",
+  },
+  {
+    name: "Assistant",
+    load: () => import("@/routes/_authenticated/assistant"),
+    heading: "Assistant",
+  },
 ] as const;

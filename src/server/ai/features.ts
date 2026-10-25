@@ -13,6 +13,7 @@ import {
 import { likeEscape, pluralDirective, styleGuideFor } from "@/server/ai/context";
 import { icuProblems } from "@/server/ai/icu";
 import { completeJson, DATA_RULE, untrusted, type Llm } from "@/server/ai/llm";
+import { QuotaExceededError } from "@/server/ai/translate";
 import { missingPlaceholders } from "@/server/ai/placeholders";
 import { glossaryPromptBlock, type MatchedTerm } from "@/lib/glossary/terms";
 
@@ -176,9 +177,9 @@ export async function reviewTranslations(
     ).map((k) => [k.id, k]),
   );
   const out: ReviewResult[] = [];
-  for (const t of rows) {
+  const reviewOne = async (t: (typeof rows)[number]): Promise<ReviewResult | null> => {
     const key = keys.get(t.key_id);
-    if (!key || t.value === "") continue;
+    if (!key || t.value === "") return null;
     const project = await loadProject(admin, t.project_id);
     const [terms, guide] = await Promise.all([
       glossaryFor(admin, t.project_id, t.locale, key.source_text),
@@ -249,7 +250,7 @@ export async function reviewTranslations(
         autoApproved = ok.data === true;
       }
     }
-    out.push({
+    return {
       translationId: t.id,
       score,
       accuracy: r.accuracy,
@@ -259,7 +260,23 @@ export async function reviewTranslations(
       issues,
       summary: r.summary,
       autoApproved,
-    });
+    };
+  };
+  for (const t of rows) {
+    try {
+      const r = await reviewOne(t);
+      if (r) out.push(r);
+    } catch (e) {
+      // A person asking for a review sees the error. The autopilot must not let one bad item stall the rest: it notes
+      // the failure (so the item is skipped for a while) and moves on, unless the plan or budget is what ran out.
+      if (deps.userId !== null || e instanceof QuotaExceededError) throw e;
+      await admin.rpc("ai_note_failure", {
+        _translation: t.id,
+        _kind: "review",
+        _value: t.value,
+        _error: e instanceof Error ? e.message.slice(0, 300) : "review failed",
+      });
+    }
   }
   return out;
 }
@@ -581,6 +598,7 @@ const rewriteSchema = z.object({
 
 export interface AssistantMatch {
   translationId: string;
+  version: number;
   keyId: string;
   key: string;
   locale: string;
@@ -727,7 +745,7 @@ export async function askAssistant(
   }
   let q = admin
     .from("translations")
-    .select("id, key_id, locale, value, status")
+    .select("id, key_id, locale, value, status, version")
     .eq("project_id", project.id)
     .neq("locale", project.source_locale);
   if (s.status) q = q.eq("status", s.status);
@@ -741,6 +759,7 @@ export async function askAssistant(
     locale: string;
     value: string;
     status: string;
+    version: number;
   }[];
   const truncated = rows.length > SEARCH_LIMIT;
   const page = rows.slice(0, SEARCH_LIMIT);
@@ -760,6 +779,7 @@ export async function askAssistant(
       ? [
           {
             translationId: r.id,
+            version: r.version,
             keyId: r.key_id,
             key: k.name,
             locale: r.locale,

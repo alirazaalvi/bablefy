@@ -1097,4 +1097,92 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     expect(calls).toEqual([`ai:${s.owner}`]);
     expect(s.prompts).toHaveLength(0);
   });
+
+  it("keeps the autopilot moving past strings that always fail, retrying them only after a day", async () => {
+    const s = await setup();
+    await s.o.q(
+      "insert into public.project_ai_settings(project_id, org_id, auto_translate, auto_review) values ($1,$2,true,true)",
+      [s.project, s.org],
+    );
+    const base = s.deps(null, (_s, u) => {
+      if (u.includes("Inicio")) throw new Error("provider rejected this text");
+      return review("x")();
+    });
+    const rt = {
+      admin: base.admin,
+      decrypt: base.decrypt,
+      platformKey: "k",
+      makeLlm: base.makeLlm,
+      translator: {
+        translate: async (a: { text: string }) => {
+          if (a.text === "Home") throw new Error("boom");
+          return a.text === "Post" ? "Inicio" : `ES(${a.text})`;
+        },
+      },
+    };
+    const first = await runAutopilot(rt);
+    expect(first).toMatchObject({ projects: 1, translated: 6, failed: 2 });
+    const attempts = async (kind: string) =>
+      (
+        await db.admin.q<{ n: number; a: number }>(
+          "select count(*)::int as n, coalesce(max(attempts),0)::int as a from public.ai_attempts where kind = $1",
+          [kind],
+        )
+      )[0]!;
+    expect(await attempts("translate")).toEqual({ n: 2, a: 1 });
+    // The next run reviews what was translated; the review of "Inicio" fails but everything else is scored.
+    const second = await runAutopilot(rt);
+    expect(second.reviewed).toBeGreaterThan(0);
+    const scored = await db.admin.q<{ n: number }>(
+      "select count(*)::int as n from public.translation_reviews where project_id = $1",
+      [s.project],
+    );
+    expect(scored[0]!.n).toBe(second.reviewed);
+    expect((await attempts("review")).n).toBeGreaterThanOrEqual(1);
+    await runAutopilot(rt);
+    await runAutopilot(rt);
+    expect((await attempts("translate")).a).toBe(3);
+    // Past three failures nothing is offered again for those items today...
+    const left = (
+      await (
+        await db.service()
+      ).q<{ w: { translate: unknown[]; review: unknown[] }[] }>(
+        "select public.ai_autopilot_work() as w",
+      )
+    )[0]!.w;
+    expect(left.flatMap((x) => x.translate)).toEqual([]);
+    expect(left.flatMap((x) => x.review)).toEqual([]);
+    // ...and are offered again after a day, or immediately if the text changes.
+    await db.admin.q("update public.ai_attempts set updated_at = now() - interval '25 hours'");
+    const retry = (
+      await (
+        await db.service()
+      ).q<{ w: { translate: unknown[] }[] }>("select public.ai_autopilot_work() as w")
+    )[0]!.w;
+    expect(retry.flatMap((x) => x.translate)).toHaveLength(2);
+  });
+
+  it("backs off for about an hour when the weekly digest fails instead of retrying every minute", async () => {
+    const s = await setup();
+    await s.o.q(
+      "select public.create_webhook($1,'https://hooks.slack.com/services/x',array['digest.weekly'],'slack')",
+      [s.org],
+    );
+    const failing = s.deps(null, () => {
+      throw new Error("provider down");
+    });
+    const rt = {
+      admin: failing.admin,
+      decrypt: failing.decrypt,
+      platformKey: "k",
+      makeLlm: failing.makeLlm,
+    };
+    expect(await runDigest(rt)).toEqual({ orgs: 1, sent: 0, failed: 1 });
+    expect(await runDigest(rt)).toEqual({ orgs: 0, sent: 0, failed: 0 });
+    await db.admin.q(
+      "update public.ai_digests set sent_at = now() - interval '6 days 2 hours' where org_id = $1",
+      [s.org],
+    );
+    expect(await runDigest(rt)).toEqual({ orgs: 1, sent: 0, failed: 1 });
+  });
 });

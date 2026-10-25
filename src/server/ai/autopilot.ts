@@ -9,7 +9,7 @@ interface Work {
   project_id: string;
   org_id: string;
   auto_approve_min: number | null;
-  translate: { keyId: string; locale: string }[];
+  translate: { keyId: string; locale: string; id: string }[];
   review: string[];
 }
 export interface AutopilotSummary {
@@ -49,10 +49,19 @@ export async function runAutopilot(
           {
             projectId: w.project_id,
             environment: "production",
-            items: w.translate,
+            items: w.translate.map(({ keyId, locale }) => ({ keyId, locale })),
             overwrite: false,
           },
         );
+        // Items that errored are noted so a permanently failing string cannot block the ones behind it.
+        for (const [i, item] of r.entries())
+          if (item.status === "error")
+            await deps.admin.rpc("ai_note_failure", {
+              _translation: w.translate[i]!.id,
+              _kind: "translate",
+              _value: "",
+              _error: item.error ?? "translation failed",
+            });
         out.translated += r.filter((x) => x.status === "ai" || x.status === "draft").length;
         out.failed += r.filter((x) => x.status === "error").length;
       }

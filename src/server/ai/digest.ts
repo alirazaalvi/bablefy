@@ -38,6 +38,7 @@ export async function runDigest(
       out.sent++;
     } catch (e) {
       out.failed++;
+      await deps.admin.rpc("ai_digest_defer", { _org: w.org_id });
       console.error("[ai/digest]", w.org_id, e instanceof Error ? e.message : e);
     }
   }

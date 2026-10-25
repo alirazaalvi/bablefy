@@ -78,7 +78,7 @@ function Assistant() {
       const failed: string[] = [];
       for (const p of chosen) {
         try {
-          await saveTranslation(p.keyId, p.locale, p.after, null, false);
+          await saveTranslation(p.keyId, p.locale, p.after, p.version, false);
           ok++;
         } catch (e) {
           failed.push(`${p.key} (${p.locale}): ${errorMessage(e)}`);

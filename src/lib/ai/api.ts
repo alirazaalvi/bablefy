@@ -75,6 +75,7 @@ export const extractGlossary = (projectId: string) =>
 
 export interface AssistantMatch {
   translationId: string;
+  version: number;
   keyId: string;
   key: string;
   locale: string;
@@ -289,18 +290,28 @@ export async function saveStyleGuide(
   instructions: string,
 ) {
   const text = instructions.trim();
-  const del = supabase.from("style_guides").delete().eq("project_id", projectId);
+  if (text.length > 2000) throw new Error("A style guide is limited to 2000 characters.");
+  const find = supabase.from("style_guides").select("id").eq("project_id", projectId);
+  const { data: existing, error: findError } = await (
+    locale === null ? find.is("locale", null) : find.eq("locale", locale)
+  ).maybeSingle();
+  if (findError) throw new Error(errorMessage(findError));
+  const id = (existing as { id: string } | null)?.id;
   if (!text) {
-    const { error } = await (locale === null ? del.is("locale", null) : del.eq("locale", locale));
+    if (!id) return;
+    const { error } = await supabase.from("style_guides").delete().eq("id", id);
     if (error) throw new Error(errorMessage(error));
     return;
   }
-  if (text.length > 2000) throw new Error("A style guide is limited to 2000 characters.");
-  const del2 = supabase.from("style_guides").delete().eq("project_id", projectId);
-  await (locale === null ? del2.is("locale", null) : del2.eq("locale", locale));
-  const { error } = await supabase
-    .from("style_guides")
-    .insert({ org_id: orgId, project_id: projectId, locale, instructions: text });
+  // Update in place when a guide exists so a failed write can never leave the language without one.
+  const { error } = id
+    ? await supabase
+        .from("style_guides")
+        .update({ instructions: text, updated_at: new Date().toISOString() })
+        .eq("id", id)
+    : await supabase
+        .from("style_guides")
+        .insert({ org_id: orgId, project_id: projectId, locale, instructions: text });
   if (error) throw new Error(errorMessage(error));
 }
 
