@@ -3,6 +3,7 @@
 export const CRON_ENDPOINTS = [
   "/api/public/jobs/repo_sync",
   "/api/public/jobs/workflow_run",
+  "/api/public/jobs/ai_autopilot",
   "/api/public/webhooks/deliver",
   "/api/public/hooks/schedule",
 ] as const;

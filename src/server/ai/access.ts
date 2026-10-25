@@ -1,0 +1,132 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the data client is used structurally; rows are validated where they matter */
+// Resolves which model an organization's AI features run on and meters platform usage like translation does.
+import { LlmError, type Llm, type LlmConfig } from "@/server/ai/llm";
+import { ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
+
+export type Db = {
+  from(table: string): any;
+  rpc(
+    name: string,
+    args: Record<string, unknown>,
+  ): PromiseLike<{ data: any; error: { message: string } | null }>;
+};
+
+export interface AiDeps {
+  admin: Db;
+  /** Null for the autopilot, which acts as the system. */
+  userId: string | null;
+  can: (orgId: string, permission: string) => Promise<boolean>;
+  decrypt: (ciphertext: string) => Promise<string>;
+  platformKey?: string | undefined;
+  makeLlm: (cfg: LlmConfig) => Llm;
+}
+
+export class AiUnavailableError extends Error {}
+
+const credits = (chars: number) => Math.ceil(chars / 1000);
+
+export async function requirePermission(
+  deps: AiDeps,
+  orgId: string,
+  permission: string,
+  what: string,
+) {
+  if (!(await deps.can(orgId, permission)))
+    throw new ForbiddenError(`You do not have permission to ${what}.`);
+}
+
+export async function requireMember(deps: AiDeps, orgId: string) {
+  const { data } = await deps.admin
+    .from("organization_members")
+    .select("user_id")
+    .eq("org_id", orgId)
+    .eq("user_id", deps.userId)
+    .maybeSingle();
+  if (!data) throw new ForbiddenError("You are not a member of this organization.");
+}
+
+export interface OpenedLlm {
+  llm: Llm;
+  model: string;
+  source: "platform" | "organization";
+}
+
+/**
+ * The model for an organization: its own Anthropic/OpenAI key when it has one, otherwise the platform key. Every call is
+ * checked against the plan's credit quota first and recorded afterwards when the platform key paid for it.
+ */
+export async function openLlm(
+  deps: AiDeps,
+  orgId: string,
+  projectId: string | null = null,
+): Promise<OpenedLlm> {
+  const prov = (await deps.admin.rpc("resolve_provider", { _org: orgId })).data as {
+    source: "platform" | "organization";
+    provider: string;
+    model: string;
+  } | null;
+  let cfg: LlmConfig | null = null;
+  let source: "platform" | "organization" = "platform";
+  if (
+    prov?.source === "organization" &&
+    (prov.provider === "anthropic" || prov.provider === "openai")
+  ) {
+    const { data } = await deps.admin
+      .from("provider_configs")
+      .select("secret_ciphertext")
+      .eq("org_id", orgId)
+      .eq("provider", prov.provider)
+      .maybeSingle();
+    if (!data?.secret_ciphertext)
+      throw new AiUnavailableError(
+        "The organization's provider key is missing; re-enter it in Settings.",
+      );
+    cfg = {
+      provider: prov.provider,
+      apiKey: await deps.decrypt(data.secret_ciphertext),
+      model: prov.model,
+    };
+    source = "organization";
+  } else if (deps.platformKey) {
+    cfg = {
+      provider: "anthropic",
+      apiKey: deps.platformKey,
+      model: prov?.model || "claude-sonnet-5-5",
+    };
+  }
+  if (!cfg)
+    throw new AiUnavailableError(
+      "AI features need an Anthropic or OpenAI key (Settings → Machine translation) or the platform key.",
+    );
+  const inner = deps.makeLlm(cfg);
+  const metered: Llm = {
+    async complete(r) {
+      const inChars = r.system.length + r.user.length;
+      if (source === "platform") {
+        const q = await deps.admin.rpc("assert_quota", {
+          _org: orgId,
+          _needed: credits(inChars + 2000),
+          _source: "platform",
+        });
+        if (q.error) throw new QuotaExceededError(q.error.message);
+      }
+      let out: string;
+      try {
+        out = await inner.complete(r);
+      } catch (e) {
+        if (e instanceof LlmError) throw e;
+        throw new LlmError("The AI provider could not be reached");
+      }
+      if (source === "platform")
+        await deps.admin.rpc("record_mt_usage", {
+          _org: orgId,
+          _project: projectId,
+          _chars: inChars + out.length,
+          _source: "platform",
+          _run: null,
+        });
+      return out;
+    },
+  };
+  return { llm: metered, model: cfg.model, source };
+}

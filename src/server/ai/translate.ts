@@ -2,6 +2,8 @@
 // placeholders validated (one retry), results stored as `ai` or `draft`, credits charged only for successes.
 import { glossaryPromptBlock, type MatchedTerm } from "@/lib/glossary/terms";
 import { missingPlaceholders } from "@/server/ai/placeholders";
+import { icuProblems } from "@/server/ai/icu";
+import { translationContext } from "@/server/ai/context";
 import type { ProviderId, Translator } from "@/server/ai/providers";
 
 export interface TranslateItem {
@@ -41,7 +43,7 @@ export interface Admin {
 
 export interface TranslateDeps {
   admin: Admin;
-  userId: string;
+  userId: string | null;
   /** Checks a permission for the calling user in the project's organization. */
   can: (orgId: string, permission: string) => Promise<boolean>;
   translator: Translator;
@@ -224,11 +226,23 @@ export async function translateItems(
         glossaryBlock: glossaryPromptBlock(terms),
         context: key.context,
         maxLength: key.max_length,
+        contextBlock:
+          providerId === "anthropic" || providerId === "openai"
+            ? await translationContext(admin as never, {
+                orgId: project.org_id,
+                projectId: req.projectId,
+                sourceLocale: project.source_locale,
+                locale: item.locale,
+                key,
+              })
+            : "",
       };
+      const problems = (text: string) =>
+        missingPlaceholders(key.source_text, text).length > 0 ||
+        icuProblems(key.source_text, text, item.locale).length > 0;
       let out = await deps.translator.translate(args);
-      if (missingPlaceholders(key.source_text, out).length)
-        out = await deps.translator.translate(args);
-      const lost = missingPlaceholders(key.source_text, out).length > 0 || out === "";
+      if (problems(out)) out = await deps.translator.translate(args);
+      const lost = problems(out) || out === "";
       const s = await store(item, out, lost ? "draft" : "ai", lost);
       if (s.error) throw new Error(s.error.message);
       if (prov.source === "platform")

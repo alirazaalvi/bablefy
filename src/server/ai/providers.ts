@@ -11,6 +11,8 @@ export interface TranslateArgs {
   glossaryBlock: string;
   context: string;
   maxLength: number | null;
+  /** Style guide, nearby strings, memory matches and plural rules; only chat models use it. */
+  contextBlock?: string;
 }
 export interface Translator {
   translate(a: TranslateArgs): Promise<string>;
@@ -28,7 +30,7 @@ export class ProviderCallError extends Error {
 export function buildSystemPrompt(
   a: Pick<
     TranslateArgs,
-    "sourceLocale" | "targetLocale" | "glossaryBlock" | "context" | "maxLength"
+    "sourceLocale" | "targetLocale" | "glossaryBlock" | "context" | "maxLength" | "contextBlock"
   >,
 ): string {
   return [
@@ -37,6 +39,7 @@ export function buildSystemPrompt(
     a.maxLength ? `The translation must be at most ${a.maxLength} characters.` : "",
     a.context ? `Context: ${a.context}` : "",
     a.glossaryBlock,
+    a.contextBlock ?? "",
   ]
     .filter(Boolean)
     .join("\n");

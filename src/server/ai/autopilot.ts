@@ -1,0 +1,73 @@
+// Scheduled automation: translate new strings and review fresh AI translations for projects that switched it on,
+// then approve the ones that clear the project's score threshold. Bounded per run; failures only skip a project.
+import type { AiDeps } from "@/server/ai/access";
+import { reviewTranslations } from "@/server/ai/features";
+import { translateItems } from "@/server/ai/translate";
+import type { Translator } from "@/server/ai/providers";
+
+interface Work {
+  project_id: string;
+  org_id: string;
+  auto_approve_min: number | null;
+  translate: { keyId: string; locale: string }[];
+  review: string[];
+}
+export interface AutopilotSummary {
+  projects: number;
+  translated: number;
+  reviewed: number;
+  autoApproved: number;
+  failed: number;
+}
+
+export async function runAutopilot(
+  deps: Omit<AiDeps, "userId" | "can"> & { translator: Translator },
+): Promise<AutopilotSummary> {
+  const sys: AiDeps = { ...deps, userId: null, can: async () => true };
+  const out: AutopilotSummary = {
+    projects: 0,
+    translated: 0,
+    reviewed: 0,
+    autoApproved: 0,
+    failed: 0,
+  };
+  const { data, error } = await deps.admin.rpc("ai_autopilot_work", {});
+  if (error) throw new Error(error.message);
+  for (const w of (data ?? []) as Work[]) {
+    out.projects++;
+    try {
+      if (w.translate.length) {
+        const r = await translateItems(
+          {
+            admin: deps.admin as never,
+            userId: null,
+            can: async () => true,
+            translator: deps.translator,
+            decrypt: deps.decrypt,
+            platformKey: deps.platformKey,
+          },
+          {
+            projectId: w.project_id,
+            environment: "production",
+            items: w.translate,
+            overwrite: false,
+          },
+        );
+        out.translated += r.filter((x) => x.status === "ai" || x.status === "draft").length;
+        out.failed += r.filter((x) => x.status === "error").length;
+      }
+      if (w.review.length) {
+        const r = await reviewTranslations(sys, {
+          translationIds: w.review,
+          autoApprove: w.auto_approve_min !== null,
+        });
+        out.reviewed += r.length;
+        out.autoApproved += r.filter((x) => x.autoApproved).length;
+      }
+    } catch (e) {
+      out.failed++;
+      console.error("[ai/autopilot]", w.project_id, e instanceof Error ? e.message : e);
+    }
+  }
+  return out;
+}

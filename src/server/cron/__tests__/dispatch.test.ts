@@ -30,7 +30,7 @@ describe("runScheduled", () => {
       },
     };
     const out = await runScheduled({ LOVABLE_CRON_SECRET: "x", SELF });
-    expect(out.map((o) => o.status)).toEqual([0, 200, 500, 200]);
+    expect(out.map((o) => o.status)).toEqual([0, 200, 200, 500, 200]);
     spy.mockRestore();
   });
 

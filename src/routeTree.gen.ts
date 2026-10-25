@@ -38,11 +38,13 @@ import { Route as AdminTenantsOrgIdRouteImport } from './routes/admin.tenants.$o
 import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
 import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
+import { Route as ApiAiRunRouteImport } from './routes/api/ai/run'
 import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
 import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
+import { Route as ApiPublicJobsAi_autopilotRouteImport } from './routes/api/public/jobs.ai_autopilot'
 import { Route as ApiPublicOtaSplatRouteImport } from './routes/api/public/ota.$'
 import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1/$'
 import { Route as ApiPublicWebhooksDeliverRouteImport } from './routes/api/public/webhooks.deliver'
@@ -194,6 +196,11 @@ const ApiAdminSplatRoute = ApiAdminSplatRouteImport.update({
   path: '/api/admin/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiRunRoute = ApiAiRunRouteImport.update({
+  id: '/api/ai/run',
+  path: '/api/ai/run',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAiTranslateRoute = ApiAiTranslateRouteImport.update({
   id: '/api/ai/translate',
   path: '/api/ai/translate',
@@ -219,6 +226,12 @@ const ApiPublicJobsKindRoute = ApiPublicJobsKindRouteImport.update({
   path: '/api/public/jobs/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsAi_autopilotRoute =
+  ApiPublicJobsAi_autopilotRouteImport.update({
+    id: '/api/public/jobs/ai_autopilot',
+    path: '/api/public/jobs/ai_autopilot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicOtaSplatRoute = ApiPublicOtaSplatRouteImport.update({
   id: '/api/public/ota/$',
   path: '/api/public/ota/$',
@@ -268,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
@@ -276,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/jobs/ai_autopilot': typeof ApiPublicJobsAi_autopilotRoute
   '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
@@ -306,6 +321,7 @@ export interface FileRoutesByTo {
   '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
@@ -314,6 +330,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/jobs/ai_autopilot': typeof ApiPublicJobsAi_autopilotRoute
   '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
@@ -347,6 +364,7 @@ export interface FileRoutesById {
   '/admin/tenants/$orgId': typeof AdminTenantsOrgIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
@@ -355,6 +373,7 @@ export interface FileRoutesById {
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
+  '/api/public/jobs/ai_autopilot': typeof ApiPublicJobsAi_autopilotRoute
   '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
   '/api/public/webhooks/deliver': typeof ApiPublicWebhooksDeliverRoute
@@ -388,6 +407,7 @@ export interface FileRouteTypes {
     | '/admin/tenants/$orgId'
     | '/admin/users/$userId'
     | '/api/admin/$'
+    | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
     | '/tasks/'
@@ -396,6 +416,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
+    | '/api/public/jobs/ai_autopilot'
     | '/api/public/ota/$'
     | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
@@ -426,6 +447,7 @@ export interface FileRouteTypes {
     | '/admin/tenants/$orgId'
     | '/admin/users/$userId'
     | '/api/admin/$'
+    | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
     | '/tasks'
@@ -434,6 +456,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
+    | '/api/public/jobs/ai_autopilot'
     | '/api/public/ota/$'
     | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
@@ -466,6 +489,7 @@ export interface FileRouteTypes {
     | '/admin/tenants/$orgId'
     | '/admin/users/$userId'
     | '/api/admin/$'
+    | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
     | '/_authenticated/tasks/'
@@ -474,6 +498,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
+    | '/api/public/jobs/ai_autopilot'
     | '/api/public/ota/$'
     | '/api/public/v1/$'
     | '/api/public/webhooks/deliver'
@@ -489,11 +514,13 @@ export interface RootRouteChildren {
   VerifyEmailRoute: typeof VerifyEmailRoute
   ApiDbRoute: typeof ApiDbRoute
   ApiAdminSplatRoute: typeof ApiAdminSplatRoute
+  ApiAiRunRoute: typeof ApiAiRunRoute
   ApiAiTranslateRoute: typeof ApiAiTranslateRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
+  ApiPublicJobsAi_autopilotRoute: typeof ApiPublicJobsAi_autopilotRoute
   ApiPublicOtaSplatRoute: typeof ApiPublicOtaSplatRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
   ApiPublicWebhooksDeliverRoute: typeof ApiPublicWebhooksDeliverRoute
@@ -705,6 +732,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ai/run': {
+      id: '/api/ai/run'
+      path: '/api/ai/run'
+      fullPath: '/api/ai/run'
+      preLoaderRoute: typeof ApiAiRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ai/translate': {
       id: '/api/ai/translate'
       path: '/api/ai/translate'
@@ -738,6 +772,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/jobs/$kind'
       fullPath: '/api/public/jobs/$kind'
       preLoaderRoute: typeof ApiPublicJobsKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/ai_autopilot': {
+      id: '/api/public/jobs/ai_autopilot'
+      path: '/api/public/jobs/ai_autopilot'
+      fullPath: '/api/public/jobs/ai_autopilot'
+      preLoaderRoute: typeof ApiPublicJobsAi_autopilotRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/ota/$': {
@@ -839,11 +880,13 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyEmailRoute: VerifyEmailRoute,
   ApiDbRoute: ApiDbRoute,
   ApiAdminSplatRoute: ApiAdminSplatRoute,
+  ApiAiRunRoute: ApiAiRunRoute,
   ApiAiTranslateRoute: ApiAiTranslateRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,
+  ApiPublicJobsAi_autopilotRoute: ApiPublicJobsAi_autopilotRoute,
   ApiPublicOtaSplatRoute: ApiPublicOtaSplatRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
   ApiPublicWebhooksDeliverRoute: ApiPublicWebhooksDeliverRoute,

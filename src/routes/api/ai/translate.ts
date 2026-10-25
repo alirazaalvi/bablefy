@@ -22,11 +22,14 @@ export const Route = createFileRoute("/api/ai/translate")({
           import("@/server/auth/http"),
           import("@/server/auth/instance"),
         ]);
+        const fake = import.meta.env.DEV && process.env["AI_FAKE"] === "1";
         return handleTranslate(request, {
           admin: supabaseAdmin as never,
-          translator: createTranslator(),
+          translator: fake
+            ? (await import("@/server/ai/fake-llm")).createFakeTranslator()
+            : createTranslator(),
           decrypt: (c) => decryptSecret(c),
-          platformKey: process.env["PLATFORM_AI_API_KEY"],
+          platformKey: fake ? "fake-platform-key" : process.env["PLATFORM_AI_API_KEY"],
           authenticate: async (req) => {
             const who = await identityFromRequest(req, jwtSecret());
             if (!who) return null;

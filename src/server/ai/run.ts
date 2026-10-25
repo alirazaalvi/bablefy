@@ -1,0 +1,110 @@
+// POST /api/ai/run: one endpoint for the AI features other than bulk translation. Authenticated with the caller's
+// access token; permissions are checked per action, in the database, before any model call is made.
+import { z } from "zod";
+import { AiUnavailableError, type AiDeps } from "@/server/ai/access";
+import {
+  askAssistant,
+  describeKeys,
+  extractGlossary,
+  lintSource,
+  memoryCleanup,
+  reviewTranslations,
+  suggestFix,
+  summarizeReport,
+  translateText,
+} from "@/server/ai/features";
+import { LlmError } from "@/server/ai/llm";
+import { ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
+
+const id = z.string().uuid();
+const body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("review"), translationIds: z.array(id).min(1).max(20) }),
+  z.object({ action: z.literal("fix"), translationId: id }),
+  z.object({ action: z.literal("lint_source"), projectId: id, keyIds: z.array(id).min(1).max(20) }),
+  z.object({
+    action: z.literal("describe_keys"),
+    projectId: id,
+    keyIds: z.array(id).min(1).max(20),
+  }),
+  z.object({ action: z.literal("extract_glossary"), projectId: id }),
+  z.object({
+    action: z.literal("ask"),
+    projectId: id,
+    question: z.string().trim().min(2).max(500),
+  }),
+  z.object({
+    action: z.literal("translate_text"),
+    orgId: id,
+    text: z.string().min(1).max(2000),
+    targetLocale: z.string().min(2).max(35),
+  }),
+  z.object({ action: z.literal("summarize_report"), orgId: id, data: z.unknown() }),
+  z.object({ action: z.literal("memory_cleanup"), orgId: id }),
+]);
+export type AiRunRequest = z.infer<typeof body>;
+
+export interface AiCaller {
+  userId: string;
+  can: (orgId: string, permission: string) => Promise<boolean>;
+}
+export interface AiRunDeps extends Omit<AiDeps, "userId" | "can"> {
+  authenticate: (request: Request) => Promise<AiCaller | null>;
+}
+
+export async function runAction(deps: AiDeps, req: AiRunRequest): Promise<unknown> {
+  switch (req.action) {
+    case "review":
+      return reviewTranslations(deps, { translationIds: req.translationIds, autoApprove: true });
+    case "fix":
+      return suggestFix(deps, req);
+    case "lint_source":
+      return lintSource(deps, req);
+    case "describe_keys":
+      return describeKeys(deps, req);
+    case "extract_glossary":
+      return extractGlossary(deps, req);
+    case "ask":
+      return askAssistant(deps, { projectId: req.projectId, question: req.question });
+    case "translate_text":
+      return translateText(deps, req);
+    case "summarize_report":
+      return summarizeReport(deps, { orgId: req.orgId, data: req.data });
+    case "memory_cleanup":
+      return memoryCleanup(deps, req);
+  }
+}
+
+export async function handleAiRun(request: Request, deps: AiRunDeps): Promise<Response> {
+  const caller = await deps.authenticate(request);
+  if (!caller) return Response.json({ error: "Not authenticated" }, { status: 401 });
+  const parsed = body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success)
+    return Response.json(
+      { error: "Invalid request", details: parsed.error.issues.map((i) => i.message) },
+      { status: 400 },
+    );
+  try {
+    const result = await runAction(
+      { ...deps, userId: caller.userId, can: caller.can },
+      parsed.data,
+    );
+    return Response.json({ result });
+  } catch (e) {
+    if (e instanceof ForbiddenError) return Response.json({ error: e.message }, { status: 403 });
+    if (e instanceof QuotaExceededError)
+      return Response.json({ error: "Your plan's AI credit quota is exhausted." }, { status: 402 });
+    if (e instanceof AiUnavailableError)
+      return Response.json({ error: e.message }, { status: 503 });
+    if (e instanceof LlmError) {
+      console.error("[ai/run]", parsed.data.action, e.message);
+      return Response.json(
+        { error: "The AI provider returned an error or an unusable reply. Try again." },
+        { status: 502 },
+      );
+    }
+    const message = e instanceof Error ? e.message : "";
+    if (/not found/i.test(message)) return Response.json({ error: message }, { status: 404 });
+    if (message) return Response.json({ error: message }, { status: 400 });
+    return Response.json({ error: "AI request failed" }, { status: 500 });
+  }
+}
