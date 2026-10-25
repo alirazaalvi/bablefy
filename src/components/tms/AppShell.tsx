@@ -35,6 +35,7 @@ import { NotificationsMenu } from "@/components/tms/shell/NotificationsMenu";
 import { SearchBox } from "@/components/tms/shell/SearchBox";
 import { ProfileDialog } from "@/lib/auth/ProfileDialog";
 import { signOutEverywhere } from "@/lib/auth/session";
+import { resendConfirmation } from "@/lib/auth/flows";
 import { ENVIRONMENTS, useEnvironment } from "@/lib/projects/environment";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     can,
     hasPermission,
     isPlatformAdmin,
+    emailVerified,
   } = useTenant();
   const [newOpen, setNewOpen] = useState(false);
   const [addKey, setAddKey] = useState(false);
@@ -153,6 +155,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Button>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col bg-card">
+        {emailVerified === false && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-sm xl:px-8"
+          >
+            <span>
+              Confirm your email address ({email}) to accept invitations and keep your account
+              recoverable.
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                const r = await resendConfirmation(email);
+                if (r.ok) toast.success("Verification email sent");
+                else toast.error(r.message);
+              }}
+            >
+              Resend email
+            </Button>
+          </div>
+        )}
         <header className="flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 xl:px-8">
           <div className="flex items-center gap-3">
             <DropdownMenu>

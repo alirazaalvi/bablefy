@@ -24,6 +24,7 @@ export interface AuthUser {
   email: string;
   display_name: string | null;
   is_platform_admin: boolean;
+  email_verified: boolean;
 }
 export interface Tokens {
   accessToken: string;
@@ -38,6 +39,8 @@ export interface AuthDeps {
   /** HMAC secret for access tokens (at least 32 characters). */
   secret: string;
   sendResetEmail?: ((to: string, link: string) => Promise<void>) | undefined;
+  /** When set, new accounts must confirm their address; without it (no email provider) accounts are verified at sign-up. */
+  sendVerificationEmail?: ((to: string, link: string) => Promise<void>) | undefined;
   now?: () => Date;
 }
 
@@ -68,6 +71,7 @@ export function createAuthService(deps: AuthDeps) {
       email: String(row["email"]),
       display_name: (row["display_name"] as string | null) ?? null,
       is_platform_admin: !!row["is_platform_admin"],
+      email_verified: !!row["email_verified"],
     };
   }
 
@@ -92,10 +96,29 @@ export function createAuthService(deps: AuthDeps) {
     return issue(await userInfo(userId), String(row?.["family"]), refreshToken);
   }
 
+  const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+  /** Sends a verification link; returns false when the address is already verified. */
+  async function sendVerification(userId: string, origin: string): Promise<boolean> {
+    const token = randomToken();
+    const row = await one("select auth.create_email_verification($1, $2, $3) as email", [
+      userId,
+      await hashToken(token),
+      new Date(now().getTime() + VERIFY_TTL_MS).toISOString(),
+    ]);
+    const email = row?.["email"] as string | null | undefined;
+    if (!email) return false;
+    await deps.sendVerificationEmail!(
+      email,
+      `${origin}/verify-email?token=${encodeURIComponent(token)}`,
+    );
+    return true;
+  }
+
   return {
     async signUp(
       input: { email: string; password: string; name?: string | undefined },
       userAgent: string | null = null,
+      origin: string | null = null,
     ): Promise<Tokens> {
       const email = String(input.email ?? "")
         .trim()
@@ -116,7 +139,44 @@ export function createAuthService(deps: AuthDeps) {
           throw new AuthError(409, "user_already_exists", "User already registered");
         throw e;
       }
+      if (deps.sendVerificationEmail && origin) {
+        // A failed email must not block sign-up; the user can ask for another from the banner.
+        await sendVerification(id, origin).catch((e) =>
+          console.error("[auth] verification email failed", e),
+        );
+      } else await deps.sql("select auth.mark_verified($1)", [id]);
       return startSession(id, userAgent);
+    },
+
+    async resendVerification(userId: string, origin: string): Promise<void> {
+      if (!deps.sendVerificationEmail)
+        throw new AuthError(
+          400,
+          "email_not_configured",
+          "Email delivery is not configured, so no verification email can be sent.",
+        );
+      const wait = Number(
+        (await one("select auth.verification_cooldown($1) as s", [userId]))?.["s"] ?? 0,
+      );
+      if (wait > 0)
+        throw new AuthError(
+          429,
+          "verification_cooldown",
+          `Wait ${wait} seconds before requesting another email.`,
+        );
+      await sendVerification(userId, origin);
+    },
+
+    async verifyEmail(token: string): Promise<void> {
+      const row = await one("select auth.confirm_email($1) as id", [
+        await hashToken(String(token ?? "")),
+      ]);
+      if (!row?.["id"])
+        throw new AuthError(
+          400,
+          "invalid_verification_token",
+          "This verification link is invalid or has expired.",
+        );
     },
 
     async signIn(

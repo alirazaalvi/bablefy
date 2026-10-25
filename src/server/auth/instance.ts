@@ -15,6 +15,15 @@ export function getAuthService() {
     secret: jwtSecret() ?? "",
     sql: async (sql, params) =>
       (await getRunner().run({ role: "service_role" }, [{ sql, params }]))[0] ?? [],
+    sendVerificationEmail: sender
+      ? (to, link) =>
+          sender.send({
+            to,
+            subject: "Confirm your email for Bablefy",
+            text: `Welcome to Bablefy. Confirm your email address: ${link}\n\nThe link expires in 24 hours. If you did not create an account, ignore this email.`,
+            html: `<p>Welcome to Bablefy.</p><p><a href="${link}">Confirm your email address</a></p><p>The link expires in 24 hours. If you did not create an account, ignore this email.</p>`,
+          })
+      : undefined,
     sendResetEmail: sender
       ? (to, link) =>
           sender.send({

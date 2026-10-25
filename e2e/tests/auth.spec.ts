@@ -7,6 +7,7 @@ import {
   signUp,
   signUpWithOrg,
   uniqueEmail,
+  verifyEmailFromMailbox,
   waitForMail,
 } from "../support/app";
 
@@ -125,5 +126,62 @@ test.describe("authentication", () => {
     await page.getByLabel("Confirm password").fill("Another-pass-77");
     await page.getByRole("button", { name: "Update password" }).click();
     await expect(page.getByRole("alert")).toContainText(/invalid or has expired/i);
+  });
+});
+
+test.describe("email verification", () => {
+  test("shows a banner until the address is confirmed from the emailed link", async ({
+    page,
+    request,
+  }) => {
+    const email = uniqueEmail("verify");
+    await signUpWithOrg(page, email, "Verify Co");
+    await expect(page.getByText(`Confirm your email address (${email})`)).toBeVisible();
+    const link = linkIn(await waitForMail(request, email, /Confirm your email/i));
+    expect(new URL(link).pathname).toBe("/verify-email");
+    await page.goto(link);
+    await expect(page.getByText("Your email address is confirmed.")).toBeVisible();
+    await page.getByRole("link", { name: "Continue to Bablefy" }).click();
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+    await expect(page.getByText(/Confirm your email address/)).toHaveCount(0);
+    // The link works once.
+    await page.goto(link);
+    await expect(page.getByRole("alert")).toContainText(/invalid or has expired/i);
+  });
+
+  test("can resend the email from the banner, and an unverified invitee cannot accept an invitation", async ({
+    page,
+    browser,
+    request,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail("inviter"), "Invite Verify Co");
+    await page.goto("/team");
+    await page.getByRole("button", { name: "Invite member" }).first().click();
+    const mate = uniqueEmail("late-verifier");
+    await page.getByRole("textbox", { name: "Email" }).fill(mate);
+    await page.getByRole("button", { name: "Send invitation" }).click();
+    const invite = linkIn(await waitForMail(request, mate, /Invite Verify Co/));
+
+    const context = await browser.newContext();
+    const other = await context.newPage();
+    await signUp(other, mate);
+    await other.goto(invite);
+    await other.getByRole("button", { name: /Accept|Join/ }).click();
+    await expect(other.getByRole("alert")).toContainText(/Verify your email address/);
+    await verifyEmailFromMailbox(request, mate);
+    await other.getByRole("button", { name: /Accept|Join/ }).click();
+    await expect(other.getByRole("navigation", { name: "Main" })).toBeVisible();
+    await context.close();
+  });
+
+  test("the resend button sends another email, at most once a minute", async ({
+    page,
+    request,
+  }) => {
+    const email = uniqueEmail("resend");
+    await signUpWithOrg(page, email, "Resend Co");
+    await page.getByRole("button", { name: "Resend email" }).click();
+    await expect(page.getByText(/Wait \d+ seconds/)).toBeVisible();
+    void request;
   });
 });

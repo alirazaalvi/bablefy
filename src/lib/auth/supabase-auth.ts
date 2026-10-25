@@ -9,6 +9,7 @@ const asUser = (s: TokenSession) => ({
   role: "authenticated",
   app_metadata: { is_platform_admin: !!s.user.is_platform_admin },
   user_metadata: { full_name: s.user.display_name ?? "" },
+  email_confirmed_at: s.user.email_verified === false ? null : new Date(0).toISOString(),
   created_at: new Date(0).toISOString(),
 });
 const asSession = (s: TokenSession) => ({
@@ -100,8 +101,14 @@ export function createAuthApi(tokens: TokenClient): AuthApi {
       return f ? { error: asError(f) } : { error: null };
     },
     // Email confirmation is not used: accounts are active as soon as they are created.
+    /** Sends another verification email to the signed-in user. */
     async resend() {
-      return { data: {}, error: null };
+      const f = await tokens.resendVerification();
+      return f ? { data: {}, error: asError(f) } : { data: {}, error: null };
+    },
+    async verifyEmail(token: string) {
+      const f = await tokens.verifyEmail(token);
+      return f ? { error: asError(f) } : { error: null };
     },
     updateUser: refuse,
     signInWithOAuth: refuse,

@@ -5,6 +5,7 @@ export interface TokenUser {
   email: string;
   display_name: string | null;
   is_platform_admin?: boolean;
+  email_verified?: boolean;
 }
 export interface TokenSession {
   accessToken: string;
@@ -137,6 +138,22 @@ export function createTokenClient(post: Post, now: () => number = () => Date.now
         await (async () => (await getSession())?.accessToken ?? null)(),
       );
       return r.status === 200 ? null : failure(r);
+    },
+    /** Asks for a new verification email for the signed-in user. */
+    async resendVerification(): Promise<AuthFailure | null> {
+      const r = await post(
+        "/api/auth/resend-verification",
+        {},
+        (await getSession())?.accessToken ?? null,
+      );
+      return r.status === 200 ? null : failure(r);
+    },
+    async verifyEmail(token: string): Promise<AuthFailure | null> {
+      const r = await post("/api/auth/verify", { token });
+      if (r.status !== 200) return failure(r);
+      // The cached user is now stale; refresh so the "verify your email" banner disappears.
+      if (session) await refresh();
+      return null;
     },
     async requestReset(email: string): Promise<void> {
       await post("/api/auth/reset", { email });

@@ -139,3 +139,14 @@ export async function makePlatformAdmin(email: string) {
     [email],
   );
 }
+
+/** Confirms an account's email address the way a person would: from the verification link in the mailbox. */
+export async function verifyEmailFromMailbox(request: APIRequestContext, email: string) {
+  const mail = await waitForMail(request, email, /Confirm your email/i);
+  const token = new URL(linkIn(mail)).searchParams.get("token")!;
+  const res = await request.post("/api/auth/verify", {
+    headers: { "x-lokalize-client": "1" },
+    data: { token },
+  });
+  expect(res.ok()).toBeTruthy();
+}

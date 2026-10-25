@@ -21,6 +21,7 @@ export const Route = createFileRoute("/_authenticated")({
         id: data.user.id,
         email: data.user.email ?? "",
         isPlatformAdmin: !!data.user.app_metadata?.["is_platform_admin"],
+        emailVerified: !!data.user.email_confirmed_at,
       },
     };
   },
@@ -36,7 +37,12 @@ function Layout() {
     navigate({ to: "/auth", replace: true });
   };
   return (
-    <TenantProvider userId={user.id} email={user.email} isPlatformAdmin={user.isPlatformAdmin}>
+    <TenantProvider
+      userId={user.id}
+      email={user.email}
+      isPlatformAdmin={user.isPlatformAdmin}
+      emailVerified={user.emailVerified}
+    >
       <TenantGate fallback={<FirstRunOrganization onSignOut={signOut} />}>
         <AppShell>
           <Outlet />

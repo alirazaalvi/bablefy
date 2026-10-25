@@ -288,4 +288,151 @@ describe.skipIf(!hasDb)("authentication", () => {
       expect(theirs.data).toEqual([]);
     });
   });
+
+  describe("email verification", () => {
+    const mails: { to: string; link: string }[] = [];
+    const verifying = () =>
+      createAuthService({
+        secret: SECRET,
+        sql: async (sql, params) =>
+          (await runner().run({ role: "service_role" }, [{ sql, params }]))[0] ?? [],
+        sendVerificationEmail: async (to, link) => void mails.push({ to, link }),
+      });
+    const tokenOf = (link: string) => new URL(link).searchParams.get("token")!;
+
+    it("verifies accounts immediately when no email provider is configured", async () => {
+      const t = await service().signUp({ email: email(), password: "password123" });
+      expect(t.user.email_verified).toBe(true);
+    });
+
+    it("sends a link on sign-up, leaves the account unverified and confirms it once", async () => {
+      const e = email();
+      mails.length = 0;
+      const svc = verifying();
+      const t = await svc.signUp({ email: e, password: "password123" }, null, "https://app.test");
+      expect(t.user.email_verified).toBe(false);
+      expect(mails).toHaveLength(1);
+      expect(mails[0]!.to).toBe(e);
+      expect(mails[0]!.link.startsWith("https://app.test/verify-email?token=")).toBe(true);
+      await svc.verifyEmail(tokenOf(mails[0]!.link));
+      expect((await svc.me(t.user.id)).email_verified).toBe(true);
+      expect((await rejects(svc.verifyEmail(tokenOf(mails[0]!.link))))?.code).toBe(
+        "invalid_verification_token",
+      );
+      expect((await rejects(svc.verifyEmail("nonsense")))?.status).toBe(400);
+    });
+
+    it("rejects expired links and links for an address that has since changed", async () => {
+      const svc = verifying();
+      mails.length = 0;
+      const a = await svc.signUp(
+        { email: email(), password: "password123" },
+        null,
+        "https://app.test",
+      );
+      await db.admin.q(
+        "update auth.email_verifications set expires_at = now() - interval '1 second' where user_id = $1",
+        [a.user.id],
+      );
+      expect((await rejects(svc.verifyEmail(tokenOf(mails[0]!.link))))?.code).toBe(
+        "invalid_verification_token",
+      );
+      const b = await svc.signUp(
+        { email: email(), password: "password123" },
+        null,
+        "https://app.test",
+      );
+      await db.admin.q("update auth.users set email = $2 where id = $1", [
+        b.user.id,
+        `moved-${b.user.email}`,
+      ]);
+      expect((await rejects(svc.verifyEmail(tokenOf(mails[1]!.link))))?.code).toBe(
+        "invalid_verification_token",
+      );
+    });
+
+    it("throttles resends to one a minute, supersedes older links and does nothing once verified", async () => {
+      const svc = verifying();
+      mails.length = 0;
+      const t = await svc.signUp(
+        { email: email(), password: "password123" },
+        null,
+        "https://app.test",
+      );
+      expect((await rejects(svc.resendVerification(t.user.id, "https://app.test")))?.code).toBe(
+        "verification_cooldown",
+      );
+      await db.admin.q(
+        "update auth.email_verifications set created_at = now() - interval '2 minutes' where user_id = $1",
+        [t.user.id],
+      );
+      await svc.resendVerification(t.user.id, "https://app.test");
+      expect(mails).toHaveLength(2);
+      expect((await rejects(svc.verifyEmail(tokenOf(mails[0]!.link))))?.code).toBe(
+        "invalid_verification_token",
+      );
+      await svc.verifyEmail(tokenOf(mails[1]!.link));
+      await db.admin.q(
+        "update auth.email_verifications set created_at = now() - interval '2 minutes' where user_id = $1",
+        [t.user.id],
+      );
+      await svc.resendVerification(t.user.id, "https://app.test");
+      expect(mails).toHaveLength(2);
+      expect(
+        (await rejects(service().resendVerification(t.user.id, "https://app.test")))?.code,
+      ).toBe("email_not_configured");
+    });
+
+    it("blocks accepting an invitation until the address is verified", async () => {
+      const svc = verifying();
+      mails.length = 0;
+      const owner = await db.user();
+      const org = await db.org(owner);
+      const invited = email("invitee");
+      const [{ r }] = await (
+        await db.as(owner)
+      ).q<{ r: { token: string } }>("select public.create_invitation($1, $2, 'translator') as r", [
+        org,
+        invited,
+      ]);
+      const t = await svc.signUp(
+        { email: invited, password: "password123" },
+        null,
+        "https://app.test",
+      );
+      const asUser = await db.as(t.user.id);
+      await asUser.q("select set_config('request.jwt.claim.email', $1, false)", [invited]);
+      expect(await asUser.err("select public.accept_invitation($1)", [r.token])).toMatch(
+        /Verify your email/,
+      );
+      await svc.verifyEmail(tokenOf(mails[0]!.link));
+      expect(await asUser.err("select public.accept_invitation($1)", [r.token])).toBeNull();
+    });
+
+    it("serves the verify and resend endpoints over HTTP", async () => {
+      const svc = verifying();
+      mails.length = 0;
+      const http = (path: string, init: { token?: string; body?: unknown } = {}) =>
+        handleAuth(
+          new Request(`https://app.test/api/auth/${path}`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-lokalize-client": "1",
+              ...(init.token ? { authorization: `Bearer ${init.token}` } : {}),
+            },
+            body: JSON.stringify(init.body ?? {}),
+          }),
+          path,
+          { service: svc, secret: SECRET },
+        );
+      const signup = await http("signup", { body: { email: email(), password: "password123" } });
+      const session = await signup.json();
+      expect(session.user.email_verified).toBe(false);
+      expect((await http("resend-verification")).status).toBe(401);
+      expect((await http("resend-verification", { token: session.access_token })).status).toBe(429);
+      expect((await http("verify", { body: { token: "bad" } })).status).toBe(400);
+      expect((await http("verify", { body: { token: tokenOf(mails[0]!.link) } })).status).toBe(200);
+    });
+  });
 });

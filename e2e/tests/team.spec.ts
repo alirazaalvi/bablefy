@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { linkIn, signUp, signUpWithOrg, uniqueEmail, waitForMail } from "../support/app";
+import {
+  linkIn,
+  signUp,
+  signUpWithOrg,
+  uniqueEmail,
+  verifyEmailFromMailbox,
+  waitForMail,
+} from "../support/app";
 
 test.describe("team", () => {
   test("invites a teammate by email who joins with the invited role", async ({
@@ -27,6 +34,7 @@ test.describe("team", () => {
     const other = await context.newPage();
     // New people create an account with the invited address, then open the link and accept.
     await signUp(other, mate);
+    await verifyEmailFromMailbox(request, mate);
     await other.goto(link);
     await expect(other.getByText(/Team Co/).first()).toBeVisible();
     await other.getByRole("button", { name: /Accept|Join/ }).click();
@@ -60,6 +68,7 @@ test.describe("team", () => {
     const context = await browser.newContext();
     const other = await context.newPage();
     await signUp(other, mate);
+    await verifyEmailFromMailbox(request, mate);
     await other.goto(link);
     await other.getByRole("button", { name: /Accept|Join/ }).click();
     await expect(other.getByRole("navigation", { name: "Main" })).toBeVisible();

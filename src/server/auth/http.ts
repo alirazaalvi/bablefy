@@ -95,9 +95,17 @@ export async function handleAuth(
               name: typeof body["name"] === "string" ? body["name"] : undefined,
             },
             ua,
+            new URL(request.url).origin,
           ),
           201,
         );
+      case "verify":
+        await deps.service.verifyEmail(String(body["token"] ?? ""));
+        return json(200, { ok: true });
+      case "resend-verification":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        await deps.service.resendVerification(who.sub, new URL(request.url).origin);
+        return json(200, { ok: true });
       case "signin":
         return setSession(
           await deps.service.signIn(

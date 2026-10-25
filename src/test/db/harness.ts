@@ -101,7 +101,7 @@ export function useDb(): Db {
       let email = wanted;
       for (let n = 2; taken.has(email); n++) email = wanted.replace("@", `+${n}@`);
       const [row] = await admin.q<{ id: string }>(
-        "insert into auth.users(email) values ($1) returning id",
+        "insert into auth.users(email, email_confirmed_at) values ($1, now()) returning id",
         [email],
       );
       emails.set(row.id, email);

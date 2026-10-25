@@ -19,6 +19,8 @@ interface TenantCtx {
   email: string;
   /** True for Bablefy staff listed as platform administrators (shows the admin entry in the account menu). */
   isPlatformAdmin?: boolean;
+  /** False until the account's email address is confirmed (shows a banner; invitations cannot be accepted). */
+  emailVerified?: boolean;
   isLoading: boolean;
   switchTenant: (id: string) => void;
   createTenant: (name: string, region: string) => Promise<string>;
@@ -43,11 +45,13 @@ export function TenantProvider({
   userId,
   email,
   isPlatformAdmin = false,
+  emailVerified = true,
   children,
 }: {
   userId: string;
   email: string;
   isPlatformAdmin?: boolean;
+  emailVerified?: boolean;
   children: ReactNode;
 }) {
   const qc = useQueryClient();
@@ -102,6 +106,7 @@ export function TenantProvider({
       userId,
       email,
       isPlatformAdmin,
+      emailVerified,
       isLoading,
       switchTenant: select,
       createTenant: async (name, region) => {
@@ -118,7 +123,7 @@ export function TenantProvider({
       hasPermission: (permission) =>
         !!current && (current.role === "owner" || !!allowed?.has(permission)),
     };
-  }, [tenants, current, userId, email, isPlatformAdmin, isLoading, qc, allowed]);
+  }, [tenants, current, userId, email, isPlatformAdmin, emailVerified, isLoading, qc, allowed]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

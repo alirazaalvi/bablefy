@@ -58,6 +58,7 @@ export async function signInWithPassword(
   return { ok: false, reason: "error", message: errorMessage(error) };
 }
 
+/** Sends another verification email to the signed-in account (`email` is kept for the legacy call signature). */
 export async function resendConfirmation(email: string): Promise<Ok | Fail> {
   const { error } = await supabase.auth.resend({
     type: "signup",
@@ -65,6 +66,22 @@ export async function resendConfirmation(email: string): Promise<Ok | Fail> {
     options: { emailRedirectTo: window.location.origin },
   });
   return error ? { ok: false, message: errorMessage(error) } : { ok: true };
+}
+
+/** Confirms an email address with the token from the verification link. */
+export async function verifyEmailToken(token: string): Promise<Ok | Fail> {
+  const { error } = await (
+    supabase.auth as unknown as {
+      verifyEmail(t: string): Promise<{ error: { message: string } | null }>;
+    }
+  ).verifyEmail(token);
+  return error
+    ? {
+        ok: false,
+        message:
+          "This verification link is invalid or has expired. Request a new one from the app.",
+      }
+    : { ok: true };
 }
 
 /** Always resolves without revealing whether the account exists (AUTH-5). */
