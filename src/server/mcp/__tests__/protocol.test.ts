@@ -205,9 +205,9 @@ describe("mcp protocol", () => {
 
   it("does not leak internal errors", async () => {
     const f = fakeAdmin({}, {});
-    (f.admin as any).rpc = (() =>
+    (f.admin as unknown as { rpc: unknown; from: unknown }).rpc = (() =>
       Promise.reject(new Error("connection string postgres://secret"))) as never;
-    (f.admin as any).from = (() => {
+    (f.admin as unknown as { rpc: unknown; from: unknown }).from = (() => {
       throw new Error("postgres://secret");
     }) as never;
     const { body } = await call(
