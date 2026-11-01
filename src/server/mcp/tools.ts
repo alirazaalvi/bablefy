@@ -329,6 +329,7 @@ export const TOOLS = [
           translator: ai.translator,
           decrypt: ai.decrypt,
           platformKey: ai.platformKey,
+          embedFor: ai.embedFor,
           source: "ai",
         },
         { projectId: p.id, environment: "production", items: a.items, overwrite: false },

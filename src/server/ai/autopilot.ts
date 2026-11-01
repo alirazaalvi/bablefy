@@ -35,6 +35,7 @@ async function processProject(
         translator: deps.translator,
         decrypt: deps.decrypt,
         platformKey: deps.platformKey,
+        embedFor: deps.embedFor,
       },
       {
         projectId: w.project_id,

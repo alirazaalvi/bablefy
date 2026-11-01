@@ -30,6 +30,7 @@ export interface HttpDeps {
   translator: Translator;
   decrypt: (c: string) => Promise<string>;
   platformKey: string | undefined;
+  embedFor?: import("@/server/ai/embed").EmbedFor | undefined;
   limiter?: Limiter | undefined;
 }
 
@@ -56,6 +57,7 @@ export async function handleTranslate(request: Request, deps: HttpDeps): Promise
         translator: deps.translator,
         decrypt: deps.decrypt,
         platformKey: deps.platformKey,
+        embedFor: deps.embedFor,
       },
       parsed.data,
     );

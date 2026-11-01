@@ -19,6 +19,7 @@ export interface AiDeps {
   decrypt: (ciphertext: string) => Promise<string>;
   platformKey?: string | undefined;
   makeLlm: (cfg: LlmConfig) => Llm;
+  embedFor?: import("@/server/ai/embed").EmbedFor | undefined;
 }
 
 export class AiUnavailableError extends Error {}

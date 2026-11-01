@@ -40,11 +40,11 @@ test.describe("AI review and the review queue", () => {
     const items = page.getByRole("listitem").filter({ hasText: /rev\./ });
     await expect(items).toHaveCount(2);
     await expect(items.nth(0)).toContainText("rev.risky");
-    await expect(items.nth(0).getByLabel("AI score 55")).toBeVisible();
+    await expect(items.nth(0).getByLabel("Confidence 55")).toBeVisible();
     await expect(items.nth(1)).toContainText("Not scored");
     await page.getByRole("button", { name: "Score 1 with AI" }).click();
     await expect(page.getByText("Scored 1")).toBeVisible();
-    await expect(items.nth(1).getByLabel("AI score 95")).toBeVisible();
+    await expect(items.nth(1).getByLabel("Confidence 95")).toBeVisible();
     await items.nth(1).getByRole("button", { name: "Approve" }).click();
     await expect(page.getByText("Approved", { exact: true })).toBeVisible();
     await expect(items).toHaveCount(1);

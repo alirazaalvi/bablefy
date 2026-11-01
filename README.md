@@ -46,13 +46,14 @@ The database suites start a throwaway Postgres cluster automatically (`src/test/
 
 Server-only environment variables (never exposed to the browser):
 
-| Variable                                                  | Purpose                                                                                                     |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `SUPABASE_SERVICE_ROLE_KEY`                               | Admin client for jobs, secrets and webhooks                                                                 |
-| `APP_ENCRYPTION_KEY`                                      | Base64 32-byte key encrypting repository tokens, provider keys, SSO and trigger secrets                     |
-| `PLATFORM_AI_API_KEY`                                     | Platform-managed Anthropic key used when an organization has no key of its own                              |
-| `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing |
-| `LOVABLE_CRON_SECRET`                                     | Bearer secret for scheduler calls                                                                           |
+| Variable                                                  | Purpose                                                                                                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_SERVICE_ROLE_KEY`                               | Admin client for jobs, secrets and webhooks                                                                                                                |
+| `APP_ENCRYPTION_KEY`                                      | Base64 32-byte key encrypting repository tokens, provider keys, SSO and trigger secrets                                                                    |
+| `PLATFORM_AI_API_KEY`                                     | Platform-managed Anthropic key used when an organization has no key of its own                                                                             |
+| `PLATFORM_EMBEDDINGS_API_KEY`                             | Optional OpenAI key for embeddings. With it (or an organization's own OpenAI key) reviewer corrections are matched by meaning; without, by text similarity |
+| `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing                                                |
+| `LOVABLE_CRON_SECRET`                                     | Bearer secret for scheduler calls                                                                                                                          |
 
 Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/jobs/ai_digest`, `POST /api/public/jobs/maintenance`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
 

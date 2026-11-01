@@ -415,3 +415,21 @@ export async function fetchConfidenceOverview(
   if (error) throw new Error(errorMessage(error));
   return data as unknown as ConfidenceOverview;
 }
+
+export interface CorrectionsStats {
+  total: number;
+  embedded: number;
+  languages: number;
+  latest: string | null;
+}
+export async function fetchCorrectionsStats(
+  orgId: string,
+  projectId: string,
+): Promise<CorrectionsStats> {
+  const { data, error } = await supabase.rpc("ai_corrections_stats", {
+    _org: orgId,
+    _project: projectId,
+  });
+  if (error) throw new Error(errorMessage(error));
+  return data as unknown as CorrectionsStats;
+}

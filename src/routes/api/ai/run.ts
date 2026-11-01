@@ -26,6 +26,7 @@ export const Route = createFileRoute("/api/ai/run")({
           decrypt: rt.decrypt,
           platformKey: rt.platformKey,
           makeLlm: rt.makeLlm,
+          embedFor: rt.embedFor,
           limiter: getLimiter(),
           authenticate: async (req) => {
             const who = await identityFromRequest(req, jwtSecret());

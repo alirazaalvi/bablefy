@@ -9,6 +9,7 @@ import { errorMessage } from "@/lib/errors";
 import {
   DEFAULT_AI_SETTINGS,
   fetchAiSettings,
+  fetchCorrectionsStats,
   fetchStyleGuides,
   learnStyle,
   saveAiSettings,
@@ -35,6 +36,10 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
   const settings = useQuery({
     queryKey: tenantKey("ai-settings", orgId, project.id),
     queryFn: () => fetchAiSettings(project.id),
+  });
+  const corrections = useQuery({
+    queryKey: tenantKey("corrections-stats", orgId, project.id),
+    queryFn: () => fetchCorrectionsStats(orgId, project.id),
   });
   const [text, setText] = useState<Record<string, string>>({});
   const [form, setForm] = useState<AiSettings>(DEFAULT_AI_SETTINGS);
@@ -81,6 +86,18 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
         strings in the background; nothing is approved unless you set a threshold.
       </p>
       <div className="mt-4 space-y-4">
+        {corrections.data && corrections.data.total > 0 && (
+          <p className="text-xs text-muted-foreground" role="status">
+            {corrections.data.total} reviewer correction{corrections.data.total === 1 ? "" : "s"}{" "}
+            across {corrections.data.languages} language
+            {corrections.data.languages === 1 ? "" : "s"} are fed into new AI translations and
+            reviews of similar strings
+            {corrections.data.embedded > 0
+              ? ` (${corrections.data.embedded} matched by meaning)`
+              : ""}
+            .
+          </p>
+        )}
         {scopes.map((scope) => (
           <div key={scope || "all"} className="space-y-1.5">
             <Label htmlFor={`sg-${scope || "all"}`}>

@@ -11,6 +11,7 @@ import {
   type Db,
 } from "@/server/ai/access";
 import { likeEscape, pluralDirective, styleGuideFor } from "@/server/ai/context";
+import { correctionsBlock } from "@/server/ai/corrections";
 import { computeConfidence, type ConfidenceReason } from "@/server/ai/confidence";
 import { icuProblems } from "@/server/ai/icu";
 import { outputProblems } from "@/server/ai/safety";
@@ -189,6 +190,12 @@ export async function reviewTranslations(
       glossaryFor(admin, t.project_id, t.locale, key.source_text),
       styleGuideFor(admin, t.project_id, t.locale),
     ]);
+    const fixes = await correctionsBlock(admin, deps.embedFor, {
+      orgId,
+      projectId: t.project_id,
+      locale: t.locale,
+      sourceText: key.source_text,
+    });
     const { system, user } = reviewPrompt({
       sourceLocale: project.source_locale,
       locale: t.locale,
@@ -196,7 +203,7 @@ export async function reviewTranslations(
       translation: t.value,
       context: key.context,
       maxLength: key.max_length,
-      guide,
+      guide: fixes.text ? `${guide}\n\n${fixes.text}`.trim() : guide,
       terms,
     });
     const r = await completeJson(llm, { system, user, maxTokens: 700 }, reviewSchema);

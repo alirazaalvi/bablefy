@@ -33,6 +33,7 @@ export const Route = createFileRoute("/api/ai/translate")({
             : createTranslator(),
           decrypt: (c) => decryptSecret(c),
           platformKey: fake ? "fake-platform-key" : process.env["PLATFORM_AI_API_KEY"],
+          embedFor: (await (await import("@/server/ai/instance")).getAiRuntime()).embedFor,
           authenticate: async (req) => {
             const who = await identityFromRequest(req, jwtSecret());
             if (!who) return null;

@@ -59,6 +59,8 @@ export interface TranslateDeps {
   /** Workflow step settings: skip glossary injection, or force a specific model. */
   useGlossary?: boolean;
   modelOverride?: string | undefined;
+  /** Finds earlier reviewer corrections by meaning; trigram similarity is used without it. */
+  embedFor?: import("@/server/ai/embed").EmbedFor | undefined;
 }
 
 const rows = async <T>(q: Resp<unknown[]>, what: string): Promise<T[]> => {
@@ -358,6 +360,7 @@ export async function translateItems(
               sourceLocale: project.source_locale,
               locale: item.locale,
               key,
+              embedFor: deps.embedFor,
             })
           : null;
       const args = {

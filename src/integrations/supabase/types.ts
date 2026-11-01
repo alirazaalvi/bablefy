@@ -2696,6 +2696,10 @@ export type Database = {
         Args: { _org: string; _project: string };
         Returns: Json;
       };
+      ai_corrections_stats: {
+        Args: { _org: string; _project: string };
+        Returns: Json;
+      };
       ai_review_queue: {
         Args: { _limit?: number; _offset?: number; _org: string; _project?: string };
         Returns: Json;
