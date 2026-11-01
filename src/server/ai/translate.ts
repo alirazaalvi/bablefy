@@ -5,6 +5,7 @@ import { missingPlaceholders } from "@/server/ai/placeholders";
 import { icuProblems } from "@/server/ai/icu";
 import { translationContext, type ContextStats } from "@/server/ai/context";
 import { outputProblems } from "@/server/ai/safety";
+import { TM_EXACT_CONFIDENCE } from "@/server/ai/confidence";
 import type { ProviderId, Translator } from "@/server/ai/providers";
 
 export interface TranslateItem {
@@ -330,6 +331,12 @@ export async function translateItems(
           continue;
         }
         await audit(item, w.tm, w.creds, "tm", {}, []);
+        await admin.rpc("system_set_confidence", {
+          _translation: trOf(item.keyId, item.locale)!.id,
+          _value: w.tm,
+          _confidence: TM_EXACT_CONFIDENCE,
+          _reasons: [{ code: "tm_exact", delta: 0, note: "Exact match from translation memory" }],
+        });
         results.set(rid(item), { ...item, status: "ai", value: w.tm, via: "tm" });
         continue;
       }

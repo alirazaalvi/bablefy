@@ -217,6 +217,8 @@ export interface QueueRow {
   summary: string | null;
   issues: ReviewIssue[] | null;
   auto_approved: boolean;
+  confidence: number | null;
+  confidence_reasons: { code: string; delta: number; note: string }[];
 }
 export async function fetchReviewQueue(orgId: string, p: { projectId?: string; page: number }) {
   const { data, error } = await supabase.rpc("ai_review_queue", {
@@ -394,4 +396,22 @@ export async function deleteProviderRoute(orgId: string, locale: string) {
     .eq("org_id", orgId)
     .eq("locale", locale);
   if (error) throw new Error(errorMessage(error));
+}
+
+export interface ConfidenceOverview {
+  approve_min: number | null;
+  alert_below: number;
+  pending: { unscored: number; attention: number; review: number; auto: number };
+  auto_approved_30d: number;
+}
+export async function fetchConfidenceOverview(
+  orgId: string,
+  projectId: string,
+): Promise<ConfidenceOverview> {
+  const { data, error } = await supabase.rpc("ai_confidence_overview", {
+    _org: orgId,
+    _project: projectId,
+  });
+  if (error) throw new Error(errorMessage(error));
+  return data as unknown as ConfidenceOverview;
 }

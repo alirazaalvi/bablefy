@@ -52,6 +52,16 @@ async function processProject(
           _value: "",
           _error: item.error ?? "translation failed",
         });
+    // Exact memory matches were approved by a person once already; they skip the model review and route straight away.
+    if (w.auto_approve_min !== null)
+      for (const [i, item] of r.entries())
+        if (item.status === "ai" && item.via === "tm") {
+          const ok = await deps.admin.rpc("system_auto_approve", {
+            _translation: w.translate[i]!.id,
+            _min: w.auto_approve_min,
+          });
+          if (ok.data === true) out.autoApproved++;
+        }
     out.translated += r.filter((x) => x.status === "ai" || x.status === "draft").length;
     out.failed += r.filter((x) => x.status === "error").length;
   }

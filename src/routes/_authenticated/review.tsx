@@ -7,7 +7,12 @@ import { DataState } from "@/components/tms/DataState";
 import { PageHeader, Pill } from "@/components/tms/status";
 import { scoreTone } from "@/components/tms/editor/AiPanels";
 import { Button } from "@/components/ui/button";
-import { fetchReviewQueue, reviewWithAi, type QueueRow } from "@/lib/ai/api";
+import {
+  fetchConfidenceOverview,
+  fetchReviewQueue,
+  reviewWithAi,
+  type QueueRow,
+} from "@/lib/ai/api";
 import { reviewTranslation } from "@/lib/content/api";
 import { errorMessage } from "@/lib/errors";
 import { fetchProjects } from "@/lib/projects/api";
@@ -42,6 +47,11 @@ function ReviewQueue() {
     queryKey: queueKey,
     queryFn: () => fetchReviewQueue(orgId, { ...(projectId ? { projectId } : {}), page }),
     placeholderData: (p) => p,
+  });
+  const overview = useQuery({
+    queryKey: tenantKey("confidence-overview", orgId, projectId),
+    queryFn: () => fetchConfidenceOverview(orgId, projectId),
+    enabled: projectId !== "",
   });
   const refresh = () => qc.invalidateQueries({ queryKey: tenantKey("review-queue", orgId) });
   const decide = useMutation({
@@ -100,6 +110,17 @@ function ReviewQueue() {
             </option>
           ))}
         </select>
+        {overview.data && (
+          <p className="text-xs text-muted-foreground" role="status">
+            Routing: {overview.data.pending.auto} clear the auto-approve line
+            {overview.data.approve_min === null
+              ? " (off)"
+              : ` (${overview.data.approve_min})`} · {overview.data.pending.review} for review ·{" "}
+            {overview.data.pending.attention} need attention (below {overview.data.alert_below}) ·{" "}
+            {overview.data.pending.unscored} not scored · {overview.data.auto_approved_30d}{" "}
+            auto-approved in 30 days
+          </p>
+        )}
         <DataState
           isLoading={queue.isLoading}
           error={queue.error as Error | null}
@@ -118,20 +139,31 @@ function ReviewQueue() {
                       {r.locale} · {r.project}
                     </span>
                   </div>
-                  {r.score === null ? (
+                  {(r.confidence ?? r.score) === null ? (
                     <Pill>Not scored</Pill>
                   ) : (
                     <span
-                      className={cn("text-lg font-semibold tabular-nums", scoreTone(r.score))}
-                      aria-label={`AI score ${r.score}`}
+                      className={cn(
+                        "text-lg font-semibold tabular-nums",
+                        scoreTone((r.confidence ?? r.score)!),
+                      )}
+                      aria-label={`Confidence ${(r.confidence ?? r.score)!}`}
                     >
-                      {r.score}
+                      {(r.confidence ?? r.score)!}
                     </span>
                   )}
                 </div>
                 <div className="mt-2 text-xs text-muted-foreground">{r.source_text}</div>
                 <div className="mt-0.5 break-words">{r.value}</div>
                 {r.summary && <p className="mt-1 text-xs text-muted-foreground">{r.summary}</p>}
+                {r.confidence_reasons.some((c) => c.delta !== 0) && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {r.confidence_reasons
+                      .filter((c) => c.delta !== 0)
+                      .map((c) => c.note)
+                      .join(" · ")}
+                  </p>
+                )}
                 {r.issues && r.issues.length > 0 && (
                   <ul className="mt-1 list-disc pl-5 text-xs">
                     {r.issues.slice(0, 3).map((i, n) => (

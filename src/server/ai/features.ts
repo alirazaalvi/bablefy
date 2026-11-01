@@ -11,7 +11,9 @@ import {
   type Db,
 } from "@/server/ai/access";
 import { likeEscape, pluralDirective, styleGuideFor } from "@/server/ai/context";
+import { computeConfidence, type ConfidenceReason } from "@/server/ai/confidence";
 import { icuProblems } from "@/server/ai/icu";
+import { outputProblems } from "@/server/ai/safety";
 import { completeJson, DATA_RULE, untrusted, type Llm } from "@/server/ai/llm";
 import { QuotaExceededError } from "@/server/ai/translate";
 import { missingPlaceholders } from "@/server/ai/placeholders";
@@ -69,6 +71,8 @@ export interface ReviewResult {
   issues: ReviewIssue[];
   summary: string;
   autoApproved: boolean;
+  confidence: number;
+  confidenceReasons: ConfidenceReason[];
 }
 
 export const reviewSchema = z.object({
@@ -237,6 +241,27 @@ export async function reviewTranslations(
       _model: model,
     });
     if (save.error) throw new Error(save.error.message);
+    // The routing number: the review score adjusted by objective signals, stored with its reasons.
+    const findings = (qa.data ?? []) as { severity: string }[];
+    const rate = await admin.rpc("ai_locale_edit_rate", {
+      _project: t.project_id,
+      _locale: t.locale,
+    });
+    const conf = computeConfidence({
+      reviewScore: score,
+      tmExact: false,
+      qaErrors: findings.filter((f) => f.severity === "error").length,
+      qaWarnings: findings.filter((f) => f.severity === "warning").length,
+      safetyProblems: outputProblems(key.source_text, t.value).length,
+      localeEdits: (rate.data as { samples: number; edited: number } | null) ?? null,
+    });
+    if (conf)
+      await admin.rpc("system_set_confidence", {
+        _translation: t.id,
+        _value: t.value,
+        _confidence: conf.score,
+        _reasons: conf.reasons,
+      });
     let autoApproved = false;
     if (req.autoApprove && (t.status === "ai" || t.status === "review")) {
       const { data: s } = await admin
@@ -260,6 +285,8 @@ export async function reviewTranslations(
       issues,
       summary: r.summary,
       autoApproved,
+      confidence: conf?.score ?? score,
+      confidenceReasons: conf?.reasons ?? [],
     };
   };
   for (const t of rows) {

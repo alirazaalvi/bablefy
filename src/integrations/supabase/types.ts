@@ -2692,6 +2692,10 @@ export type Database = {
           severity: string;
         }[];
       };
+      ai_confidence_overview: {
+        Args: { _org: string; _project: string };
+        Returns: Json;
+      };
       ai_review_queue: {
         Args: { _limit?: number; _offset?: number; _org: string; _project?: string };
         Returns: Json;
