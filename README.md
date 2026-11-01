@@ -110,6 +110,32 @@ Compared with Lokalise and Crowdin, Bablefy covers the core workflow: projects, 
 
 Not built yet: screenshots and in-context editing (no object storage), screenshot-aware AI context, a real-expansion layout preview, arbitrary named branches, Figma, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
 
+## AI agents (MCP)
+
+Bablefy speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `POST /api/public/mcp`, so Claude Desktop, Claude Code, Cursor and other agents can work with an organization's translations directly.
+
+Create an API key in Settings and choose its scopes:
+
+| Scope     | What the agent can do                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`    | list projects, search and read strings, check the glossary, see the review queue                                                                        |
+| `propose` | everything in `read`, plus `propose_translation`: a suggestion a person accepts. Live text never changes. Safest for agents                             |
+| `write`   | everything above, plus `save_draft`, `ai_translate` (fills empty strings only) and `ai_review` (scores, then routes by the project's auto-approve rule) |
+
+A tool outside the key's scopes is not listed and cannot be called. Writes are recorded in the audit log against the key. Connect a client, for example:
+
+```json
+{
+  "mcpServers": {
+    "bablefy": {
+      "type": "http",
+      "url": "https://<your-host>/api/public/mcp",
+      "headers": { "Authorization": "Bearer lk_..." }
+    }
+  }
+}
+```
+
 ## Security model
 
 - **Tenant isolation is enforced in Postgres.** Every table is under row level security; a schema test (`src/test/db/security-audit.test.ts`) fails the build if a table lacks it, a read policy does not tie rows to the caller's membership, or a write grant has no policy. `src/test/db/cross-tenant-features.test.ts` tries to read, write and run functions across organizations.

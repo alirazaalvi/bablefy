@@ -33,12 +33,18 @@ export async function authenticateApiKey(request: Request, admin: Admin): Promis
   return { orgId: row.org_id, keyId: row.key_id, scopes: row.scopes };
 }
 
+export type Scope = "read" | "write" | "propose";
+/** `write` includes everything; `propose` (suggestions only) and `read` are separate, and any scope may read. */
+export function hasScope(p: ApiPrincipal, scope: Scope): boolean {
+  if (p.scopes.includes("write")) return true;
+  return scope === "read"
+    ? p.scopes.includes("read") || p.scopes.includes("propose")
+    : p.scopes.includes(scope);
+}
+
 export function requireScope(p: ApiPrincipal, scope: "read" | "write") {
-  const allowed =
-    scope === "read"
-      ? p.scopes.includes("read") || p.scopes.includes("write")
-      : p.scopes.includes("write");
-  if (!allowed) throw new ApiAuthError(403, `This API key does not have the ${scope} scope`);
+  if (!hasScope(p, scope))
+    throw new ApiAuthError(403, `This API key does not have the ${scope} scope`);
 }
 
 export const errorResponse = (e: unknown) =>

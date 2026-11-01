@@ -780,7 +780,7 @@ export function ApiKeysSection() {
             <DialogDescription>
               {shown
                 ? "This is the only time the key is shown. Store it somewhere safe."
-                : "Read keys can list data; write keys can also change it."}
+                : "Read keys can list data. Propose keys can also suggest translations for a person to accept (the safe choice for AI agents). Write keys can change data."}
             </DialogDescription>
           </DialogHeader>
           {shown ? (
@@ -836,7 +836,7 @@ export function ApiKeysSection() {
                 </select>
               </div>
               <fieldset className="flex gap-4 text-sm">
-                {["read", "write"].map((s) => (
+                {["read", "propose", "write"].map((s) => (
                   <label key={s} className="flex items-center gap-2">
                     <input
                       type="checkbox"

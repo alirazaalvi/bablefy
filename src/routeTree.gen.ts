@@ -43,6 +43,7 @@ import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
 import { Route as ApiAiRunRouteImport } from './routes/api/ai/run'
 import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiPublicMcpRouteImport } from './routes/api/public/mcp'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
 import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
@@ -225,6 +226,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMcpRoute = ApiPublicMcpRouteImport.update({
+  id: '/api/public/mcp',
+  path: '/api/public/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksRepoPushRoute = ApiPublicHooksRepoPushRouteImport.update({
   id: '/api/public/hooks/repo-push',
   path: '/api/public/hooks/repo-push',
@@ -311,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/mcp': typeof ApiPublicMcpRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
@@ -355,6 +362,7 @@ export interface FileRoutesByTo {
   '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/mcp': typeof ApiPublicMcpRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants': typeof AdminTenantsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
@@ -402,6 +410,7 @@ export interface FileRoutesById {
   '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/mcp': typeof ApiPublicMcpRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
@@ -449,6 +458,7 @@ export interface FileRouteTypes {
     | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/api/public/mcp'
     | '/tasks/'
     | '/admin/tenants/'
     | '/admin/users/'
@@ -493,6 +503,7 @@ export interface FileRouteTypes {
     | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/api/public/mcp'
     | '/tasks'
     | '/admin/tenants'
     | '/admin/users'
@@ -539,6 +550,7 @@ export interface FileRouteTypes {
     | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/api/public/mcp'
     | '/_authenticated/tasks/'
     | '/admin/tenants/'
     | '/admin/users/'
@@ -566,6 +578,7 @@ export interface RootRouteChildren {
   ApiAiRunRoute: typeof ApiAiRunRoute
   ApiAiTranslateRoute: typeof ApiAiTranslateRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiPublicMcpRoute: typeof ApiPublicMcpRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
@@ -818,6 +831,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/mcp': {
+      id: '/api/public/mcp'
+      path: '/api/public/mcp'
+      fullPath: '/api/public/mcp'
+      preLoaderRoute: typeof ApiPublicMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/repo-push': {
       id: '/api/public/hooks/repo-push'
       path: '/api/public/hooks/repo-push'
@@ -966,6 +986,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiRunRoute: ApiAiRunRoute,
   ApiAiTranslateRoute: ApiAiTranslateRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiPublicMcpRoute: ApiPublicMcpRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,

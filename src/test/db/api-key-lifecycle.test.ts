@@ -117,3 +117,100 @@ describe.skipIf(!hasDb)("API key expiry and rotation", () => {
     );
   });
 });
+
+describe.skipIf(!hasDb)("agent keys (propose scope)", () => {
+  const db = useDb();
+  async function setup() {
+    const owner = await db.user();
+    const org = await db.org(owner);
+    const o = await db.as(owner);
+    const svc = await db.service();
+    const [{ id: project }] = await o.q<{ id: string }>(
+      "select public.create_project($1, 'web', '', 'json', 'en-US', array['es']) as id",
+      [org],
+    );
+    await o.q("select public.import_entries($1, 'production', 'en-US', $2::jsonb, 'keep')", [
+      project,
+      JSON.stringify([{ key: "a", value: "Hello" }]),
+    ]);
+    const [{ id: key }] = await o.q<{ id: string }>(
+      "select id from public.keys where project_id = $1 and name = 'a'",
+      [project],
+    );
+    const mk = async (scopes: string[]) =>
+      (
+        await o.q<{ k: { id: string; key: string } }>(
+          "select public.create_api_key($1, 'agent', $2::text[]) as k",
+          [org, scopes],
+        )
+      )[0]!.k;
+    return { owner, org, o, svc, project, key, mk };
+  }
+
+  it("accepts the propose scope and rejects unknown ones", async () => {
+    const s = await setup();
+    const k = await s.mk(["read", "propose"]);
+    const auth = await s.svc.q<{ scopes: string[] }>(
+      "select * from public.authenticate_api_key($1)",
+      [k.key],
+    );
+    expect(auth[0]!.scopes).toEqual(["read", "propose"]);
+    await expect(s.mk(["admin"])).rejects.toThrow(/Invalid scope/);
+  });
+
+  it("files a suggestion attributed to the key; people see it came from an agent", async () => {
+    const s = await setup();
+    const k = await s.mk(["propose"]);
+    const [{ id }] = await s.svc.q<{ id: string }>(
+      "select public.system_add_suggestion($1,$2,'es','Hola',$3,'greeting') as id",
+      [s.org, s.key, k.id],
+    );
+    const list = (
+      await s.o.q<{ l: { id: string; from_agent: boolean; agent_note: string }[] }>(
+        "select public.list_suggestions($1,'es') as l",
+        [s.key],
+      )
+    )[0]!.l;
+    expect(list).toMatchObject([{ id, from_agent: true, agent_note: "greeting" }]);
+    // The live translation is untouched until a person accepts.
+    const t = await s.svc.q<{ value: string }>(
+      "select value from public.translations where key_id = $1 and locale = 'es'",
+      [s.key],
+    );
+    expect(t[0]!.value).toBe("");
+    await s.o.q("select public.accept_suggestion($1)", [id]);
+    const after = await s.svc.q<{ value: string }>(
+      "select value from public.translations where key_id = $1 and locale = 'es'",
+      [s.key],
+    );
+    expect(after[0]!.value).toBe("Hola");
+  });
+
+  it("is service-only, org-confined, and refuses revoked keys, duplicates and the wrong language", async () => {
+    const s = await setup();
+    const k = await s.mk(["propose"]);
+    await expect(
+      s.o.q("select public.system_add_suggestion($1,$2,'es','x',$3)", [s.org, s.key, k.id]),
+    ).rejects.toThrow(/permission denied/);
+    const other = await db.user();
+    const org2 = await db.org(other);
+    await expect(
+      s.svc.q("select public.system_add_suggestion($1,$2,'es','x',$3)", [org2, s.key, k.id]),
+    ).rejects.toThrow(/Key not found/);
+    await expect(
+      s.svc.q("select public.system_add_suggestion($1,$2,'fr','x',$3)", [s.org, s.key, k.id]),
+    ).rejects.toThrow(/not a target/);
+    await s.svc.q("select public.system_add_suggestion($1,$2,'es','Hola',$3)", [
+      s.org,
+      s.key,
+      k.id,
+    ]);
+    await expect(
+      s.svc.q("select public.system_add_suggestion($1,$2,'es','Hola',$3)", [s.org, s.key, k.id]),
+    ).rejects.toThrow(/already exists/);
+    await s.o.q("select public.revoke_api_key($1)", [k.id]);
+    await expect(
+      s.svc.q("select public.system_add_suggestion($1,$2,'es','Otra',$3)", [s.org, s.key, k.id]),
+    ).rejects.toThrow(/API key not found/);
+  });
+});
