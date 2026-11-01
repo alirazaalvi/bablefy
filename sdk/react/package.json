@@ -1,0 +1,40 @@
+{
+  "name": "@bablefy/react",
+  "version": "0.1.0",
+  "description": "React and Next.js bindings for Bablefy over-the-air translations.",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "types": "./src/index.d.ts",
+  "sideEffects": false,
+  "license": "UNLICENSED",
+  "keywords": [
+    "i18n",
+    "localization",
+    "react",
+    "nextjs",
+    "translations"
+  ],
+  "peerDependencies": {
+    "@bablefy/js": "^0.1.0",
+    "react": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alirazaalvi/bablefy.git",
+    "directory": "sdk/react"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

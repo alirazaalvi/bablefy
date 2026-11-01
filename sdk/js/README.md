@@ -23,6 +23,7 @@ await i18n.setLocale("de");
 - Only **approved** translations are served (unless the distribution includes drafts), so reviewers stay in control of what ships.
 - A key missing in the active locale falls back to `fallbackLocale`, then to the key itself.
 - `format` is pluggable: the default handles `{name}` placeholders; pass `intl-messageformat` for ICU plurals.
+- **Server rendering:** `await i18n.init(); const snapshot = i18n.snapshot()` on the server, then `createBablefy({ ..., initial: snapshot })` in the browser: `t()` works on the first render and `init()` only revalidates.
 - `refresh()` costs one tiny `manifest.json` request when nothing changed.
 - The distribution URL is read-only and safe to ship in a client app, but revoke it in Bablefy if it leaks.
 

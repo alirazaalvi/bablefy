@@ -22,12 +22,21 @@ export interface BablefyOptions {
   fetch?: typeof fetch;
   format?: (message: string, params: Record<string, unknown> | undefined, locale: string) => string;
   onError?: (error: Error) => void;
+  /** A `snapshot()` taken on the server; strings work immediately and `init()` revalidates them. */
+  initial?: BablefySnapshot;
+}
+
+export interface BablefySnapshot {
+  manifest: Manifest | null;
+  strings: Record<string, { etag?: string | null; data: Record<string, string> }>;
 }
 
 export interface Bablefy {
   init(): Promise<Bablefy>;
   readonly locale: string;
   readonly manifest: Manifest | null;
+  /** JSON-serializable copy of the loaded strings, for `initial`. */
+  snapshot(): BablefySnapshot;
   setLocale(locale: string): Promise<void>;
   t(key: string, params?: Record<string, unknown>): string;
   has(key: string): boolean;

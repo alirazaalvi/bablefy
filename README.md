@@ -111,6 +111,10 @@ Compared with Lokalise and Crowdin, Bablefy covers the core workflow: projects, 
 
 Not built yet: screenshots and in-context editing (no object storage), screenshot-aware AI context, a real-expansion layout preview, arbitrary named branches, Figma, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
 
+## SDKs
+
+Backend clients for **Python, Ruby, Java, Go, PHP and .NET** (generated from the REST API, API-key authenticated), over-the-air bindings for **JavaScript, React/Next.js, Vue/Nuxt, Angular, Swift and Kotlin**, and the CLI. See [sdk/README.md](sdk/README.md). Regenerate the backend clients after changing a REST route with `bun scripts/sdk-gen/run.ts`; a unit test fails if they are stale. Nothing is published to a package registry yet.
+
 ## AI agents (MCP)
 
 Bablefy speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `POST /api/public/mcp`, so Claude Desktop, Claude Code, Cursor and other agents can work with an organization's translations directly.

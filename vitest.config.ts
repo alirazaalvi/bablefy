@@ -1,6 +1,14 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { existsSync } from "node:fs";
 import path from "node:path";
+
+// The Vue and Angular bindings are tested against their frameworks, installed per package (`npm install` in sdk/vue and
+// sdk/angular); without them those suites are skipped rather than failing.
+const missingFrameworks = [
+  ["vue", "sdk/vue/node_modules/vue"],
+  ["angular", "sdk/angular/node_modules/@angular/core"],
+].flatMap(([name, dir]) => (existsSync(path.resolve(__dirname, dir!)) ? [] : [`sdk/${name}/**`]));
 
 export default defineConfig({
   plugins: [react()],
@@ -16,9 +24,13 @@ export default defineConfig({
       "cli/test/**/*.test.mjs",
       "sdk/**/test/**/*.test.mjs",
     ],
-    exclude: [...configDefaults.exclude, "**/*.perf.test.ts"],
+    exclude: [...configDefaults.exclude, "**/*.perf.test.ts", ...missingFrameworks],
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+      // The framework bindings in sdk/* depend on the core SDK; resolve it from source in tests.
+      "@bablefy/js": path.resolve(__dirname, "./sdk/js/src/index.mjs"),
+    },
   },
 });

@@ -19,6 +19,9 @@ const DEFAULT_FORMAT = (message, params) =>
  * @param {(message:string, params:Record<string,unknown>|undefined, locale:string)=>string} [options.format]
  *        Message formatter. The default replaces {name} placeholders; plug in intl-messageformat for ICU plurals.
  * @param {(error: Error) => void} [options.onError]
+ * @param {{manifest?: object, strings?: Record<string, {etag?: string|null, data: Record<string,string>}>}} [options.initial]
+ *        A `snapshot()` taken on the server: strings are available immediately (server rendering, hydration), and
+ *        `init()` then only revalidates them.
  */
 export function createBablefy(options) {
   const base = options.url.replace(/\/+$/, "");
@@ -27,8 +30,9 @@ export function createBablefy(options) {
   const storage = options.storage ?? null;
   const strings = new Map(); // locale -> { etag, data }
   const listeners = new Set();
+  for (const [l, entry] of Object.entries(options.initial?.strings ?? {})) strings.set(l, entry);
   let locale = options.locale;
-  let manifest = null;
+  let manifest = options.initial?.manifest ?? null;
   let timer = null;
   const fail = (e) => (options.onError ? options.onError(e) : undefined);
   const cacheKey = (l) => `bablefy:${base}:${l}`;
@@ -99,6 +103,10 @@ export function createBablefy(options) {
     },
     get locale() {
       return locale;
+    },
+    /** Everything needed to start another client with the same strings (`initial`): JSON-serializable. */
+    snapshot() {
+      return { manifest, strings: Object.fromEntries(strings) };
     },
     get manifest() {
       return manifest;

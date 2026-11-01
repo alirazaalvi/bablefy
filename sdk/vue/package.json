@@ -1,0 +1,43 @@
+{
+  "name": "@bablefy/vue",
+  "version": "0.1.0",
+  "description": "Vue 3 and Nuxt bindings for Bablefy over-the-air translations.",
+  "type": "module",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "types": "./src/index.d.ts",
+  "sideEffects": false,
+  "license": "UNLICENSED",
+  "keywords": [
+    "i18n",
+    "localization",
+    "vue",
+    "nuxt",
+    "translations"
+  ],
+  "peerDependencies": {
+    "@bablefy/js": "^0.1.0",
+    "vue": "^3.3.0"
+  },
+  "devDependencies": {
+    "vue": "^3.5.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alirazaalvi/bablefy.git",
+    "directory": "sdk/vue"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

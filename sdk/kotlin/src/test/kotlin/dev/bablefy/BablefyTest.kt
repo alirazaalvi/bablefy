@@ -1,0 +1,109 @@
+package dev.bablefy
+
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+
+/** A fake distribution: serves files with ETags, answers 304 to matching If-None-Match and records requests. */
+class FakeServer {
+    val files = mutableMapOf(
+        "en-US" to """{"hello":"Hello, {name}!","only.en":"English only"}""",
+        "es" to """{"hello":"Hola, {name}!"}""",
+        "de" to """{"hello":"Hallo, {name}!"}""",
+    )
+    var version = "v1"
+    var down = false
+    val hits = mutableListOf<Pair<String, String?>>()
+
+    val fetcher = Fetcher { url, etag ->
+        val path = url.substringAfterLast('/')
+        hits += path to etag
+        when {
+            down -> FetchResult(500, null, "no")
+            path == "manifest.json" -> FetchResult(200, null, """{"source_locale":"en-US","locales":["es","de"],"version":"$version"}""")
+            else -> {
+                val locale = path.removeSuffix(".json")
+                val body = files[locale]
+                when {
+                    body == null -> FetchResult(404, null, "{}")
+                    etag == "\"$locale:$body\"" -> FetchResult(304, null, "")
+                    else -> FetchResult(200, "\"$locale:$body\"", body)
+                }
+            }
+        }
+    }
+}
+
+class BablefyTest {
+    private val server = FakeServer()
+    private val dirs = mutableListOf<File>()
+    private fun cacheDir() = Files.createTempDirectory("bablefy").toFile().also { dirs += it }
+    private fun client(locale: String = "es", cache: BablefyCache? = null) =
+        Bablefy("https://x.test/api/public/ota/bd_token/", locale, cache = cache, fetcher = server.fetcher)
+
+    @AfterTest fun cleanup() { dirs.forEach { it.deleteRecursively() } }
+
+    @Test fun `translates with placeholders and falls back per key`() = runBlocking {
+        val b = client().apply { start() }
+        assertEquals("en-US", b.manifest?.sourceLocale)
+        assertEquals("Hola, Ada!", b.t("hello", mapOf("name" to "Ada")))
+        assertEquals("Hola, {name}!", b.t("hello"))
+        assertEquals("English only", b.t("only.en"))
+        assertEquals("missing.key", b.t("missing.key"))
+        assertFalse(b.has("only.en"))
+    }
+
+    @Test fun `switches language, bumps the version and emits an update`() = runBlocking {
+        val b = client().apply { start() }
+        val before = b.version.value
+        b.setLocale("de")
+        assertEquals("Hallo, Ada!", b.t("hello", mapOf("name" to "Ada")))
+        assertEquals(before + 1, b.version.value)
+        assertFailsWith<BablefyException> { b.setLocale("fr") }.also { assertEquals(404, it.status) }
+        assertEquals("de", b.locale)
+    }
+
+    @Test fun `refresh uses conditional requests and picks up changes`() = runBlocking {
+        val b = client().apply { start() }
+        assertFalse(b.refresh()) // manifest version unchanged: no locale requests
+        server.version = "v2"
+        assertFalse(b.refresh())
+        assertTrue(server.hits.any { it.first == "es.json" && it.second != null })
+        server.files["es"] = """{"hello":"Buenas, {name}!"}"""
+        server.version = "v3"
+        assertTrue(b.refresh())
+        assertEquals("Buenas, Ada!", b.t("hello", mapOf("name" to "Ada")))
+    }
+
+    @Test fun `uses the disk cache when offline`() = runBlocking {
+        val cache = FileCache(cacheDir())
+        client(cache = cache).start()
+        server.down = true
+        val offline = client(cache = cache).apply { start() } // requests fail, cached strings are enough
+        assertEquals("Hola, Ada!", offline.t("hello", mapOf("name" to "Ada")))
+        assertFailsWith<BablefyException> { client(cache = FileCache(cacheDir())).start() } // nothing cached
+        Unit // a test must return Unit, not the exception assertFailsWith returns
+    }
+
+    @Test fun `fillPlaceholders leaves unknown placeholders and handles unicode`() {
+        assertEquals("Olá, Zoë! {missing} 🎉 3", Bablefy.fillPlaceholders("Olá, {name}! {missing} 🎉 { count }", mapOf("name" to "Zoë", "count" to 3)))
+        assertEquals("plain", Bablefy.fillPlaceholders("plain", null))
+    }
+
+    @Test fun `updates flow emits the locale after a switch`() = runBlocking {
+        val b = client().apply { start() }
+        val first = async { b.updates.first() }
+        yield()
+        b.setLocale("de")
+        assertEquals("de", first.await())
+    }
+}
