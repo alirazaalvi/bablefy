@@ -170,6 +170,51 @@ describe("translateItems", () => {
     expect(stored()[0]).toMatchObject({ _value: "Guardar", _status: "ai" });
   });
 
+  it("gives the model the requester's note alongside the string's own context, for every language", async () => {
+    supabaseMock.onTable("keys", () => [key("k2", "Save", { context: "Button label" })]);
+    supabaseMock.onTable("translations", () => [tr("k2", "es"), tr("k2", "de")]);
+    await translateItems(deps(), {
+      ...req([
+        { keyId: "k2", locale: "es" },
+        { keyId: "k2", locale: "de" },
+      ]),
+      context: "  Banking app checkout, formal tone  ",
+    });
+    expect(calls).toHaveLength(2);
+    for (const c of calls) {
+      expect(c.requestNote).toBe("Banking app checkout, formal tone");
+      const prompt = buildSystemPrompt(c);
+      expect(prompt).toContain("Context: Button label");
+      expect(prompt).toContain("Banking app checkout, formal tone");
+    }
+  });
+
+  it("omits the note when it is blank, and does not let an old memory match override a requested reading", async () => {
+    supabaseMock.onTable("translation_memory", () => ({ target_text: "Guardar" }));
+    supabaseMock.onTable("keys", () => [key("k2", "Save")]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    const blank = await translateItems(deps(), {
+      ...req([{ keyId: "k2", locale: "es" }]),
+      context: "   ",
+    });
+    expect(blank[0]).toMatchObject({ via: "tm" });
+    expect(
+      buildSystemPrompt({
+        sourceLocale: "en",
+        targetLocale: "es",
+        glossaryBlock: "",
+        context: "",
+        maxLength: null,
+      }),
+    ).not.toContain("Note from");
+    const noted = await translateItems(deps(), {
+      ...req([{ keyId: "k2", locale: "es" }]),
+      context: "Saving a game",
+    });
+    expect(noted[0]).toMatchObject({ via: "model" });
+    expect(calls[0]!.requestNote).toBe("Saving a game");
+  });
+
   it("retries once when a placeholder is lost, then stores a low-confidence draft", async () => {
     const out = await translateItems(
       deps({ reply: () => "Bienvenido de nuevo" }),

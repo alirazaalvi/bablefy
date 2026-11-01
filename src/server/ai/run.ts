@@ -65,6 +65,7 @@ const body = z.discriminatedUnion("action", [
     orgId: id,
     text: z.string().min(1).max(2000),
     targetLocale: z.string().min(2).max(35),
+    context: z.string().trim().max(500).optional(),
   }),
   z.object({ action: z.literal("summarize_report"), orgId: id, data: z.unknown() }),
   z.object({ action: z.literal("memory_cleanup"), orgId: id }),

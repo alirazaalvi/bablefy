@@ -18,6 +18,7 @@ const bodySchema = z.object({
     .min(1)
     .max(200),
   overwrite: z.boolean().optional().default(false),
+  context: z.string().trim().max(1000).optional(),
 });
 
 export interface Caller {

@@ -870,7 +870,7 @@ export async function askAssistant(
 // 11. Translate arbitrary text (comments, suggestions) -------------------------------------------------------------
 export async function translateText(
   deps: AiDeps,
-  req: { orgId: string; text: string; targetLocale: string },
+  req: { orgId: string; text: string; targetLocale: string; context?: string | undefined },
 ): Promise<string> {
   await requireMember(deps, req.orgId);
   const text = req.text.trim();
@@ -878,7 +878,7 @@ export async function translateText(
   if (text.length > 2000) throw new Error("That text is too long to translate here");
   const { llm } = await openLlm(deps, req.orgId, null, "translate_text");
   const out = await llm.complete({
-    system: `Translate the text inside <data> into ${req.targetLocale}. Keep names, @mentions and placeholders unchanged. Reply with only the translation. ${DATA_RULE}`,
+    system: `Translate the text inside <data> into ${req.targetLocale}. Keep names, @mentions and placeholders unchanged. Reply with only the translation.${req.context?.trim() ? ` Context from the requester, to choose the right meaning and tone: ${req.context.trim()}` : ""} ${DATA_RULE}`,
     user: untrusted("text", text),
     maxTokens: 1200,
   });

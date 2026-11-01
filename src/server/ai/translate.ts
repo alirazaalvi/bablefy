@@ -17,6 +17,8 @@ export interface TranslateRequest {
   environment: string;
   items: TranslateItem[];
   overwrite: boolean;
+  /** Optional context for the whole request (where the text appears, tone, audience). Needs a chat model. */
+  context?: string | undefined;
 }
 export interface ItemResult {
   keyId: string;
@@ -224,16 +226,19 @@ export async function translateItems(
       results.set(rid(item), { ...item, status: "skipped" });
       continue;
     }
-    const tm = await admin
-      .from("translation_memory")
-      .select("target_text")
-      .eq("org_id", project.org_id)
-      .eq("source_locale", project.source_locale)
-      .eq("target_locale", item.locale)
-      .eq("source_text", key.source_text)
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // A note means the requester wants a specific reading, so an old memory match must not silently win.
+    const tm = req.context?.trim()
+      ? { data: null }
+      : await admin
+          .from("translation_memory")
+          .select("target_text")
+          .eq("org_id", project.org_id)
+          .eq("source_locale", project.source_locale)
+          .eq("target_locale", item.locale)
+          .eq("source_text", key.source_text)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
     let creds: Creds;
     try {
       creds = await credsFor(item.locale);
@@ -374,6 +379,10 @@ export async function translateItems(
         context: key.context,
         maxLength: key.max_length,
         contextBlock: ctx?.text ?? "",
+        ...(req.context?.trim() &&
+        (w.creds.providerId === "anthropic" || w.creds.providerId === "openai")
+          ? { requestNote: req.context.trim() }
+          : {}),
       };
       const problems = (text: string) =>
         missingPlaceholders(key.source_text, text).length > 0 ||
@@ -393,7 +402,11 @@ export async function translateItems(
         out,
         w.creds,
         "model",
-        { ...(ctx?.stats ?? {}), glossaryTerms: terms.length },
+        {
+          ...(ctx?.stats ?? {}),
+          glossaryTerms: terms.length,
+          ...(args.requestNote ? { note: args.requestNote.slice(0, 300) } : {}),
+        },
         unsafe,
       );
       if (w.creds.source === "platform")

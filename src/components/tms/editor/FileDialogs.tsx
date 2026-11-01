@@ -281,7 +281,11 @@ export function BulkDialog({
   busy,
   progress,
   onConfirm,
+  note,
+  onNoteChange,
 }: {
+  note?: string;
+  onNoteChange?: (v: string) => void;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   title: string;
@@ -306,6 +310,24 @@ export function BulkDialog({
                 : `${count.toLocaleString()} ${noun} match the current filters. ${detail}`}
           </DialogDescription>
         </DialogHeader>
+        {onNoteChange && (
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-note">Context for the AI (optional)</Label>
+            <textarea
+              id="ai-note"
+              rows={3}
+              maxLength={1000}
+              disabled={busy}
+              value={note ?? ""}
+              onChange={(e) => onNoteChange(e.target.value)}
+              placeholder="e.g. Checkout screen of a banking app. Formal tone, the customer is a small-business owner."
+              className="w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm"
+            />
+            <p className="text-xs text-muted-foreground">
+              Applies to every language in this run, together with each string's own context.
+            </p>
+          </div>
+        )}
         {progress && (
           <p role="status" className="text-sm text-muted-foreground">
             Processed {progress.done} of {progress.total}…

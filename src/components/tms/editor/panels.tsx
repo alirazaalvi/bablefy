@@ -180,9 +180,16 @@ export function AiPanel({
   canRun: boolean;
   onDone: () => void;
 }) {
+  const [note, setNote] = useState("");
   const run = useMutation({
     mutationFn: () =>
-      aiTranslate({ projectId, env, items: [{ keyId, locale }], overwrite: !!cell?.value }),
+      aiTranslate({
+        projectId,
+        env,
+        items: [{ keyId, locale }],
+        overwrite: !!cell?.value,
+        ...(note.trim() ? { context: note } : {}),
+      }),
     onSuccess: (r) => {
       const item = r[0];
       if (item?.status === "error") toast.error(item.error ?? "AI translation failed");
@@ -211,6 +218,16 @@ export function AiPanel({
           <span className="text-muted-foreground">No AI suggestion stored for this language.</span>
         )}
       </div>
+      {canRun && (
+        <input
+          aria-label="Context for the AI"
+          maxLength={1000}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Optional: tell the AI what this text is for"
+          className="mt-2 h-8 w-full rounded border border-input bg-background px-2 text-xs"
+        />
+      )}
       {canRun && (
         <div className="mt-2 flex justify-end">
           <Button

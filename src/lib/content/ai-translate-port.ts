@@ -24,6 +24,8 @@ export async function aiTranslate(p: {
   env: EnvironmentName;
   items: AiItem[];
   overwrite?: boolean;
+  /** Optional note for the AI about these strings (where they appear, tone, audience). */
+  context?: string;
   onProgress?: (done: number, total: number) => void;
 }): Promise<AiResult[]> {
   const { data } = await supabase.auth.getSession();
@@ -42,6 +44,7 @@ export async function aiTranslate(p: {
         environment: p.env,
         items: chunk,
         overwrite: p.overwrite ?? false,
+        ...(p.context?.trim() ? { context: p.context.trim() } : {}),
       }),
     });
     if (!res.ok) {

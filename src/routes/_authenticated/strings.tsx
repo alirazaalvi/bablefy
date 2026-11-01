@@ -237,8 +237,10 @@ function StringsPage() {
     }
     return { ids: ids.slice(0, 1000), items: items.slice(0, 1000) };
   }
+  const [aiNote, setAiNote] = useState("");
   async function openBulk(kind: "ai" | "submit" | "approve") {
     setBulk({ count: null, items: [], ids: [], busy: false, progress: null });
+    setAiNote("");
     setDialog(kind);
     try {
       const { ids, items } = await collect(
@@ -259,6 +261,7 @@ function StringsPage() {
             projectId: pid!,
             env,
             items: bulk.items,
+            context: aiNote,
             onProgress: (done, total) => setBulk((b) => ({ ...b, progress: { done, total } })),
           }),
         );
@@ -753,6 +756,7 @@ function StringsPage() {
             progress={bulk.progress}
             count={bulk.count}
             onConfirm={runBulk}
+            {...(dialog === "ai" ? { note: aiNote, onNoteChange: setAiNote } : {})}
             title={
               dialog === "ai"
                 ? "Translate with AI"

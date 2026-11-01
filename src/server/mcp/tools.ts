@@ -317,6 +317,14 @@ export const TOOLS = [
         .array(z.object({ keyId: uuid, locale }))
         .min(1)
         .max(50),
+      context: z
+        .string()
+        .trim()
+        .max(1000)
+        .optional()
+        .describe(
+          "Optional: where the text appears, tone, audience. Applied to every language in this call.",
+        ),
     }),
     async run(ctx, a) {
       const ai = needAi(ctx);
@@ -332,7 +340,13 @@ export const TOOLS = [
           embedFor: ai.embedFor,
           source: "ai",
         },
-        { projectId: p.id, environment: "production", items: a.items, overwrite: false },
+        {
+          projectId: p.id,
+          environment: "production",
+          items: a.items,
+          overwrite: false,
+          ...(a.context ? { context: a.context } : {}),
+        },
       );
       return { results };
     },
