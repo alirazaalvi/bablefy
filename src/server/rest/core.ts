@@ -59,10 +59,21 @@ export interface Ctx {
   deps: RestDeps;
 }
 
+export interface QueryParam {
+  name: string;
+  type: "string" | "integer" | "number" | "boolean";
+  required?: boolean;
+  description: string;
+}
+
 export interface Route {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   pattern: string;
   summary: string;
+  /** Stable operation name used by generated SDKs (camelCase). Set on every API-key route. */
+  id?: string;
+  /** Documented query parameters. */
+  query?: QueryParam[];
   /** Allow API keys (otherwise a user access token is required). */
   key?: boolean;
   body?: z.ZodType;
@@ -280,18 +291,34 @@ export function buildOpenApi(routes: Route[]) {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const r of routes) {
     const p = r.pattern.replace(/:(\w+)/g, "{$1}");
+    let schema: unknown = { type: "object" };
+    if (r.body) {
+      try {
+        schema = z.toJSONSchema(r.body, { target: "draft-7", io: "input" });
+      } catch {
+        // A schema JSON Schema cannot express falls back to a plain object.
+      }
+    }
     (paths[p] ??= {})[r.method.toLowerCase()] = {
       summary: r.summary,
+      ...(r.id ? { operationId: r.id } : {}),
       "x-api-key-access": !!r.key,
-      parameters: [...r.pattern.matchAll(/:(\w+)/g)].map((m) => ({
-        name: m[1],
-        in: "path",
-        required: true,
-        schema: { type: "string" },
-      })),
-      ...(r.body
-        ? { requestBody: { content: { "application/json": { schema: { type: "object" } } } } }
-        : {}),
+      parameters: [
+        ...[...r.pattern.matchAll(/:(\w+)/g)].map((m) => ({
+          name: m[1],
+          in: "path",
+          required: true,
+          schema: { type: "string" },
+        })),
+        ...(r.query ?? []).map((q) => ({
+          name: q.name,
+          in: "query",
+          required: !!q.required,
+          description: q.description,
+          schema: { type: q.type },
+        })),
+      ],
+      ...(r.body ? { requestBody: { content: { "application/json": { schema } } } } : {}),
       responses: {
         "200": { description: "Success" },
         "401": { description: "Not authenticated" },

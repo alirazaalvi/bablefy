@@ -197,6 +197,8 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/projects",
     summary: "List projects with key and locale counts and progress",
     key: true,
+    id: "listProjects",
+    query: [{ name: "archived", type: "boolean", description: "Include archived projects" }],
     async run(ctx) {
       const includeArchived = ctx.query.get("archived") === "true";
       let q = ctx.db
@@ -258,6 +260,7 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/projects/:projectId",
     summary: "Get a project with its locales",
     key: true,
+    id: "getProject",
     async run(ctx) {
       const p = await project(ctx);
       const locales = must(
@@ -396,6 +399,16 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/projects/:projectId/keys",
     summary: "List keys with translations (cursor pagination)",
     key: true,
+    id: "listKeys",
+    query: [
+      {
+        name: "environment",
+        type: "string",
+        description: "dev, staging or production (default production)",
+      },
+      { name: "limit", type: "integer", description: "Page size, 1-200 (default 50)" },
+      { name: "cursor", type: "string", description: "next_cursor from the previous page" },
+    ],
     async run(ctx) {
       const p = await project(ctx);
       const limit = intParam(ctx, "limit", 50, 1, 200);
@@ -441,6 +454,7 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/projects/:projectId/keys",
     summary: "Create a key",
     key: true,
+    id: "createKey",
     body: keyBody,
     async run(ctx) {
       const p = await project(ctx, true);
@@ -484,6 +498,7 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/projects/:projectId/keys/:keyId/translations/:locale",
     summary: "Save a translation (user: draft or submit; API key: stored as draft)",
     key: true,
+    id: "saveTranslation",
     body: z.object({
       value: z.string(),
       expected_version: z.number().int().optional(),
@@ -529,6 +544,7 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/projects/:projectId/pre-translate",
     summary: "Fill untranslated strings from translation memory as drafts",
     key: true,
+    id: "preTranslate",
     body: z.object({
       environment: env.default("production"),
       locales: z.array(locale).max(100).optional(),
@@ -551,6 +567,7 @@ export const routes: Route[] = [
     summary:
       "Find and replace in one language's translations (dry_run defaults to true: preview first)",
     key: true,
+    id: "replaceInTranslations",
     body: z.object({
       environment: env.default("production"),
       locale,
@@ -653,6 +670,7 @@ export const routes: Route[] = [
     summary:
       "Import a localization file for one locale (API keys: write scope; creates drafts only)",
     key: true,
+    id: "importFile",
     body: z.object({
       environment: env.default("production"),
       locale,
@@ -692,6 +710,18 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/projects/:projectId/export",
     summary: "Export a locale as a localization file (approved translations unless all=true)",
     key: true,
+    id: "exportFile",
+    query: [
+      { name: "locale", type: "string", required: true, description: "Language to export" },
+      { name: "format", type: "string", description: "File format (default: the project's)" },
+      {
+        name: "environment",
+        type: "string",
+        description: "dev, staging or production (default production)",
+      },
+      { name: "all", type: "boolean", description: "Include unapproved translations" },
+      { name: "pseudo", type: "boolean", description: "Pseudo-localize the output" },
+    ],
     async run(ctx) {
       const p = await project(ctx);
       const l = locale.safeParse(ctx.query.get("locale"));
@@ -726,6 +756,8 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/glossary/terms",
     summary: "List glossary terms with translations",
     key: true,
+    id: "listGlossaryTerms",
+    query: [{ name: "project_id", type: "string", description: "Only this project's terms" }],
     async run(ctx) {
       let q = ctx.db
         .from("glossary_terms")
@@ -810,6 +842,13 @@ export const routes: Route[] = [
     summary:
       "Browse and search translation-memory segments (query: q, source_locale, target_locale, page)",
     key: true,
+    id: "listTmSegments",
+    query: [
+      { name: "q", type: "string", description: "Search text" },
+      { name: "source_locale", type: "string", description: "Source language" },
+      { name: "target_locale", type: "string", description: "Target language" },
+      { name: "page", type: "integer", description: "Page number" },
+    ],
     async run(ctx) {
       const page = intParam(ctx, "page", 1, 1, 100000);
       const sl = ctx.query.get("source_locale");
@@ -967,6 +1006,8 @@ export const routes: Route[] = [
     pattern: "/orgs/:orgId/runs",
     summary: "List recent workflow runs",
     key: true,
+    id: "listRuns",
+    query: [{ name: "workflow_id", type: "string", description: "Only this workflow's runs" }],
     async run(ctx) {
       let q = ctx.db
         .from("workflow_runs")
@@ -1118,6 +1159,17 @@ export const routes: Route[] = [
     summary:
       "Progress in words per language, contributors and daily activity (query: project_id, environment, from, to)",
     key: true,
+    id: "reportSummary",
+    query: [
+      { name: "project_id", type: "string", description: "Limit to one project" },
+      {
+        name: "environment",
+        type: "string",
+        description: "dev, staging or production (default production)",
+      },
+      { name: "from", type: "string", description: "Start date (YYYY-MM-DD)" },
+      { name: "to", type: "string", description: "End date (YYYY-MM-DD)" },
+    ],
     async run(ctx) {
       const date = (name: string) => {
         const v = ctx.query.get(name);
@@ -1142,6 +1194,17 @@ export const routes: Route[] = [
     summary:
       "Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment)",
     key: true,
+    id: "costEstimate",
+    query: [
+      { name: "rate_translate", type: "number", description: "Price per word to translate" },
+      { name: "rate_review", type: "number", description: "Price per word to review" },
+      { name: "project_id", type: "string", description: "Limit to one project" },
+      {
+        name: "environment",
+        type: "string",
+        description: "dev, staging or production (default production)",
+      },
+    ],
     async run(ctx) {
       const rate = (name: string) => {
         const v = ctx.query.get(name);

@@ -1,0 +1,209 @@
+import { type Op, camel, HEADER } from "./model";
+
+function method(op: Op): string {
+  const fields = op.body ?? op.query;
+  const kind = op.body ? "body" : "query";
+  const params = op.pathParams.map((p) => `String ${camel(p)}`);
+  const path = op.pathParams.reduce(
+    (s, p) => s.replace(`{${p}}`, `" + enc(${camel(p)}) + "`),
+    op.path,
+  );
+  const doc = [
+    `    /**`,
+    `     * ${op.summary}.`,
+    ...fields.map(
+      (f) =>
+        `     * <p>${kind} ${f.name}${f.required ? " (required)" : ""}${f.description ? `: ${f.description}` : ""}${f.enum ? ` One of: ${f.enum.join(", ")}.` : ""}`,
+    ),
+    `     */`,
+  ].join("\n");
+  const call = (arg: string) =>
+    `        return request("${op.method}", "${path}", ${kind === "query" ? arg : "null"}, ${kind === "body" ? arg : "null"});`;
+  if (!fields.length)
+    return `${doc}\n    public JsonNode ${camel(op.id)}(${params.join(", ")}) {\n${call("null")}\n    }\n`;
+  const full = [...params, `Map<String, ?> ${kind}`].join(", ");
+  const short =
+    op.body || fields.some((f) => f.required)
+      ? ""
+      : `    public JsonNode ${camel(op.id)}(${params.join(", ")}) {\n        return ${camel(op.id)}(${[...op.pathParams.map(camel), "null"].join(", ")});\n    }\n\n`;
+  return `${doc}\n${short}    public JsonNode ${camel(op.id)}(${full}) {\n${call(kind)}\n    }\n`;
+}
+
+export function java(ops: Op[]): string {
+  return `// ${HEADER}
+package dev.bablefy;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Set;
+
+/**
+ * Bablefy API client for an organization API key (Settings &gt; API keys). Thread-safe.
+ *
+ * <pre>{@code
+ * Bablefy client = Bablefy.builder().apiKey("lk_...").build();
+ * for (JsonNode key : client.iterKeys(projectId)) System.out.println(key.get("name").asText());
+ * }</pre>
+ */
+public final class Bablefy {
+    public static final String VERSION = "0.1.0";
+    public static final String DEFAULT_URL = "https://bablefy.aliraza432.workers.dev";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Set<String> RETRY_ON_SERVER_ERROR = Set.of("GET", "PUT", "DELETE");
+
+    private final String apiKey;
+    private final String baseUrl;
+    private final Duration timeout;
+    private final int maxRetries;
+    private final HttpClient http;
+
+    /** The API answered with an error status, or could not be reached (status 0). */
+    public static final class BablefyException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final int status;
+        private final transient JsonNode details;
+
+        public BablefyException(int status, String message, JsonNode details) {
+            super(status == 0 ? message : status + ": " + message);
+            this.status = status;
+            this.details = details;
+        }
+
+        public int status() { return status; }
+        public JsonNode details() { return details; }
+    }
+
+    public static final class Builder {
+        private String apiKey = System.getenv("BABLEFY_API_KEY");
+        private String baseUrl = System.getenv("BABLEFY_URL") != null ? System.getenv("BABLEFY_URL") : DEFAULT_URL;
+        private Duration timeout = Duration.ofSeconds(30);
+        private int maxRetries = 3;
+
+        public Builder apiKey(String apiKey) { this.apiKey = apiKey; return this; }
+        public Builder baseUrl(String baseUrl) { this.baseUrl = baseUrl; return this; }
+        public Builder timeout(Duration timeout) { this.timeout = timeout; return this; }
+        public Builder maxRetries(int maxRetries) { this.maxRetries = maxRetries; return this; }
+        public Bablefy build() { return new Bablefy(this); }
+    }
+
+    public static Builder builder() { return new Builder(); }
+
+    private Bablefy(Builder b) {
+        if (b.apiKey == null || b.apiKey.isEmpty()) throw new IllegalArgumentException("Pass apiKey or set BABLEFY_API_KEY");
+        this.apiKey = b.apiKey;
+        this.baseUrl = b.baseUrl.replaceAll("/+$", "");
+        this.timeout = b.timeout;
+        this.maxRetries = b.maxRetries;
+        this.http = HttpClient.newBuilder().connectTimeout(b.timeout).build();
+    }
+
+    // Helpers -------------------------------------------------------------------------------------------------------
+    /** Every key of a project, fetched page by page as you iterate. */
+    public Iterable<JsonNode> iterKeys(String projectId) { return iterKeys(projectId, null); }
+
+    public Iterable<JsonNode> iterKeys(String projectId, Map<String, ?> query) {
+        return () -> new Iterator<JsonNode>() {
+            private String cursor = null;
+            private boolean done = false;
+            private Iterator<JsonNode> page = new ArrayList<JsonNode>().iterator();
+
+            @Override public boolean hasNext() {
+                while (!page.hasNext() && !done) {
+                    java.util.LinkedHashMap<String, Object> q = new java.util.LinkedHashMap<>();
+                    if (query != null) q.putAll(query);
+                    if (cursor != null) q.put("cursor", cursor);
+                    JsonNode res = listKeys(projectId, q);
+                    List<JsonNode> keys = new ArrayList<>();
+                    res.path("keys").forEach(keys::add);
+                    page = keys.iterator();
+                    JsonNode next = res.path("next_cursor");
+                    cursor = next.isTextual() && !next.asText().isEmpty() ? next.asText() : null;
+                    done = cursor == null;
+                }
+                return page.hasNext();
+            }
+
+            @Override public JsonNode next() {
+                if (!hasNext()) throw new NoSuchElementException();
+                return page.next();
+            }
+        };
+    }
+
+    // Transport -----------------------------------------------------------------------------------------------------
+    private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20"); }
+
+    private JsonNode request(String method, String path, Map<String, ?> query, Map<String, ?> body) {
+        StringBuilder url = new StringBuilder(baseUrl).append("/api/public/v1").append(path);
+        if (query != null) {
+            char sep = '?';
+            for (Map.Entry<String, ?> e : query.entrySet()) {
+                if (e.getValue() == null) continue;
+                url.append(sep).append(enc(e.getKey())).append('=').append(enc(String.valueOf(e.getValue())));
+                sep = '&';
+            }
+        }
+        String payload;
+        try {
+            payload = body == null ? null : JSON.writeValueAsString(body);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Request body is not valid JSON: " + e.getMessage(), e);
+        }
+        int attempt = 0;
+        while (true) {
+            HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(url.toString())).timeout(timeout)
+                .header("Authorization", "Bearer " + apiKey)
+                .header("Accept", "application/json")
+                .header("User-Agent", "bablefy-java/" + VERSION);
+            if (payload != null) req.header("Content-Type", "application/json");
+            req.method(method, payload == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(payload));
+            HttpResponse<String> res;
+            try {
+                res = http.send(req.build(), HttpResponse.BodyHandlers.ofString());
+            } catch (IOException e) {
+                if (method.equals("GET") && attempt < maxRetries) { pause(null, attempt++); continue; }
+                throw new BablefyException(0, "Could not reach " + baseUrl + ": " + e.getMessage(), null);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new BablefyException(0, "Interrupted", null);
+            }
+            int code = res.statusCode();
+            if (code < 400) {
+                try {
+                    return res.body().isEmpty() ? null : JSON.readTree(res.body());
+                } catch (IOException e) {
+                    throw new BablefyException(code, "The API returned invalid JSON", null);
+                }
+            }
+            boolean retriable = code == 429 || (code >= 500 && RETRY_ON_SERVER_ERROR.contains(method));
+            if (retriable && attempt < maxRetries) { pause(res.headers().firstValue("Retry-After").orElse(null), attempt++); continue; }
+            JsonNode err = null;
+            try { err = JSON.readTree(res.body()); } catch (IOException ignored) { /* not JSON */ }
+            String message = err != null && err.hasNonNull("error") ? err.get("error").asText() : "HTTP " + code;
+            throw new BablefyException(code, message, err == null ? null : err.get("details"));
+        }
+    }
+
+    private static void pause(String retryAfter, int attempt) {
+        double seconds = Math.min(0.5 * Math.pow(2, attempt), 8.0);
+        try { if (retryAfter != null) seconds = Math.min(Double.parseDouble(retryAfter), 30.0); } catch (NumberFormatException ignored) { /* keep backoff */ }
+        try { Thread.sleep((long) (seconds * 1000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
+    // Operations ----------------------------------------------------------------------------------------------------
+${ops.map(method).join("\n")}}
+`;
+}
