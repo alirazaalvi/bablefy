@@ -21,6 +21,8 @@ export class LlmError extends Error {
   constructor(
     message: string,
     readonly status = 0,
+    /** `refusal`: the provider answered but declined; another model may not. */
+    readonly reason?: "refusal",
   ) {
     super(message);
   }
@@ -49,7 +51,9 @@ export function createLlm(cfg: LlmConfig, f: F = fetch): Llm {
         });
         if (!res.ok)
           throw new LlmError(`Anthropic request failed (HTTP ${res.status})`, res.status);
-        const body = (await res.json()) as { content?: { text?: string }[] };
+        const body = (await res.json()) as { content?: { text?: string }[]; stop_reason?: string };
+        if (body.stop_reason === "refusal")
+          throw new LlmError("The model declined this request", res.status, "refusal");
         return String(body.content?.[0]?.text ?? "").trim();
       }
       const res = await f("https://api.openai.com/v1/chat/completions", {

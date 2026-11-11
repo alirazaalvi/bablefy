@@ -274,6 +274,72 @@ describe("translateItems", () => {
     spy.mockRestore();
   });
 
+  it("retries a string on the fallback model when the provider is overloaded, and records which model answered", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    supabaseMock.onTable("ai_routing", () => ({ fallback_model: null, fallback_enabled: true }));
+    supabaseMock.onTable("keys", () => [key("k2", "Save")]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    supabaseMock.onRpc("resolve_provider", () => ({
+      source: "organization",
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    }));
+    supabaseMock.onTable("provider_configs", () => ({
+      secret_ciphertext: "v1.x.y",
+      model: "claude-opus-5-5",
+    }));
+    const out = await translateItems(
+      deps({
+        reply: (a) => {
+          if (a.model === "claude-opus-5-5")
+            throw new ProviderCallError("Anthropic failed (HTTP 529)", 529);
+          return "Guardar";
+        },
+      }),
+      req([{ keyId: "k2", locale: "es" }]),
+    );
+    expect(out[0]).toMatchObject({ status: "ai", value: "Guardar" });
+    expect(calls.map((c) => c.model)).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
+    warn.mockRestore();
+  });
+
+  it("does not retry on bad credentials or when fallback is switched off", async () => {
+    supabaseMock.onTable("keys", () => [key("k2", "Save")]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    supabaseMock.onRpc("resolve_provider", () => ({
+      source: "organization",
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    }));
+    supabaseMock.onTable("provider_configs", () => ({
+      secret_ciphertext: "v1.x.y",
+      model: "claude-opus-5-5",
+    }));
+    const out = await translateItems(
+      deps({
+        reply: () => {
+          throw new ProviderCallError("Anthropic failed (HTTP 401)", 401);
+        },
+      }),
+      req([{ keyId: "k2", locale: "es" }]),
+    );
+    expect(out[0]).toMatchObject({ status: "error" });
+    expect(calls).toHaveLength(1);
+
+    calls = [];
+    supabaseMock.onTable("ai_routing", () => ({ fallback_model: null, fallback_enabled: false }));
+    const off = await translateItems(
+      deps({
+        reply: () => {
+          throw new ProviderCallError("Anthropic failed (HTTP 503)", 503);
+        },
+      }),
+      req([{ keyId: "k2", locale: "es" }]),
+    );
+    expect(off[0]).toMatchObject({ status: "error" });
+    expect(calls).toHaveLength(1);
+  });
+
   it("retries once when a placeholder is lost, then stores a low-confidence draft", async () => {
     const out = await translateItems(
       deps({ reply: () => "Bienvenido de nuevo" }),

@@ -166,7 +166,7 @@ export async function reviewTranslations(
   if (rows.some((r) => r.org_id !== orgId))
     throw new Error("Translations must belong to one organization");
   if (deps.userId) await requirePermission(deps, orgId, "translations.ai", "run AI review");
-  const { llm, model } = await openLlm(deps, orgId, rows[0]!.project_id, "review");
+  const { llm, served } = await openLlm(deps, orgId, rows[0]!.project_id, "review");
   const { data: ks } = await admin
     .from("keys")
     .select("id, name, source_text, context, max_length")
@@ -254,7 +254,7 @@ export async function reviewTranslations(
       _score: score,
       _issues: issues,
       _summary: r.summary,
-      _model: model,
+      _model: served(),
     });
     if (save.error) throw new Error(save.error.message);
     // The routing number: the review score adjusted by objective signals, stored with its reasons.

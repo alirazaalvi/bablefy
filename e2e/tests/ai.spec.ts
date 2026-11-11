@@ -244,6 +244,57 @@ test.describe("autopilot", () => {
   });
 });
 
+test.describe("undo and routing", () => {
+  test("undoes an autopilot run from Project > AI, keeping nothing the AI did not write", async ({
+    page,
+    request,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Undo Co");
+    await createProject(page, "undo-app", "es");
+    await addKey(page, "undo.one", "One");
+    await page.goto("/projects");
+    await page.getByRole("link", { name: /undo-app/ }).click();
+    const ai = page.getByRole("region", { name: "AI" });
+    await ai.getByLabel("Translate new strings automatically").click();
+    await ai.getByRole("button", { name: "Save AI automation" }).click();
+    await expect(page.getByText("AI automation saved")).toBeVisible();
+    const run = await request.post("/api/public/jobs/ai_autopilot", {
+      headers: { authorization: "Bearer e2e-cron-secret" },
+    });
+    expect(await run.json()).toMatchObject({ translated: 1 });
+
+    await page.reload();
+    const runs = page.getByRole("region", { name: "Recent AI runs" });
+    await expect(runs).toContainText("Autopilot");
+    await expect(runs).toContainText("1 translated");
+    await runs.getByRole("button", { name: /Undo AI run/ }).click();
+    await expect(page.getByText("Reverted 1 change")).toBeVisible();
+    await expect(runs).toContainText("undone");
+
+    await page.goto("/strings");
+    const editor = await openEditor(page, "undo.one");
+    await expect(editor.getByRole("textbox", { name: "Translation (es)" })).toHaveValue("");
+  });
+
+  test("saves model routing in Settings", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Route Co");
+    await page.goto("/settings");
+    const section = page
+      .getByRole("heading", { name: "Model routing" })
+      .locator("xpath=ancestor::section");
+    await section.getByLabel("Model for quick checks (optional)").fill("claude-haiku-5-5");
+    await section.getByRole("button", { name: "Save routing" }).click();
+    await expect(page.getByText("Model routing saved")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Model for quick checks (optional)")).toHaveValue(
+      "claude-haiku-5-5",
+    );
+    await page.getByLabel("Model for quick checks (optional)").fill("bad model!");
+    await page.getByRole("button", { name: "Save routing" }).click();
+    await expect(page.getByText(/letters, digits/)).toBeVisible();
+  });
+});
+
 test.describe("more AI tools", () => {
   test("back-translation check, alternatives and how an AI translation was produced", async ({
     page,

@@ -25,7 +25,10 @@ import { downloadText } from "@/lib/glossary/api";
 import { mfaApi } from "@/lib/auth/flows";
 import {
   deleteProviderRoute,
+  fetchModelRouting,
   fetchProviderRoutes,
+  saveModelRouting,
+  type ModelRouting,
   saveProviderRoute,
   type ProviderRoute,
 } from "@/lib/ai/api";
@@ -1815,6 +1818,87 @@ export function LanguageRoutingSection() {
           Route language
         </Button>
       </form>
+    </Section>
+  );
+}
+
+/** Cheaper model for quick checks, and what to do when a model is overloaded or declines. */
+export function ModelRoutingSection() {
+  const { current, hasPermission } = useTenant();
+  const orgId = current!.id;
+  const refresh = useRefresh("model-routing");
+  const routing = useQuery({
+    queryKey: tenantKey("model-routing", orgId),
+    queryFn: () => fetchModelRouting(orgId),
+  });
+  const [form, setForm] = useState<ModelRouting | null>(null);
+  const value = form ?? routing.data ?? null;
+  const save = useMutation({
+    mutationFn: (r: ModelRouting) => saveModelRouting(orgId, r),
+    onSuccess: async () => {
+      setForm(null);
+      await refresh();
+      toast.success("Model routing saved");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (!hasPermission("org.manage")) return null;
+  return (
+    <Section
+      title="Model routing"
+      description="Run quick, low-stakes AI checks on a cheaper model, and keep working when a model is overloaded or declines a request. Leave the fields empty to use your configured model for everything."
+    >
+      {value && (
+        <form
+          className="space-y-4 p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate(value);
+          }}
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="fast-model">Model for quick checks (optional)</Label>
+              <Input
+                id="fast-model"
+                placeholder="e.g. claude-haiku-5-5"
+                value={value.fast_model ?? ""}
+                onChange={(e) => setForm({ ...value, fast_model: e.target.value || null })}
+              />
+              <p className="text-xs text-muted-foreground">
+                Source checks, string notes, glossary suggestions and summaries. Translation, review
+                and the assistant always use your configured model.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fallback-model">Fallback model (optional)</Label>
+              <Input
+                id="fallback-model"
+                placeholder="chosen automatically"
+                value={value.fallback_model ?? ""}
+                disabled={!value.fallback_enabled}
+                onChange={(e) => setForm({ ...value, fallback_model: e.target.value || null })}
+              />
+              <p className="text-xs text-muted-foreground">
+                Tried when the main model is down, overloaded or declines a request.
+              </p>
+            </div>
+          </div>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span>Fall back to another model on failures</span>
+            <Switch
+              aria-label="Fall back to another model on failures"
+              checked={value.fallback_enabled}
+              onCheckedChange={(v) => setForm({ ...value, fallback_enabled: v })}
+            />
+          </label>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={save.isPending || form === null}>
+              Save routing
+            </Button>
+          </div>
+        </form>
+      )}
     </Section>
   );
 }

@@ -493,3 +493,43 @@ export async function resolveStyleSuggestion(id: string, action: "accept" | "dis
   if (error) throw new Error(errorMessage(error));
   return data as unknown as { status: string; added?: number };
 }
+
+// Model routing -------------------------------------------------------------------------------------------------------
+export interface ModelRouting {
+  fast_model: string | null;
+  fallback_model: string | null;
+  fallback_enabled: boolean;
+}
+export const DEFAULT_ROUTING: ModelRouting = {
+  fast_model: null,
+  fallback_model: null,
+  fallback_enabled: true,
+};
+export async function fetchModelRouting(orgId: string): Promise<ModelRouting> {
+  const { data, error } = await supabase
+    .from("ai_routing")
+    .select("fast_model, fallback_model, fallback_enabled")
+    .eq("org_id", orgId)
+    .maybeSingle();
+  if (error) throw new Error(errorMessage(error));
+  return (data as ModelRouting | null) ?? DEFAULT_ROUTING;
+}
+const MODEL_ID = /^[A-Za-z0-9._:/-]{1,80}$/;
+export async function saveModelRouting(orgId: string, r: ModelRouting) {
+  for (const m of [r.fast_model, r.fallback_model])
+    if (m && !MODEL_ID.test(m))
+      throw new Error(
+        "A model id uses letters, digits and . _ : / - only, for example claude-haiku-5-5.",
+      );
+  const { error } = await supabase.from("ai_routing").upsert(
+    {
+      org_id: orgId,
+      fast_model: r.fast_model?.trim() || null,
+      fallback_model: r.fallback_model?.trim() || null,
+      fallback_enabled: r.fallback_enabled,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "org_id" },
+  );
+  if (error) throw new Error(errorMessage(error));
+}

@@ -1,6 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the data client is used structurally; rows are validated where they matter */
 // Resolves which model an organization's AI features run on and meters platform usage like translation does.
 import { LlmError, type Llm, type LlmConfig } from "@/server/ai/llm";
+import {
+  createRoutedLlm,
+  fallbackModel,
+  modelForTier,
+  NO_ROUTING,
+  tierOf,
+  type Candidate,
+  type Family,
+  type Routing,
+} from "@/server/ai/routing";
 import { BudgetExceededError, ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
 
 export type Db = {
@@ -51,8 +61,31 @@ export async function requireMember(deps: AiDeps, orgId: string) {
 
 export interface OpenedLlm {
   llm: Llm;
+  /** The model requests go to first. */
   model: string;
+  /** The model that answered the last request, which differs from `model` after a failover. */
+  served: () => string;
   source: "platform" | "organization";
+}
+
+/** The organization's routing settings; any problem reading them means "no routing", never a failed request. */
+async function loadRouting(admin: Db, orgId: string): Promise<Routing> {
+  try {
+    const { data } = await admin
+      .from("ai_routing")
+      .select("fast_model, fallback_model, fallback_enabled")
+      .eq("org_id", orgId)
+      .maybeSingle();
+    return data
+      ? {
+          fast_model: data.fast_model ?? null,
+          fallback_model: data.fallback_model ?? null,
+          fallback_enabled: data.fallback_enabled !== false,
+        }
+      : NO_ROUTING;
+  } catch {
+    return NO_ROUTING;
+  }
 }
 
 /**
@@ -103,7 +136,61 @@ export async function openLlm(
     throw new AiUnavailableError(
       "AI features need an Anthropic or OpenAI key (Settings → Machine translation) or the platform key.",
     );
-  const inner = deps.makeLlm(cfg);
+  // Pick the model for this feature's tier, then line up what to try if it fails.
+  const routing = await loadRouting(deps.admin, orgId);
+  const configured = cfg.model;
+  const primary: LlmConfig = {
+    ...cfg,
+    model: modelForTier(cfg.provider, configured, tierOf(feature), routing),
+  };
+  const candidates: Candidate[] = [
+    { model: primary.model, provider: primary.provider, make: async () => deps.makeLlm(primary) },
+  ];
+  const seen = new Set([`${primary.provider}:${primary.model}`]);
+  const add = (provider: Family, model: string, make: () => Promise<Llm>) => {
+    const key = `${provider}:${model}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push({ model, provider, make });
+  };
+  if (routing.fallback_enabled) {
+    // A fast model that struggles falls back to the configured one first, then to the named or default fallback.
+    if (primary.model !== configured)
+      add(primary.provider, configured, async () => deps.makeLlm(cfg));
+    const alt = fallbackModel(primary.provider, configured, routing);
+    if (alt) add(primary.provider, alt, async () => deps.makeLlm({ ...cfg, model: alt }));
+    if (source === "organization") {
+      // Another provider the organization has its own key for.
+      try {
+        const { data: others } = await deps.admin
+          .from("provider_configs")
+          .select("provider, model, secret_ciphertext, enabled")
+          .eq("org_id", orgId);
+        for (const o of (others ?? []) as {
+          provider: string;
+          model: string;
+          secret_ciphertext: string | null;
+          enabled: boolean;
+        }[]) {
+          if (o.provider === primary.provider || !o.secret_ciphertext || o.enabled === false)
+            continue;
+          if (o.provider !== "anthropic" && o.provider !== "openai") continue;
+          const secret = o.secret_ciphertext;
+          add(o.provider, o.model, async () =>
+            deps.makeLlm({
+              provider: o.provider as Family,
+              apiKey: await deps.decrypt(secret),
+              model: o.model,
+            }),
+          );
+        }
+      } catch {
+        // Other providers are a bonus; without them the chain is just the models above.
+      }
+    }
+  }
+  const routed = createRoutedLlm(candidates);
+  const inner: Llm = routed;
   const metered: Llm = {
     async complete(r) {
       const inChars = r.system.length + r.user.length;
@@ -140,5 +227,5 @@ export async function openLlm(
       return out;
     },
   };
-  return { llm: metered, model: cfg.model, source };
+  return { llm: metered, model: primary.model, served: routed.served, source };
 }

@@ -5,6 +5,7 @@ import {
   ApiKeysSection,
   AuditSection,
   LanguageRoutingSection,
+  ModelRoutingSection,
   OrganizationSection,
   PlanUsageSection,
   QaRulesSection,
@@ -43,6 +44,7 @@ function SettingsPage() {
         <SsoSection />
         <ProvidersSection />
         <LanguageRoutingSection />
+        <ModelRoutingSection />
         <ApiKeysSection />
         <QaRulesSection />
         <WebhooksSection />

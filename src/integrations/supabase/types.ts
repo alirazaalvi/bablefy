@@ -1250,6 +1250,39 @@ export type Database = {
           },
         ];
       };
+      ai_routing: {
+        Row: {
+          fallback_enabled: boolean;
+          fallback_model: string | null;
+          fast_model: string | null;
+          org_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          fallback_enabled?: boolean;
+          fallback_model?: string | null;
+          fast_model?: string | null;
+          org_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          fallback_enabled?: boolean;
+          fallback_model?: string | null;
+          fast_model?: string | null;
+          org_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ai_routing_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: true;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       provider_routes: {
         Row: {
           locale: string;

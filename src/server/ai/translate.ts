@@ -6,6 +6,7 @@ import { icuProblems } from "@/server/ai/icu";
 import { translationContext, type ContextStats } from "@/server/ai/context";
 import { outputProblems } from "@/server/ai/safety";
 import { TM_EXACT_CONFIDENCE } from "@/server/ai/confidence";
+import { failover, fallbackModel, NO_ROUTING, type Routing } from "@/server/ai/routing";
 import { lazyBatch, type Batch, type BatchSource } from "@/server/ai/batch";
 import type { ProviderId, Translator } from "@/server/ai/providers";
 
@@ -212,6 +213,36 @@ export async function translateItems(
     return credCache.get(routed)!;
   };
 
+  // Organization routing: when a model is overloaded or down, retry the string on the fallback model.
+  let routing: Routing = NO_ROUTING;
+  try {
+    const r = await admin
+      .from("ai_routing")
+      .select("fast_model, fallback_model, fallback_enabled")
+      .eq("org_id", project.org_id)
+      .maybeSingle();
+    const row = r.data as { fallback_model: string | null; fallback_enabled: boolean } | null;
+    if (row)
+      routing = {
+        fast_model: null,
+        fallback_model: row.fallback_model,
+        fallback_enabled: row.fallback_enabled !== false,
+      };
+  } catch {
+    // Routing is optional.
+  }
+  /** Calls the translator, moving to the fallback model on a provider failure. Returns the model that answered. */
+  const callModel = async (a: Parameters<Translator["translate"]>[0]) => {
+    const family = a.provider === "anthropic" || a.provider === "openai" ? a.provider : null;
+    const alt = family ? fallbackModel(family, a.model, routing) : null;
+    if (!family || !alt) return { out: await deps.translator.translate(a), model: a.model };
+    const r = await failover([
+      { model: a.model, provider: family, run: () => deps.translator.translate(a) },
+      { model: alt, provider: family, run: () => deps.translator.translate({ ...a, model: alt }) },
+    ]);
+    return { out: r.value, model: r.model };
+  };
+
   // Decide what needs work, then pre-flight the credit quota for the model calls (no model call happens if it fails).
   const results = new Map<string, ItemResult>();
   const rid = (i: TranslateItem) => `${i.keyId}:${i.locale}`;
@@ -319,6 +350,8 @@ export async function translateItems(
     via: "model" | "tm",
     context: Partial<ContextStats> & { glossaryTerms?: number },
     safety: string[],
+    /** The model that actually answered, which differs from the configured one after a failover. */
+    servedBy?: string,
   ) => {
     try {
       const t = trOf(item.keyId, item.locale);
@@ -329,7 +362,7 @@ export async function translateItems(
         translation_id: t.id,
         locale: item.locale,
         value,
-        model: deps.modelOverride || c.model,
+        model: servedBy ?? (deps.modelOverride || c.model),
         provider: c.providerId,
         key_source: c.source,
         via,
@@ -402,8 +435,8 @@ export async function translateItems(
       const problems = (text: string) =>
         missingPlaceholders(key.source_text, text).length > 0 ||
         icuProblems(key.source_text, text, item.locale).length > 0;
-      let out = await deps.translator.translate(args);
-      if (problems(out)) out = await deps.translator.translate(args);
+      let { out, model: usedModel } = await callModel(args);
+      if (problems(out)) ({ out, model: usedModel } = await callModel(args));
       const unsafe = outputProblems(key.source_text, out);
       const lost = problems(out) || out === "" || unsafe.length > 0;
       const s = await store(item, out, lost ? "draft" : "ai", lost);
@@ -424,6 +457,7 @@ export async function translateItems(
           ...(args.requestNote ? { note: args.requestNote.slice(0, 300) } : {}),
         },
         unsafe,
+        usedModel,
       );
       if (w.creds.source === "platform")
         await admin.rpc("record_mt_usage", {
