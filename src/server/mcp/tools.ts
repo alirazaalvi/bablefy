@@ -339,6 +339,7 @@ export const TOOLS = [
           platformKey: ai.platformKey,
           embedFor: ai.embedFor,
           source: "ai",
+          batchSource: "agent",
         },
         {
           projectId: p.id,

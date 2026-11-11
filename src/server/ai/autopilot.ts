@@ -1,6 +1,7 @@
 // Scheduled automation: translate new strings and review fresh AI translations for projects that switched it on,
 // then approve the ones that clear the project's score threshold. Bounded per run; failures only skip an item.
 import type { AiDeps } from "@/server/ai/access";
+import { lazyBatch } from "@/server/ai/batch";
 import { reviewTranslations } from "@/server/ai/features";
 import { translateItems } from "@/server/ai/translate";
 import type { Translator } from "@/server/ai/providers";
@@ -25,7 +26,15 @@ async function processProject(
   w: Work,
   out: AutopilotSummary,
 ) {
-  const sys: AiDeps = { ...deps, userId: null, can: async () => true };
+  // One batch per project run: translating and approving undo together.
+  const batch = lazyBatch(deps.admin, {
+    orgId: w.org_id,
+    projectId: w.project_id,
+    source: "autopilot",
+    actor: null,
+    label: "Autopilot",
+  });
+  const sys: AiDeps = { ...deps, userId: null, can: async () => true, batch };
   if (w.translate.length) {
     const r = await translateItems(
       {
@@ -36,6 +45,7 @@ async function processProject(
         decrypt: deps.decrypt,
         platformKey: deps.platformKey,
         embedFor: deps.embedFor,
+        batch,
       },
       {
         projectId: w.project_id,
@@ -61,7 +71,10 @@ async function processProject(
             _translation: w.translate[i]!.id,
             _min: w.auto_approve_min,
           });
-          if (ok.data === true) out.autoApproved++;
+          if (ok.data === true) {
+            out.autoApproved++;
+            await batch.note(w.translate[i]!.id, "approve");
+          }
         }
     out.translated += r.filter((x) => x.status === "ai" || x.status === "draft").length;
     out.failed += r.filter((x) => x.status === "error").length;

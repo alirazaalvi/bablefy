@@ -20,6 +20,8 @@ export interface AiDeps {
   platformKey?: string | undefined;
   makeLlm: (cfg: LlmConfig) => Llm;
   embedFor?: import("@/server/ai/embed").EmbedFor | undefined;
+  /** Groups the changes of this run for undo; created on demand when absent. */
+  batch?: import("@/server/ai/batch").Batch | undefined;
 }
 
 export class AiUnavailableError extends Error {}

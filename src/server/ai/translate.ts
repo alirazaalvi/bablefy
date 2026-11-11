@@ -6,6 +6,7 @@ import { icuProblems } from "@/server/ai/icu";
 import { translationContext, type ContextStats } from "@/server/ai/context";
 import { outputProblems } from "@/server/ai/safety";
 import { TM_EXACT_CONFIDENCE } from "@/server/ai/confidence";
+import { lazyBatch, type Batch, type BatchSource } from "@/server/ai/batch";
 import type { ProviderId, Translator } from "@/server/ai/providers";
 
 export interface TranslateItem {
@@ -63,6 +64,9 @@ export interface TranslateDeps {
   modelOverride?: string | undefined;
   /** Finds earlier reviewer corrections by meaning; trigram similarity is used without it. */
   embedFor?: import("@/server/ai/embed").EmbedFor | undefined;
+  /** Shared with the caller (an autopilot run) so translating and approving undo together. */
+  batch?: Batch | undefined;
+  batchSource?: BatchSource | undefined;
 }
 
 const rows = async <T>(q: Resp<unknown[]>, what: string): Promise<T[]> => {
@@ -95,6 +99,16 @@ export async function translateItems(
   if (req.overwrite && !(await deps.can(project.org_id, "projects.configure")))
     throw new ForbiddenError("Only managers and above may overwrite existing translations.");
 
+  const batch =
+    deps.batch ??
+    lazyBatch(admin as never, {
+      orgId: project.org_id,
+      projectId: req.projectId,
+      source:
+        deps.batchSource ??
+        (deps.source === "workflow" ? "workflow" : deps.userId ? "bulk" : "autopilot"),
+      actor: deps.userId,
+    });
   const keyIds = [...new Set(req.items.map((i) => i.keyId))];
   const keys = await rows<{
     id: string;
@@ -337,6 +351,7 @@ export async function translateItems(
           results.set(rid(item), { ...item, status: "skipped" });
           continue;
         }
+        await batch.note(trOf(item.keyId, item.locale)!.id, "translate");
         await audit(item, w.tm, w.creds, "tm", {}, []);
         await admin.rpc("system_set_confidence", {
           _translation: trOf(item.keyId, item.locale)!.id,
@@ -397,6 +412,7 @@ export async function translateItems(
         results.set(rid(item), { ...item, status: "skipped" });
         continue;
       }
+      await batch.note(trOf(item.keyId, item.locale)!.id, "translate");
       await audit(
         item,
         out,

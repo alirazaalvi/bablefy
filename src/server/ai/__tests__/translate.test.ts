@@ -215,6 +215,65 @@ describe("translateItems", () => {
     expect(calls[0]!.requestNote).toBe("Saving a game");
   });
 
+  it("groups every applied write into one undoable batch, and records nothing for skipped ones", async () => {
+    supabaseMock.onRpc("ai_batch_open", () => "batch-1");
+    supabaseMock.onRpc("ai_batch_note", () => true);
+    supabaseMock.onTable("keys", () => [key("k1", "Hello"), key("k2", "Save")]);
+    supabaseMock.onTable("translations", () => [
+      tr("k1"),
+      tr("k2"),
+      tr("k1", "de", "Hallo", "draft"),
+    ]);
+    await translateItems(
+      deps({ userId: null }),
+      req([
+        { keyId: "k1", locale: "es" },
+        { keyId: "k2", locale: "es" },
+        { keyId: "k1", locale: "de" }, // already translated: skipped
+      ]),
+    );
+    const opens = supabaseMock.rpcCalls.filter((c) => c.name === "ai_batch_open");
+    expect(opens).toHaveLength(1);
+    expect(opens[0]!.args).toMatchObject({ _source: "autopilot", _actor: null });
+    const notes = supabaseMock.rpcCalls.filter((c) => c.name === "ai_batch_note");
+    expect(notes).toHaveLength(2);
+    expect(
+      notes.every((n) => n.args["_batch"] === "batch-1" && n.args["_kind"] === "translate"),
+    ).toBe(true);
+  });
+
+  it("opens no batch when nothing was written, and a failing batch never fails the translation", async () => {
+    supabaseMock.onRpc("ai_batch_open", () => "batch-1");
+    supabaseMock.onTable("translations", () => [
+      tr("k1", "es", "Hola", "draft"),
+      tr("k2", "es", "Adiós", "draft"),
+    ]);
+    await translateItems(deps(), req([{ keyId: "k1", locale: "es" }]));
+    expect(supabaseMock.rpcCalls.some((c) => c.name === "ai_batch_open")).toBe(false);
+
+    supabaseMock.reset();
+    supabaseMock.onTable("projects", () => ({ ...project }));
+    supabaseMock.onTable("keys", () => [key("k1", "Hello")]);
+    supabaseMock.onTable("translations", () => [tr("k1")]);
+    supabaseMock.onTable("translation_memory", () => null);
+    supabaseMock.onRpc("resolve_provider", () => ({
+      source: "platform",
+      provider: "platform",
+      model: "m",
+    }));
+    supabaseMock.onRpc("glossary_terms_for", () => []);
+    supabaseMock.onRpc("assert_quota", () => null);
+    supabaseMock.onRpc("system_fill_translation", () => true);
+    supabaseMock.onRpc("record_mt_usage", () => 1);
+    supabaseMock.onRpc("ai_batch_open", () => {
+      throw new Error("db down");
+    });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = await translateItems(deps(), req([{ keyId: "k1", locale: "es" }]));
+    expect(out[0]).toMatchObject({ status: "ai" });
+    spy.mockRestore();
+  });
+
   it("retries once when a placeholder is lost, then stores a low-confidence draft", async () => {
     const out = await translateItems(
       deps({ reply: () => "Bienvenido de nuevo" }),

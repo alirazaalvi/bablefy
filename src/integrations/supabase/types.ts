@@ -2700,6 +2700,14 @@ export type Database = {
         Args: { _org: string; _project: string };
         Returns: Json;
       };
+      ai_batch_undo: {
+        Args: { _batch: string };
+        Returns: Json;
+      };
+      ai_batches_list: {
+        Args: { _limit?: number; _org: string; _project: string };
+        Returns: Json;
+      };
       ai_review_queue: {
         Args: { _limit?: number; _offset?: number; _org: string; _project?: string };
         Returns: Json;

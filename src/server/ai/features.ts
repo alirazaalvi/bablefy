@@ -11,6 +11,7 @@ import {
   type Db,
 } from "@/server/ai/access";
 import { likeEscape, pluralDirective, styleGuideFor } from "@/server/ai/context";
+import { lazyBatch } from "@/server/ai/batch";
 import { correctionsBlock } from "@/server/ai/corrections";
 import { computeConfidence, type ConfidenceReason } from "@/server/ai/confidence";
 import { icuProblems } from "@/server/ai/icu";
@@ -181,6 +182,14 @@ export async function reviewTranslations(
       }[]
     ).map((k) => [k.id, k]),
   );
+  const batch =
+    deps.batch ??
+    lazyBatch(admin, {
+      orgId,
+      projectId: rows[0]!.project_id,
+      source: "review",
+      actor: deps.userId,
+    });
   const out: ReviewResult[] = [];
   const reviewOne = async (t: (typeof rows)[number]): Promise<ReviewResult | null> => {
     const key = keys.get(t.key_id);
@@ -280,6 +289,7 @@ export async function reviewTranslations(
       if (min) {
         const ok = await admin.rpc("system_auto_approve", { _translation: t.id, _min: min });
         autoApproved = ok.data === true;
+        if (autoApproved) await batch.note(t.id, "approve");
       }
     }
     return {

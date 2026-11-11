@@ -8,12 +8,14 @@ import { Switch } from "@/components/ui/switch";
 import { errorMessage } from "@/lib/errors";
 import {
   DEFAULT_AI_SETTINGS,
+  fetchAiBatches,
   fetchAiSettings,
   fetchCorrectionsStats,
   fetchStyleGuides,
   learnStyle,
   saveAiSettings,
   saveStyleGuide,
+  undoAiBatch,
   type AiSettings,
 } from "@/lib/ai/api";
 import { fetchLocales, type ProjectRow } from "@/lib/projects/api";
@@ -40,6 +42,22 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
   const corrections = useQuery({
     queryKey: tenantKey("corrections-stats", orgId, project.id),
     queryFn: () => fetchCorrectionsStats(orgId, project.id),
+  });
+  const canUndo = hasPermission("translations.approve");
+  const batches = useQuery({
+    queryKey: tenantKey("ai-batches", orgId, project.id),
+    queryFn: () => fetchAiBatches(orgId, project.id),
+  });
+  const undo = useMutation({
+    mutationFn: (id: string) => undoAiBatch(id),
+    onSuccess: async (r) => {
+      toast.success(
+        `Reverted ${r.reverted} change${r.reverted === 1 ? "" : "s"}${r.kept ? `, kept ${r.kept} edited since` : ""}`,
+      );
+      await qc.invalidateQueries({ queryKey: tenantKey("ai-batches", orgId, project.id) });
+      await qc.invalidateQueries({ queryKey: tenantKey("strings", orgId) });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
   });
   const [text, setText] = useState<Record<string, string>>({});
   const [form, setForm] = useState<AiSettings>(DEFAULT_AI_SETTINGS);
@@ -86,6 +104,58 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
         strings in the background; nothing is approved unless you set a threshold.
       </p>
       <div className="mt-4 space-y-4">
+        {batches.data && batches.data.length > 0 && (
+          <div className="space-y-1.5" role="region" aria-label="Recent AI runs">
+            <Label>Recent AI runs</Label>
+            <ul className="divide-y divide-border rounded-md border border-border text-sm">
+              {batches.data.map((b) => (
+                <li key={b.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0">
+                    <span className="font-medium">
+                      {
+                        {
+                          bulk: "Bulk translation",
+                          autopilot: "Autopilot",
+                          agent: "Agent",
+                          review: "AI review",
+                          workflow: "Workflow",
+                        }[b.source]
+                      }
+                    </span>{" "}
+                    <span className="text-muted-foreground">
+                      {[
+                        b.translated ? `${b.translated} translated` : "",
+                        b.approved ? `${b.approved} approved` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                      {" · "}
+                      {new Date(b.created_at).toLocaleString()}
+                      {b.undone_at && b.last_undo
+                        ? ` · undone (${b.last_undo.reverted} reverted${b.last_undo.kept ? `, ${b.last_undo.kept} kept` : ""})`
+                        : ""}
+                    </span>
+                  </span>
+                  {canUndo && b.reverted < b.translated + b.approved && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={undo.isPending}
+                      onClick={() => undo.mutate(b.id)}
+                      aria-label={`Undo AI run from ${new Date(b.created_at).toLocaleString()}`}
+                    >
+                      Undo
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              Undo restores what the run changed, except anything edited since. Runs are kept for 30
+              days.
+            </p>
+          </div>
+        )}
         {corrections.data && corrections.data.total > 0 && (
           <p className="text-xs text-muted-foreground" role="status">
             {corrections.data.total} reviewer correction{corrections.data.total === 1 ? "" : "s"}{" "}

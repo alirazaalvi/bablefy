@@ -433,3 +433,32 @@ export async function fetchCorrectionsStats(
   if (error) throw new Error(errorMessage(error));
   return data as unknown as CorrectionsStats;
 }
+
+// Undo for AI runs ----------------------------------------------------------------------------------------------------
+export interface AiBatch {
+  id: string;
+  source: "bulk" | "autopilot" | "agent" | "review" | "workflow";
+  actor_id: string | null;
+  label: string | null;
+  created_at: string;
+  undone_at: string | null;
+  last_undo: { reverted: number; kept: number } | null;
+  translated: number;
+  approved: number;
+  reverted: number;
+}
+export async function fetchAiBatches(orgId: string, projectId: string): Promise<AiBatch[]> {
+  const { data, error } = await supabase.rpc("ai_batches_list", {
+    _org: orgId,
+    _project: projectId,
+    _limit: 10,
+  });
+  if (error) throw new Error(errorMessage(error));
+  return (data as unknown as AiBatch[]) ?? [];
+}
+/** Reverts what the run changed, except anything edited since. */
+export async function undoAiBatch(batchId: string): Promise<{ reverted: number; kept: number }> {
+  const { data, error } = await supabase.rpc("ai_batch_undo", { _batch: batchId });
+  if (error) throw new Error(errorMessage(error));
+  return data as unknown as { reverted: number; kept: number };
+}
