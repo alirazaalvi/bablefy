@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { QuotaExceededError } from "@/server/ai/translate";
 import { proposeStyleRules, runStyleLearning } from "@/server/ai/learn";
 import type { Llm } from "@/server/ai/llm";
 
@@ -125,21 +124,21 @@ describe("runStyleLearning", () => {
 
   it("stops without marking anything failed when credits run out", async () => {
     const h = harness({ work: [W(1), W(2)] });
-    const deps = {
-      ...h.deps,
-      admin: {
-        rpc: async (n: string, a: Record<string, unknown>) =>
-          n === "assert_quota"
-            ? { data: null, error: { message: "Quota used up" } }
-            : (h.admin as { rpc: (n: string, a: Record<string, unknown>) => Promise<unknown> }).rpc(
-                n,
-                a,
-              ),
-      } as never,
+    const inner = h.admin as unknown as {
+      rpc: (n: string, a: Record<string, unknown>) => Promise<unknown>;
+      from: unknown;
     };
+    const admin = {
+      from: inner.from,
+      rpc: (n: string, a: Record<string, unknown>) =>
+        n === "assert_quota"
+          ? Promise.resolve({ data: null, error: { message: "Quota used up" } })
+          : inner.rpc(n, a),
+    };
+    const deps = { ...h.deps, admin: admin as never };
     const out = await runStyleLearning(deps);
     expect(out).toEqual({ suggested: 0, nothingNew: 0, failed: 0 });
-    expect(QuotaExceededError).toBeDefined();
+    expect(h.calls.some((c) => c.name === "ai_style_store")).toBe(false);
   });
 
   it("does nothing while another run holds the lease", async () => {
