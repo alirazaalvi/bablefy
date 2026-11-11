@@ -6,6 +6,8 @@ import {
   fallbackModel,
   modelForTier,
   NO_ROUTING,
+  platformAllows,
+  platformModel,
   tierOf,
   type Candidate,
   type Family,
@@ -129,7 +131,7 @@ export async function openLlm(
     cfg = {
       provider: "anthropic",
       apiKey: deps.platformKey,
-      model: prov?.model || "claude-sonnet-5-5",
+      model: platformModel(prov?.model),
     };
   }
   if (!cfg)
@@ -139,10 +141,10 @@ export async function openLlm(
   // Pick the model for this feature's tier, then line up what to try if it fails.
   const routing = await loadRouting(deps.admin, orgId);
   const configured = cfg.model;
-  const primary: LlmConfig = {
-    ...cfg,
-    model: modelForTier(cfg.provider, configured, tierOf(feature), routing),
-  };
+  // On the platform key only allowlisted models run, whatever the organization's settings say.
+  const allowed = (m: string) => source !== "platform" || platformAllows(m);
+  const tiered = modelForTier(cfg.provider, configured, tierOf(feature), routing);
+  const primary: LlmConfig = { ...cfg, model: allowed(tiered) ? tiered : configured };
   const candidates: Candidate[] = [
     { model: primary.model, provider: primary.provider, make: async () => deps.makeLlm(primary) },
   ];
@@ -158,7 +160,8 @@ export async function openLlm(
     if (primary.model !== configured)
       add(primary.provider, configured, async () => deps.makeLlm(cfg));
     const alt = fallbackModel(primary.provider, configured, routing);
-    if (alt) add(primary.provider, alt, async () => deps.makeLlm({ ...cfg, model: alt }));
+    if (alt && allowed(alt))
+      add(primary.provider, alt, async () => deps.makeLlm({ ...cfg, model: alt }));
     if (source === "organization") {
       // Another provider the organization has its own key for.
       try {

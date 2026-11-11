@@ -1846,7 +1846,7 @@ export function ModelRoutingSection() {
   return (
     <Section
       title="Model routing"
-      description="Run quick, low-stakes AI checks on a cheaper model, and keep working when a model is overloaded or declines a request. Leave the fields empty to use your configured model for everything."
+      description="Run quick, low-stakes AI checks on a cheaper model, and keep working when a model is overloaded or declines a request. Leave the fields empty to use your configured model for everything. Without your own provider key only claude-haiku-5-5, claude-sonnet-5-5 and claude-sonnet-5 are available; other choices are ignored."
     >
       {value && (
         <form

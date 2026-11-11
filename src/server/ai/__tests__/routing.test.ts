@@ -325,6 +325,43 @@ describe("openLlm routing", () => {
     warn.mockRestore();
   });
 
+  it("never runs a model outside the allowlist on the platform key, whatever the settings say", async () => {
+    const warn = sink();
+    const pricey = deps({
+      routing: {
+        fast_model: "claude-fable-5-2",
+        fallback_model: "claude-opus-5-5",
+        fallback_enabled: true,
+      },
+      failing: () => new LlmError("down", 503),
+    });
+    const f = await openLlm(pricey.d, "org", null, "source_check");
+    expect(f.model).toBe("claude-sonnet-5-5"); // the fast model is not allowed, so the configured one is used
+    await expect(f.llm.complete({ system: "s", user: "u" })).rejects.toThrow();
+    expect(pricey.used).toEqual(["anthropic:claude-sonnet-5-5"]); // and the named fallback is not tried either
+    warn.mockRestore();
+  });
+
+  it("an allowlisted fast model still works on the platform key, and an organization's own key may use any model", async () => {
+    const ok = deps({
+      routing: { fast_model: "claude-haiku-5-5", fallback_model: null, fallback_enabled: true },
+    });
+    expect((await openLlm(ok.d, "org", null, "glossary")).model).toBe("claude-haiku-5-5");
+    const own = deps({
+      provider: "organization",
+      routing: { fast_model: "claude-fable-5-2", fallback_model: null, fallback_enabled: true },
+      providers: [
+        {
+          provider: "anthropic",
+          model: "claude-sonnet-5-5",
+          secret_ciphertext: "a",
+          enabled: true,
+        },
+      ],
+    });
+    expect((await openLlm(own.d, "org", null, "glossary")).model).toBe("claude-fable-5-2");
+  });
+
   it("never fails over on bad credentials, and never when fallback is switched off", async () => {
     const auth = deps({ failing: () => new LlmError("bad key", 401) });
     const a = await openLlm(auth.d, "org", null, "review");

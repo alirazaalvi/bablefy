@@ -125,6 +125,24 @@ describe.skipIf(!hasDb)("undo for AI runs", () => {
     expect(await s.row("c")).toMatchObject({ value: "Hola viejo", status: "draft" });
   });
 
+  it("does not record a person's edit that landed between the AI write and the note", async () => {
+    const s = await setup();
+    const b = await s.batch();
+    await s.svc.q("select public.system_fill_translation($1,'es','Hola','ai','ai',null,false)", [
+      await s.key("a"),
+    ]);
+    await s.o.q("select public.save_translation($1,'es','Hola, amigo',null,false)", [
+      await s.key("a"),
+    ]);
+    const noted = await s.svc.q<{ n: boolean }>(
+      "select public.ai_batch_note($1,$2,'translate') as n",
+      [b, (await s.row("a")).id],
+    );
+    expect(noted[0]!.n).toBe(false);
+    expect(await s.undo(s.o, b)).toMatchObject({ reverted: 0, kept: 0 });
+    expect(await s.row("a")).toMatchObject({ value: "Hola, amigo", status: "draft" });
+  });
+
   it("needs the approve permission, and other organizations cannot see or undo it", async () => {
     const s = await setup();
     const b = await s.batch();

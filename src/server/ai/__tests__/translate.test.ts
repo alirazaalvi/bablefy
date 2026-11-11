@@ -340,6 +340,48 @@ describe("translateItems", () => {
     expect(calls).toHaveLength(1);
   });
 
+  it("the platform key only runs allowlisted models: an expensive default or workflow override is replaced", async () => {
+    supabaseMock.onRpc("resolve_provider", () => ({
+      source: "platform",
+      provider: "platform",
+      model: "claude-fable-5-2",
+    }));
+    supabaseMock.onTable("keys", () => [key("k2", "Save")]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    await translateItems(deps(), req([{ keyId: "k2", locale: "es" }]));
+    expect(calls[0]!.model).toBe("claude-sonnet-5-5");
+    calls = [];
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    await translateItems(
+      deps({ modelOverride: "claude-opus-5-5" }),
+      req([{ keyId: "k2", locale: "es" }]),
+    );
+    expect(calls[0]!.model).toBe("claude-sonnet-5-5");
+    calls = [];
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    await translateItems(
+      deps({ modelOverride: "claude-haiku-5-5" }),
+      req([{ keyId: "k2", locale: "es" }]),
+    );
+    expect(calls[0]!.model).toBe("claude-haiku-5-5");
+  });
+
+  it("an organization's own key keeps its chosen model, workflow overrides included", async () => {
+    supabaseMock.onRpc("resolve_provider", () => ({
+      source: "organization",
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+    }));
+    supabaseMock.onTable("provider_configs", () => ({
+      secret_ciphertext: "v1.x.y",
+      model: "claude-opus-5-5",
+    }));
+    supabaseMock.onTable("keys", () => [key("k2", "Save")]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    await translateItems(deps(), req([{ keyId: "k2", locale: "es" }]));
+    expect(calls[0]!.model).toBe("claude-opus-5-5");
+  });
+
   it("retries once when a placeholder is lost, then stores a low-confidence draft", async () => {
     const out = await translateItems(
       deps({ reply: () => "Bienvenido de nuevo" }),

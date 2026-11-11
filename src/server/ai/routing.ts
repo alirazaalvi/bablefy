@@ -34,6 +34,23 @@ export type Family = "anthropic" | "openai";
 export const familyOf = (model: string): Family =>
   /^claude-/i.test(model) ? "anthropic" : "openai";
 
+/**
+ * Models the platform's own key may be used with. Credits are charged per character whatever the model, so letting an
+ * organization name any model would let it spend the platform's money on the most expensive one. Organizations with
+ * their own key may use any model; their own key pays.
+ */
+export const PLATFORM_MODELS: readonly string[] = [
+  "claude-haiku-5-5",
+  "claude-sonnet-5-5",
+  "claude-sonnet-5",
+];
+export const PLATFORM_DEFAULT_MODEL = "claude-sonnet-5-5";
+export const platformAllows = (model: string | null | undefined): model is string =>
+  !!model && PLATFORM_MODELS.includes(model);
+/** The requested model if the platform key may run it, else the default. */
+export const platformModel = (model: string | null | undefined): string =>
+  platformAllows(model) ? model : PLATFORM_DEFAULT_MODEL;
+
 /** What to try when the primary model fails, if the organization named nothing. Same family, never an unreleased id. */
 const DEFAULT_FALLBACKS: Record<string, string> = {
   "claude-fable-5-2": "claude-opus-5-5",

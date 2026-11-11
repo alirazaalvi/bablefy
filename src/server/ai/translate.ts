@@ -6,7 +6,14 @@ import { icuProblems } from "@/server/ai/icu";
 import { translationContext, type ContextStats } from "@/server/ai/context";
 import { outputProblems } from "@/server/ai/safety";
 import { TM_EXACT_CONFIDENCE } from "@/server/ai/confidence";
-import { failover, fallbackModel, NO_ROUTING, type Routing } from "@/server/ai/routing";
+import {
+  failover,
+  fallbackModel,
+  NO_ROUTING,
+  platformAllows,
+  platformModel,
+  type Routing,
+} from "@/server/ai/routing";
 import { lazyBatch, type Batch, type BatchSource } from "@/server/ai/batch";
 import type { ProviderId, Translator } from "@/server/ai/providers";
 
@@ -187,7 +194,7 @@ export async function translateItems(
     base = {
       providerId: "anthropic",
       apiKey: deps.platformKey ?? "",
-      model: prov.model,
+      model: platformModel(prov.model),
       source: "platform",
     };
   }
@@ -231,8 +238,13 @@ export async function translateItems(
   } catch {
     // Routing is optional.
   }
+  /** The model for a call: a workflow's override, but on the platform key only allowlisted models. */
+  const modelFor = (c: Creds) => {
+    const m = deps.modelOverride || c.model;
+    return c.source === "platform" ? platformModel(m) : m;
+  };
   /** Calls the translator, moving to the fallback model on a provider failure. Returns the model that answered. */
-  const callModel = async (a: Parameters<Translator["translate"]>[0]) => {
+  const callModel = async (a: Parameters<Translator["translate"]>[0], source: Creds["source"]) => {
     const family = a.provider === "anthropic" || a.provider === "openai" ? a.provider : null;
     const alt = family ? fallbackModel(family, a.model, routing) : null;
     if (!family || !alt) return { out: await deps.translator.translate(a), model: a.model };
@@ -362,7 +374,7 @@ export async function translateItems(
         translation_id: t.id,
         locale: item.locale,
         value,
-        model: servedBy ?? (deps.modelOverride || c.model),
+        model: servedBy ?? modelFor(c),
         provider: c.providerId,
         key_source: c.source,
         via,
@@ -419,7 +431,7 @@ export async function translateItems(
       const args = {
         provider: w.creds.providerId,
         apiKey: w.creds.apiKey,
-        model: deps.modelOverride || w.creds.model,
+        model: modelFor(w.creds),
         sourceLocale: project.source_locale,
         targetLocale: item.locale,
         text: key.source_text,
@@ -435,8 +447,8 @@ export async function translateItems(
       const problems = (text: string) =>
         missingPlaceholders(key.source_text, text).length > 0 ||
         icuProblems(key.source_text, text, item.locale).length > 0;
-      let { out, model: usedModel } = await callModel(args);
-      if (problems(out)) ({ out, model: usedModel } = await callModel(args));
+      let { out, model: usedModel } = await callModel(args, w.creds.source);
+      if (problems(out)) ({ out, model: usedModel } = await callModel(args, w.creds.source));
       const unsafe = outputProblems(key.source_text, out);
       const lost = problems(out) || out === "" || unsafe.length > 0;
       const s = await store(item, out, lost ? "draft" : "ai", lost);
