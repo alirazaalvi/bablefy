@@ -1060,6 +1060,7 @@ export type Database = {
         Row: {
           alert_below: number;
           auto_approve_min: number | null;
+          auto_learn: boolean;
           auto_review: boolean;
           auto_translate: boolean;
           monthly_credit_budget: number | null;
@@ -1071,6 +1072,7 @@ export type Database = {
         Insert: {
           alert_below?: number;
           auto_approve_min?: number | null;
+          auto_learn?: boolean;
           auto_review?: boolean;
           auto_translate?: boolean;
           monthly_credit_budget?: number | null;
@@ -1081,6 +1083,7 @@ export type Database = {
         Update: {
           alert_below?: number;
           auto_approve_min?: number | null;
+          auto_learn?: boolean;
           auto_review?: boolean;
           auto_translate?: boolean;
           monthly_credit_budget?: number | null;
@@ -2706,6 +2709,14 @@ export type Database = {
       };
       ai_batches_list: {
         Args: { _limit?: number; _org: string; _project: string };
+        Returns: Json;
+      };
+      ai_style_resolve: {
+        Args: { _action: string; _id: string };
+        Returns: Json;
+      };
+      ai_style_suggestions_list: {
+        Args: { _org: string; _project: string };
         Returns: Json;
       };
       ai_review_queue: {

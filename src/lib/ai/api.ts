@@ -234,6 +234,8 @@ export async function fetchReviewQueue(orgId: string, p: { projectId?: string; p
 export interface AiSettings {
   auto_translate: boolean;
   auto_review: boolean;
+  /** Suggest style rules from reviewer corrections (never applied without approval). */
+  auto_learn: boolean;
   auto_approve_min: number | null;
   alert_below: number;
   monthly_credit_budget: number | null;
@@ -241,6 +243,7 @@ export interface AiSettings {
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   auto_translate: false,
   auto_review: false,
+  auto_learn: false,
   auto_approve_min: null,
   alert_below: 70,
   monthly_credit_budget: null,
@@ -248,7 +251,9 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 export async function fetchAiSettings(projectId: string): Promise<AiSettings> {
   const { data, error } = await supabase
     .from("project_ai_settings")
-    .select("auto_translate, auto_review, auto_approve_min, alert_below, monthly_credit_budget")
+    .select(
+      "auto_translate, auto_review, auto_learn, auto_approve_min, alert_below, monthly_credit_budget",
+    )
     .eq("project_id", projectId)
     .maybeSingle();
   if (error) throw new Error(errorMessage(error));
@@ -461,4 +466,30 @@ export async function undoAiBatch(batchId: string): Promise<{ reverted: number; 
   const { data, error } = await supabase.rpc("ai_batch_undo", { _batch: batchId });
   if (error) throw new Error(errorMessage(error));
   return data as unknown as { reverted: number; kept: number };
+}
+
+// Suggested style rules -----------------------------------------------------------------------------------------------
+export interface StyleSuggestion {
+  id: string;
+  locale: string;
+  rules: string;
+  based_on: number;
+  created_at: string;
+}
+export async function fetchStyleSuggestions(
+  orgId: string,
+  projectId: string,
+): Promise<StyleSuggestion[]> {
+  const { data, error } = await supabase.rpc("ai_style_suggestions_list", {
+    _org: orgId,
+    _project: projectId,
+  });
+  if (error) throw new Error(errorMessage(error));
+  return (data as unknown as StyleSuggestion[]) ?? [];
+}
+/** Accepting adds the rules not already in the language's style guide. */
+export async function resolveStyleSuggestion(id: string, action: "accept" | "dismiss") {
+  const { data, error } = await supabase.rpc("ai_style_resolve", { _id: id, _action: action });
+  if (error) throw new Error(errorMessage(error));
+  return data as unknown as { status: string; added?: number };
 }

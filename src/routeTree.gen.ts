@@ -50,6 +50,7 @@ import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.
 import { Route as ApiPublicJobsAi_autopilotRouteImport } from './routes/api/public/jobs.ai_autopilot'
 import { Route as ApiPublicJobsAi_digestRouteImport } from './routes/api/public/jobs.ai_digest'
 import { Route as ApiPublicJobsAi_embedRouteImport } from './routes/api/public/jobs.ai_embed'
+import { Route as ApiPublicJobsAi_learnRouteImport } from './routes/api/public/jobs.ai_learn'
 import { Route as ApiPublicJobsMaintenanceRouteImport } from './routes/api/public/jobs.maintenance'
 import { Route as ApiPublicOtaSplatRouteImport } from './routes/api/public/ota.$'
 import { Route as ApiPublicV1SplatRouteImport } from './routes/api/public/v1/$'
@@ -263,6 +264,11 @@ const ApiPublicJobsAi_embedRoute = ApiPublicJobsAi_embedRouteImport.update({
   path: '/api/public/jobs/ai_embed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsAi_learnRoute = ApiPublicJobsAi_learnRouteImport.update({
+  id: '/api/public/jobs/ai_learn',
+  path: '/api/public/jobs/ai_learn',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsMaintenanceRoute =
   ApiPublicJobsMaintenanceRouteImport.update({
     id: '/api/public/jobs/maintenance',
@@ -333,6 +339,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/ai_autopilot': typeof ApiPublicJobsAi_autopilotRoute
   '/api/public/jobs/ai_digest': typeof ApiPublicJobsAi_digestRoute
   '/api/public/jobs/ai_embed': typeof ApiPublicJobsAi_embedRoute
+  '/api/public/jobs/ai_learn': typeof ApiPublicJobsAi_learnRoute
   '/api/public/jobs/maintenance': typeof ApiPublicJobsMaintenanceRoute
   '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
@@ -379,6 +386,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/ai_autopilot': typeof ApiPublicJobsAi_autopilotRoute
   '/api/public/jobs/ai_digest': typeof ApiPublicJobsAi_digestRoute
   '/api/public/jobs/ai_embed': typeof ApiPublicJobsAi_embedRoute
+  '/api/public/jobs/ai_learn': typeof ApiPublicJobsAi_learnRoute
   '/api/public/jobs/maintenance': typeof ApiPublicJobsMaintenanceRoute
   '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
@@ -428,6 +436,7 @@ export interface FileRoutesById {
   '/api/public/jobs/ai_autopilot': typeof ApiPublicJobsAi_autopilotRoute
   '/api/public/jobs/ai_digest': typeof ApiPublicJobsAi_digestRoute
   '/api/public/jobs/ai_embed': typeof ApiPublicJobsAi_embedRoute
+  '/api/public/jobs/ai_learn': typeof ApiPublicJobsAi_learnRoute
   '/api/public/jobs/maintenance': typeof ApiPublicJobsMaintenanceRoute
   '/api/public/ota/$': typeof ApiPublicOtaSplatRoute
   '/api/public/v1/$': typeof ApiPublicV1SplatRoute
@@ -477,6 +486,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/ai_autopilot'
     | '/api/public/jobs/ai_digest'
     | '/api/public/jobs/ai_embed'
+    | '/api/public/jobs/ai_learn'
     | '/api/public/jobs/maintenance'
     | '/api/public/ota/$'
     | '/api/public/v1/$'
@@ -523,6 +533,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/ai_autopilot'
     | '/api/public/jobs/ai_digest'
     | '/api/public/jobs/ai_embed'
+    | '/api/public/jobs/ai_learn'
     | '/api/public/jobs/maintenance'
     | '/api/public/ota/$'
     | '/api/public/v1/$'
@@ -571,6 +582,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/ai_autopilot'
     | '/api/public/jobs/ai_digest'
     | '/api/public/jobs/ai_embed'
+    | '/api/public/jobs/ai_learn'
     | '/api/public/jobs/maintenance'
     | '/api/public/ota/$'
     | '/api/public/v1/$'
@@ -597,6 +609,7 @@ export interface RootRouteChildren {
   ApiPublicJobsAi_autopilotRoute: typeof ApiPublicJobsAi_autopilotRoute
   ApiPublicJobsAi_digestRoute: typeof ApiPublicJobsAi_digestRoute
   ApiPublicJobsAi_embedRoute: typeof ApiPublicJobsAi_embedRoute
+  ApiPublicJobsAi_learnRoute: typeof ApiPublicJobsAi_learnRoute
   ApiPublicJobsMaintenanceRoute: typeof ApiPublicJobsMaintenanceRoute
   ApiPublicOtaSplatRoute: typeof ApiPublicOtaSplatRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
@@ -893,6 +906,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsAi_embedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/ai_learn': {
+      id: '/api/public/jobs/ai_learn'
+      path: '/api/public/jobs/ai_learn'
+      fullPath: '/api/public/jobs/ai_learn'
+      preLoaderRoute: typeof ApiPublicJobsAi_learnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/maintenance': {
       id: '/api/public/jobs/maintenance'
       path: '/api/public/jobs/maintenance'
@@ -1013,6 +1033,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsAi_autopilotRoute: ApiPublicJobsAi_autopilotRoute,
   ApiPublicJobsAi_digestRoute: ApiPublicJobsAi_digestRoute,
   ApiPublicJobsAi_embedRoute: ApiPublicJobsAi_embedRoute,
+  ApiPublicJobsAi_learnRoute: ApiPublicJobsAi_learnRoute,
   ApiPublicJobsMaintenanceRoute: ApiPublicJobsMaintenanceRoute,
   ApiPublicOtaSplatRoute: ApiPublicOtaSplatRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,

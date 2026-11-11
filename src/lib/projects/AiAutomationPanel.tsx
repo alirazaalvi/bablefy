@@ -11,6 +11,8 @@ import {
   fetchAiBatches,
   fetchAiSettings,
   fetchCorrectionsStats,
+  fetchStyleSuggestions,
+  resolveStyleSuggestion,
   fetchStyleGuides,
   learnStyle,
   saveAiSettings,
@@ -42,6 +44,26 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
   const corrections = useQuery({
     queryKey: tenantKey("corrections-stats", orgId, project.id),
     queryFn: () => fetchCorrectionsStats(orgId, project.id),
+  });
+  const suggestions = useQuery({
+    queryKey: tenantKey("style-suggestions", orgId, project.id),
+    queryFn: () => fetchStyleSuggestions(orgId, project.id),
+  });
+  const resolveSuggestion = useMutation({
+    mutationFn: (v: { id: string; action: "accept" | "dismiss" }) =>
+      resolveStyleSuggestion(v.id, v.action),
+    onSuccess: async (r) => {
+      toast.success(
+        r.status === "accepted"
+          ? r.added
+            ? `Added ${r.added} rule${r.added === 1 ? "" : "s"} to the style guide`
+            : "Those rules were already in the style guide"
+          : "Dismissed",
+      );
+      await qc.invalidateQueries({ queryKey: tenantKey("style-suggestions", orgId, project.id) });
+      await qc.invalidateQueries({ queryKey: tenantKey("style-guides", orgId, project.id) });
+    },
+    onError: (e) => toast.error(errorMessage(e)),
   });
   const canUndo = hasPermission("translations.approve");
   const batches = useQuery({
@@ -104,6 +126,38 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
         strings in the background; nothing is approved unless you set a threshold.
       </p>
       <div className="mt-4 space-y-4">
+        {suggestions.data && suggestions.data.length > 0 && (
+          <div className="space-y-2" role="region" aria-label="Suggested style rules">
+            <Label>Suggested style rules</Label>
+            {suggestions.data.map((s) => (
+              <div key={s.id} className="rounded border border-border bg-card p-3 text-sm">
+                <p className="text-xs text-muted-foreground">
+                  {s.locale}: from {s.based_on} new reviewer corrections
+                </p>
+                <pre className="mt-1 whitespace-pre-wrap font-sans">{s.rules}</pre>
+                {canConfigure && (
+                  <div className="mt-2 flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={resolveSuggestion.isPending}
+                      onClick={() => resolveSuggestion.mutate({ id: s.id, action: "dismiss" })}
+                    >
+                      Dismiss
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={resolveSuggestion.isPending}
+                      onClick={() => resolveSuggestion.mutate({ id: s.id, action: "accept" })}
+                    >
+                      Add to style guide
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         {batches.data && batches.data.length > 0 && (
           <div className="space-y-1.5" role="region" aria-label="Recent AI runs">
             <Label>Recent AI runs</Label>
@@ -259,6 +313,15 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
             disabled={!canConfigure}
             checked={form.auto_review}
             onCheckedChange={(v) => setForm({ ...form, auto_review: v })}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>Suggest style rules from reviewer corrections</span>
+          <Switch
+            aria-label="Suggest style rules automatically"
+            disabled={!canConfigure}
+            checked={form.auto_learn}
+            onCheckedChange={(v) => setForm({ ...form, auto_learn: v })}
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
