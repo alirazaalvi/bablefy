@@ -70,7 +70,10 @@ export function useBablefy() {
   if (!store) throw new Error("useBablefy must be used inside <BablefyProvider>");
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const t = useCallback((key, params) => store.client.t(key, params), [store, snapshot.version, snapshot.locale]);
+  const t = useCallback(
+    (key, params) => store.client.t(key, params),
+    [store, snapshot.version, snapshot.locale],
+  );
   return {
     t,
     locale: snapshot.locale,

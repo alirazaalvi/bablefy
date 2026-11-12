@@ -56,7 +56,8 @@ export function createBablefyPlugin(input) {
 /** `{ t, locale, ready, locales, has, setLocale, client }`; `locale`, `ready` and `locales` are readonly refs. */
 export function useBablefy() {
   const store = inject(KEY, null);
-  if (!store) throw new Error("useBablefy needs the Bablefy plugin: app.use(createBablefyPlugin({ ... }))");
+  if (!store)
+    throw new Error("useBablefy needs the Bablefy plugin: app.use(createBablefyPlugin({ ... }))");
   return {
     t: store.t,
     locale: readonly(store.locale),

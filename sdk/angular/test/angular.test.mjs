@@ -11,14 +11,25 @@ function server(files) {
     if (state.down) return new Response("no", { status: 500 });
     const path = url.slice(URL_BASE.length + 1);
     if (path === "manifest.json")
-      return Response.json({ source_locale: "en-US", locales: ["es", "de"], version: state.version });
+      return Response.json({
+        source_locale: "en-US",
+        locales: ["es", "de"],
+        version: state.version,
+      });
     const locale = decodeURIComponent(path.replace(/\.json$/, ""));
     if (!(locale in state.files)) return new Response("{}", { status: 404 });
-    return new Response(state.files[locale], { status: 200, headers: { etag: `"${state.files[locale]}"` } });
+    return new Response(state.files[locale], {
+      status: 200,
+      headers: { etag: `"${state.files[locale]}"` },
+    });
   });
   return { state, fetchImpl };
 }
-const FILES = { "en-US": '{"hello":"Hello, {name}!","only.en":"English only"}', es: '{"hello":"Hola, {name}!"}', de: '{"hello":"Hallo, {name}!"}' };
+const FILES = {
+  "en-US": '{"hello":"Hello, {name}!","only.en":"English only"}',
+  es: '{"hello":"Hola, {name}!"}',
+  de: '{"hello":"Hallo, {name}!"}',
+};
 
 /** What Angular does at bootstrap: build the injector, run the initializers, then components inject the store. */
 async function bootstrap(input) {
@@ -59,7 +70,13 @@ describe("@bablefy/angular", () => {
   it("can start without waiting, from a server snapshot", async () => {
     const { fetchImpl } = server(FILES);
     const seed = await createBablefy({ url: URL_BASE, locale: "es", fetch: fetchImpl }).init();
-    const providers = provideBablefy({ url: URL_BASE, locale: "es", fetch: fetchImpl, initial: seed.snapshot(), blocking: false });
+    const providers = provideBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      initial: seed.snapshot(),
+      blocking: false,
+    });
     const injector = Injector.create({ providers });
     const store = injector.get(BABLEFY);
     expect(store.ready()).toBe(true);
@@ -71,7 +88,9 @@ describe("@bablefy/angular", () => {
     const { fetchImpl, state } = server(FILES);
     state.down = true;
     const onError = vi.fn();
-    await expect(bootstrap({ url: URL_BASE, locale: "es", fetch: fetchImpl, onError })).rejects.toThrow();
+    await expect(
+      bootstrap({ url: URL_BASE, locale: "es", fetch: fetchImpl, onError }),
+    ).rejects.toThrow();
     expect(onError).toHaveBeenCalled();
   });
 

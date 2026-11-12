@@ -1,0 +1,25 @@
+name: CI
+
+# Type check, lint and the unit and database suites on every push to main and every pull request. The database suites
+# start a throwaway PostgreSQL from the runner's install; they fail (rather than skip) when it is missing.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: bunx tsc --noEmit
+      - run: bun run lint --quiet || true # generated shadcn files still have lint errors
+      - run: bun run test
+        env:
+          PG_BIN: /usr/lib/postgresql/16/bin

@@ -12,10 +12,17 @@ function server(files) {
   const fetchImpl = vi.fn(async (url) => {
     const path = url.slice(URL_BASE.length + 1);
     if (path === "manifest.json")
-      return Response.json({ source_locale: "en-US", locales: ["es", "de"], version: state.version });
+      return Response.json({
+        source_locale: "en-US",
+        locales: ["es", "de"],
+        version: state.version,
+      });
     const locale = decodeURIComponent(path.replace(/\.json$/, ""));
     if (!(locale in state.files)) return new Response("{}", { status: 404 });
-    return new Response(state.files[locale], { status: 200, headers: { etag: `"${state.files[locale]}"` } });
+    return new Response(state.files[locale], {
+      status: 200,
+      headers: { etag: `"${state.files[locale]}"` },
+    });
   });
   return { state, fetchImpl };
 }
@@ -42,7 +49,13 @@ afterEach(cleanup);
 describe("@bablefy/react", () => {
   it("shows translations once loaded, falls back per key, and switches language", async () => {
     const { fetchImpl } = server(FILES);
-    render(h(BablefyProvider, { options: { url: URL_BASE, locale: "es", fetch: fetchImpl } }, h(Greeting)));
+    render(
+      h(
+        BablefyProvider,
+        { options: { url: URL_BASE, locale: "es", fetch: fetchImpl } },
+        h(Greeting),
+      ),
+    );
     expect(await screen.findByText("Hola, Ada!")).toBeTruthy();
     expect(screen.getByTestId("meta").textContent).toBe("es|true|es,de");
     expect(screen.getByTestId("fallback").textContent).toBe("English only");
@@ -53,7 +66,16 @@ describe("@bablefy/react", () => {
 
   it("renders the loading element until strings are available", async () => {
     const { fetchImpl } = server(FILES);
-    render(h(BablefyProvider, { options: { url: URL_BASE, locale: "es", fetch: fetchImpl }, loading: h("p", null, "Loading…") }, h(Greeting)));
+    render(
+      h(
+        BablefyProvider,
+        {
+          options: { url: URL_BASE, locale: "es", fetch: fetchImpl },
+          loading: h("p", null, "Loading…"),
+        },
+        h(Greeting),
+      ),
+    );
     expect(screen.getByText("Loading…")).toBeTruthy();
     expect(await screen.findByText("Hola, Ada!")).toBeTruthy();
     expect(screen.queryByText("Loading…")).toBeNull();
@@ -76,7 +98,9 @@ describe("@bablefy/react", () => {
       const { t } = useTranslation();
       return h("span", null, h(T, { k: "hello", params: { name: "Bo" } }), "|", t("missing.key"));
     }
-    render(h(BablefyProvider, { options: { url: URL_BASE, locale: "es", fetch: fetchImpl } }, h(Inline)));
+    render(
+      h(BablefyProvider, { options: { url: URL_BASE, locale: "es", fetch: fetchImpl } }, h(Inline)),
+    );
     expect(await screen.findByText("Hola, Bo!|missing.key")).toBeTruthy();
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => render(h(Inline))).toThrow(/BablefyProvider/);
@@ -87,7 +111,11 @@ describe("@bablefy/react", () => {
     const { fetchImpl } = server(FILES);
     const { snapshot } = await loadBablefy({ url: URL_BASE, locale: "es", fetch: fetchImpl });
     const html = renderToString(
-      h(BablefyProvider, { options: { url: URL_BASE, locale: "es", initial: JSON.parse(JSON.stringify(snapshot)) } }, h(Greeting)),
+      h(
+        BablefyProvider,
+        { options: { url: URL_BASE, locale: "es", initial: JSON.parse(JSON.stringify(snapshot)) } },
+        h(Greeting),
+      ),
     );
     expect(html).toContain("Hola, Ada!");
     expect(html).toContain("es|true|es,de");
@@ -96,7 +124,18 @@ describe("@bablefy/react", () => {
   it("reports a failing load through onError without crashing", async () => {
     const onError = vi.fn();
     render(
-      h(BablefyProvider, { options: { url: URL_BASE, locale: "es", fetch: async () => new Response("no", { status: 500 }) }, onError }, h("p", null, "app")),
+      h(
+        BablefyProvider,
+        {
+          options: {
+            url: URL_BASE,
+            locale: "es",
+            fetch: async () => new Response("no", { status: 500 }),
+          },
+          onError,
+        },
+        h("p", null, "app"),
+      ),
     );
     expect(screen.getByText("app")).toBeTruthy();
     await vi.waitFor(() => expect(onError).toHaveBeenCalled());

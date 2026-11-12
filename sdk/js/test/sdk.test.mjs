@@ -160,7 +160,12 @@ describe("@bablefy/js snapshots", () => {
     const { fetchImpl, state } = server({ files: { "en-US": '{"a":"Hi"}', es: '{"a":"Hola"}' } });
     const first = await createBablefy({ url: URL_BASE, locale: "es", fetch: fetchImpl }).init();
     const snapshot = JSON.parse(JSON.stringify(first.snapshot()));
-    const second = createBablefy({ url: URL_BASE, locale: "es", fetch: fetchImpl, initial: snapshot });
+    const second = createBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      initial: snapshot,
+    });
     expect(second.t("a")).toBe("Hola");
     expect(second.manifest?.version).toBe("v1");
     const before = state.hits.length;

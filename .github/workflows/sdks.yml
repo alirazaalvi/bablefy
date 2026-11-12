@@ -1,0 +1,98 @@
+name: SDKs
+
+# The generated backend clients and the framework bindings, each tested against a local fake server. The unit suite
+# (ci.yml) already fails when a committed generated client no longer matches the REST API.
+on:
+  pull_request:
+    paths: ["sdk/**", "scripts/sdk-gen/**", "src/server/rest/**", ".github/workflows/sdks.yml"]
+  workflow_dispatch:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m unittest discover -s tests
+        working-directory: sdk/python
+
+  ruby:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: "3.3" }
+      - run: gem install webrick minitest --no-document
+      - run: ruby -Itest test/client_test.rb
+        working-directory: sdk/ruby
+
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.22" }
+      - run: test -z "$(gofmt -l .)"
+        working-directory: sdk/go
+      - run: go vet ./... && go test ./...
+        working-directory: sdk/go
+
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.3", extensions: curl, json }
+      - run: php tests/run.php
+        working-directory: sdk/php
+
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: mvn -B test
+        working-directory: sdk/java
+
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - run: dotnet test
+        working-directory: sdk/dotnet/tests
+
+  kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.10" }
+      - run: gradle test
+        working-directory: sdk/kotlin
+
+  swift:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: sdk/swift
+
+  frameworks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bun install --frozen-lockfile
+      - run: npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
+        working-directory: sdk/vue
+      - run: npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
+        working-directory: sdk/angular
+      - run: bunx vitest run sdk
