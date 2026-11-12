@@ -36,6 +36,7 @@ import { DataState } from "@/components/tms/DataState";
 import { CreditsMeter } from "@/components/tms/shell/CreditsMeter";
 import { NotificationsMenu } from "@/components/tms/shell/NotificationsMenu";
 import { SearchBox } from "@/components/tms/shell/SearchBox";
+import { ThemeSwitcher } from "@/components/tms/shell/ThemeSwitcher";
 import { ProfileDialog } from "@/lib/auth/ProfileDialog";
 import { signOutEverywhere } from "@/lib/auth/session";
 import { resendConfirmation } from "@/lib/auth/flows";
@@ -254,6 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Plus /> <span className="hidden sm:inline">Add Key</span>
               </Button>
             )}
+            <ThemeSwitcher />
             <NotificationsMenu />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

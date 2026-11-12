@@ -48,7 +48,9 @@ function freePort(): Promise<number> {
 export default async function setup(project: TestProject) {
   const bin = findPgBin();
   if (!bin && process.env["CI"])
-    throw new Error("CI needs a PostgreSQL install (set PG_BIN): the database suites must not be skipped silently");
+    throw new Error(
+      "CI needs a PostgreSQL install (set PG_BIN): the database suites must not be skipped silently",
+    );
   if (!bin) {
     project.provide("pgUrl", null);
     return;
