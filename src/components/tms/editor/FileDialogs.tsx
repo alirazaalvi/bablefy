@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/errors";
 import { downloadText, readFileText } from "@/lib/glossary/api";
-import { exportFileFn, importFileFn } from "@/lib/content/files.functions";
+import { exportFileFn, importFileFn, importLokaliseFn } from "@/lib/content/files.functions";
 import { preTranslate, replaceTranslations, type ReplaceResult } from "@/lib/content/api";
 import { FORMAT_OPTIONS, type EnvironmentName, type FileFormat } from "@/lib/projects/api";
 
@@ -42,16 +42,34 @@ export function ImportDialog({
   const [strategy, setStrategy] = useState<"keep" | "overwrite">("keep");
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [from, setFrom] = useState<"file" | "lokalise">("file");
+  const [approveReviewed, setApproveReviewed] = useState(false);
   const [report, setReport] = useState<{
     created: number;
     updated: number;
     skipped: number;
     invalid: { key: string; reason: string }[];
+    /** Set for a Lokalise import. */
+    approved?: number;
+    unknownLanguages?: string[];
   } | null>(null);
   const run = useMutation({
     mutationFn: async () => {
       if (!file) throw new Error("Choose a file to import.");
       const text = await readFileText(file);
+      if (from === "lokalise") {
+        const res = await importLokaliseFn({ data: { projectId, env, text, approveReviewed } });
+        if (!res.ok) throw new Error(res.message);
+        const r = res.report;
+        return {
+          created: r.keysCreated + r.translations,
+          updated: 0,
+          skipped: r.skipped + r.keysExisting,
+          invalid: r.invalid,
+          approved: r.approved,
+          unknownLanguages: r.unknownLanguages,
+        };
+      }
       const res = await importFileFn({
         data: {
           projectId,
@@ -106,6 +124,18 @@ export function ImportDialog({
           }}
         >
           <div className="space-y-1.5">
+            <Label htmlFor="imp-from">Import from</Label>
+            <select
+              id="imp-from"
+              className={field}
+              value={from}
+              onChange={(e) => setFrom(e.target.value as "file" | "lokalise")}
+            >
+              <option value="file">A translation file</option>
+              <option value="lokalise">A Lokalise export (all languages at once)</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="imp-file">File</Label>
             <input
               ref={fileRef}
@@ -115,7 +145,24 @@ export function ImportDialog({
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          {from === "lokalise" && (
+            <div className="space-y-2 text-sm">
+              <p className="text-xs text-muted-foreground">
+                Download your keys from the Lokalise API with translations included (JSON). Keys,
+                context, tags and every language come across; existing keys and translations are
+                never overwritten. Plural keys are listed so you can add them as ICU plurals.
+              </p>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={approveReviewed}
+                  onChange={(e) => setApproveReviewed(e.target.checked)}
+                />
+                Keep translations Lokalise had reviewed as approved
+              </label>
+            </div>
+          )}
+          <div className={from === "lokalise" ? "hidden" : "grid grid-cols-2 gap-3"}>
             <div className="space-y-1.5">
               <Label htmlFor="imp-locale">Language</Label>
               <select
@@ -152,7 +199,14 @@ export function ImportDialog({
               <p>
                 {report.created} created · {report.updated} updated · {report.skipped} skipped ·{" "}
                 {report.invalid.length} invalid
+                {report.approved ? ` · ${report.approved} approved` : ""}
               </p>
+              {report.unknownLanguages && report.unknownLanguages.length > 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Not imported, the project has no {report.unknownLanguages.join(", ")}: add the
+                  language and import again.
+                </p>
+              )}
               {report.invalid.length > 0 && (
                 <ul className="mt-2 max-h-32 overflow-auto text-xs text-danger">
                   {report.invalid.slice(0, 50).map((i) => (

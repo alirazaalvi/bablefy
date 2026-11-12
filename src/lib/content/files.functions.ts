@@ -64,3 +64,23 @@ export const exportFileFn = createServerFn({ method: "POST" })
       throw e;
     }
   });
+
+export const importLokaliseFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      projectId: z.string().uuid(),
+      env,
+      text: z.string().max(11_000_000),
+      approveReviewed: z.boolean(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const { importLokalise, FileError } = await import("@/server/import-export/files");
+    try {
+      return { ok: true as const, report: await importLokalise(context.supabase as never, data) };
+    } catch (e) {
+      if (e instanceof FileError) return { ok: false as const, message: e.message };
+      throw e;
+    }
+  });

@@ -1,6 +1,7 @@
 // Implements CNT-11 (import) and CNT-12 (export) on top of the format adapters, under the caller's permissions.
 import { ADAPTERS, getAdapter, type Entry, type FileFormat } from "@/server/formats";
 import { pseudoLocalize } from "@/server/formats/pseudo";
+import { parseLokaliseExport } from "@/server/import-export/lokalise";
 
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
@@ -177,5 +178,52 @@ export async function exportProject(
     mime: adapter.mime,
     text,
     count: entries.length,
+  };
+}
+
+export interface SwitchReport {
+  keysCreated: number;
+  keysExisting: number;
+  translations: number;
+  approved: number;
+  skipped: number;
+  /** Languages in the export that the project does not have; add them and import again. */
+  unknownLanguages: string[];
+  invalid: { key: string; reason: string }[];
+}
+
+/** Imports a Lokalise key export: keys, context, tags and every language at once. Nothing existing is overwritten. */
+export async function importLokalise(
+  supabase: UserClient,
+  input: { projectId: string; env: string; text: string; approveReviewed: boolean },
+): Promise<SwitchReport> {
+  if (new TextEncoder().encode(input.text).length > MAX_IMPORT_BYTES)
+    throw new FileError("The file is larger than the 10 MB import limit.");
+  const parsed = parseLokaliseExport(input.text);
+  if (!parsed.ok) throw new FileError(`${parsed.message} Nothing was imported.`);
+  const { data, error } = await supabase.rpc("import_bundle", {
+    _project: input.projectId,
+    _env: input.env,
+    _bundle: parsed.bundle.keys,
+    _approve: input.approveReviewed,
+  });
+  if (error) throw new FileError(error.message);
+  const r = data as {
+    keys_created: number;
+    keys_existing: number;
+    translations: number;
+    approved: number;
+    skipped: number;
+    unknown_languages: string[];
+    invalid: { key: string; reason: string }[];
+  };
+  return {
+    keysCreated: r.keys_created,
+    keysExisting: r.keys_existing,
+    translations: r.translations,
+    approved: r.approved,
+    skipped: r.skipped,
+    unknownLanguages: r.unknown_languages,
+    invalid: [...parsed.bundle.problems, ...r.invalid],
   };
 }

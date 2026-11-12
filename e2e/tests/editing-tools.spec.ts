@@ -302,3 +302,55 @@ test.describe("saved views", () => {
     await expect(page.getByLabel("Saved views").locator("option")).toHaveCount(1);
   });
 });
+
+test.describe("switching from Lokalise", () => {
+  const exportJson = JSON.stringify({
+    project_id: "abc",
+    keys: [
+      {
+        key_name: { web: "sw.home", ios: "sw.home", android: "sw.home", other: "sw.home" },
+        description: "Top navigation",
+        tags: ["nav"],
+        is_plural: false,
+        translations: [
+          { language_iso: "en-US", translation: "Home", is_reviewed: true },
+          { language_iso: "es", translation: "Inicio", is_reviewed: true },
+          { language_iso: "fr", translation: "Accueil", is_reviewed: true },
+        ],
+      },
+      {
+        key_name: "sw.items",
+        is_plural: true,
+        translations: [{ language_iso: "en-US", translation: "{}", is_reviewed: false }],
+      },
+    ],
+  });
+
+  test("imports keys, context and every language at once and reports what it skipped", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Switch Co");
+    await createProject(page, "switch-app", "es");
+    await page.goto("/strings");
+    await page.getByRole("button", { name: "Import" }).click();
+    const dialog = page.getByRole("dialog", { name: "Import file" });
+    await dialog.getByLabel("Import from").selectOption("lokalise");
+    await dialog.getByLabel("Keep translations Lokalise had reviewed as approved").check();
+    await dialog.getByLabel("File").setInputFiles({
+      name: "lokalise.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(exportJson),
+    });
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    const status = dialog.getByRole("status");
+    await expect(status).toContainText("2 created");
+    await expect(status).toContainText("1 approved");
+    await expect(status).toContainText("1 invalid");
+    await expect(status).toContainText("Plural keys are not imported");
+    await expect(status).toContainText("the project has no fr");
+    await page.keyboard.press("Escape");
+
+    await expect(page.getByRole("row", { name: /^sw\.home\b/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /^sw\.items\b/ })).toHaveCount(0);
+  });
+});
