@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LocaleInput } from "@/components/tms/LocaleInput";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -1792,12 +1793,12 @@ export function LanguageRoutingSection() {
       >
         <div className="space-y-1.5">
           <Label htmlFor="route-locale">Language</Label>
-          <Input
+          <LocaleInput
             id="route-locale"
-            placeholder="e.g. de"
+            placeholder="Search languages"
             value={locale}
-            onChange={(e) => setLocale(e.target.value)}
-            className="w-32"
+            onChange={setLocale}
+            className="w-56"
           />
         </div>
         <div className="space-y-1.5">

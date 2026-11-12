@@ -28,7 +28,8 @@ export const FORMAT_OPTIONS: { value: FileFormat; label: string }[] = [
 ];
 export const formatLabel = (f: string) => FORMAT_OPTIONS.find((o) => o.value === f)?.label ?? f;
 
-export const LOCALE_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+import { LOCALE_RE } from "@/lib/locales";
+export { LOCALE_RE };
 
 /** Parses "es, de fr" into valid, de-duplicated BCP 47 codes and the rejected tokens. */
 export function parseLocaleList(input: string): { locales: string[]; invalid: string[] } {

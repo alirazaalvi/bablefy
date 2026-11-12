@@ -100,7 +100,8 @@ test.describe("platform admin", () => {
     await owner.goto("/projects");
     await owner.getByRole("button", { name: "New project" }).click();
     await owner.getByRole("textbox", { name: "Name" }).fill("blocked-app");
-    await owner.getByRole("textbox", { name: "Target locales" }).fill("es");
+    await owner.getByRole("combobox", { name: "Target locales" }).fill("es");
+    await owner.getByRole("combobox", { name: "Target locales" }).press("Escape");
     await owner.getByRole("button", { name: "Create project" }).click();
     await expect(owner.getByRole("link", { name: /blocked-app/ })).toHaveCount(0);
     await owner.keyboard.press("Escape");

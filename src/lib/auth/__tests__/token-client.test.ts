@@ -110,4 +110,66 @@ describe("token client", () => {
     const r = await tokens.signUp("a@b.co", "password1");
     expect("error" in r && r.error.code).toBe("network");
   });
+
+  describe("after verifying an email address", () => {
+    const user = (verified: boolean) => ({
+      status: 200,
+      body: {
+        access_token: verified ? "fresh" : "stale",
+        expires_in: 900,
+        user: { id: "u1", email: "a@b.co", display_name: null, email_verified: verified },
+      },
+    });
+
+    it("refreshes the session so the user is shown as verified", async () => {
+      let verified = false;
+      const { tokens } = setup({
+        "/api/auth/refresh": () => user(verified),
+        "/api/auth/verify": () => ((verified = true), { status: 200, body: {} }),
+      });
+      await tokens.getSession();
+      expect(tokens.peek()?.user.email_verified).toBe(false);
+      expect(await tokens.verifyEmail("tok")).toBeNull();
+      expect(tokens.peek()?.user.email_verified).toBe(true);
+    });
+
+    it("does not keep a stale claim when the session was still being restored while the link was verified", async () => {
+      let verified = false;
+      let releaseFirst!: () => void;
+      const firstRefreshHeld = new Promise<void>((r) => (releaseFirst = r));
+      let refreshes = 0;
+      const { tokens } = setup({
+        // The page-load refresh reads the account before the verification is recorded, and answers late.
+        "/api/auth/refresh": async () => {
+          refreshes++;
+          if (refreshes === 1) {
+            const answer = user(verified);
+            await firstRefreshHeld;
+            return answer;
+          }
+          return user(verified);
+        },
+        "/api/auth/verify": () => ((verified = true), { status: 200, body: {} }),
+      });
+      const restoring = tokens.getSession(); // starts the first refresh, with the old claim
+      const verifying = tokens.verifyEmail("tok");
+      releaseFirst();
+      await Promise.all([restoring, verifying]);
+      expect(refreshes).toBe(2);
+      expect(tokens.peek()?.user.email_verified).toBe(true);
+    });
+
+    it("reports an invalid link without touching the session", async () => {
+      const { tokens, calls } = setup({
+        "/api/auth/refresh": () => user(false),
+        "/api/auth/verify": () => ({
+          status: 400,
+          body: { error: "expired", code: "invalid_token" },
+        }),
+      });
+      await tokens.getSession();
+      expect(await tokens.verifyEmail("bad")).toMatchObject({ code: "invalid_token" });
+      expect(calls.filter((c) => c.path === "/api/auth/refresh")).toHaveLength(1);
+    });
+  });
 });

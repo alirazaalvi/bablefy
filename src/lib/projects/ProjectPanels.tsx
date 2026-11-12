@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LocaleInput } from "@/components/tms/LocaleInput";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -214,12 +215,13 @@ export function LocalesPanel({ project }: { project: ProjectRow }) {
           }}
           className="mt-4 flex gap-2"
         >
-          <Input
+          <LocaleInput
             aria-label="New locale"
-            placeholder="fr or pt-BR"
+            placeholder="Search languages or type a code"
             value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className="max-w-48"
+            exclude={data.map((l) => l.locale)}
+            onChange={setCode}
+            className="w-64"
           />
           <Button type="submit" variant="outline" disabled={add.isPending || !code.trim()}>
             Add locale

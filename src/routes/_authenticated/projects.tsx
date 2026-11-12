@@ -16,6 +16,7 @@ import {
 import { errorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LocaleInput } from "@/components/tms/LocaleInput";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -222,20 +223,22 @@ function Projects() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ps">Source locale</Label>
-                <Input
+                <LocaleInput
                   id="ps"
                   value={form.source}
-                  onChange={(e) => setForm({ ...form, source: e.target.value })}
+                  onChange={(source) => setForm({ ...form, source })}
                 />
               </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pl">Target locales</Label>
-              <Input
+              <LocaleInput
                 id="pl"
-                placeholder="es, de, ja"
+                multiple
+                exclude={[form.source.trim()]}
+                placeholder="Search languages: Spanish, de, pt-BR…"
                 value={form.targets}
-                onChange={(e) => setForm({ ...form, targets: e.target.value })}
+                onChange={(targets) => setForm({ ...form, targets })}
               />
             </div>
             {problem && (

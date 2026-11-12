@@ -190,8 +190,11 @@ export function createTokenClient(post: Post, now: () => number = () => Date.now
     async verifyEmail(token: string): Promise<AuthFailure | null> {
       const r = await post("/api/auth/verify", { token });
       if (r.status !== 200) return failure(r);
-      // The cached user is now stale; refresh so the "verify your email" banner disappears.
-      if (session) await refresh();
+      // The cached user is now stale; refresh so the "verify your email" banner disappears. A refresh that was already in
+      // flight (restoring the session while this page loaded) may have started before the server recorded the
+      // verification and so carry the old claim: wait for it, then ask again.
+      if (inflight) await inflight;
+      await refresh();
       return null;
     },
     async requestReset(email: string): Promise<void> {

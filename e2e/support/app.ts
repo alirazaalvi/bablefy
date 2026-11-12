@@ -84,7 +84,9 @@ export async function createProject(page: Page, name: string, targets = "es, de"
   await page.goto("/projects");
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByRole("textbox", { name: "Name" }).fill(name);
-  await page.getByRole("textbox", { name: "Target locales" }).fill(targets);
+  const field = page.getByRole("combobox", { name: "Target locales" });
+  await field.fill(targets);
+  await field.press("Escape"); // close the suggestion list so it does not cover the button below
   if (format)
     await page.getByRole("combobox", { name: "File format" }).selectOption({ label: format });
   await page.getByRole("button", { name: "Create project" }).click();
