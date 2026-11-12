@@ -43,7 +43,7 @@ Server-only environment variables (never exposed to the browser):
 | `PLATFORM_AI_API_KEY`                                     | Platform-managed Anthropic key used when an organization has no key of its own                                                                             |
 | `PLATFORM_EMBEDDINGS_API_KEY`                             | Optional OpenAI key for embeddings. With it (or an organization's own OpenAI key) reviewer corrections are matched by meaning; without, by text similarity |
 | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing                                                |
-| `CRON_SECRET`                                     | Bearer secret for scheduler calls                                                                                                                          |
+| `CRON_SECRET`                                             | Bearer secret for scheduler calls                                                                                                                          |
 
 Schedule these endpoints with `Authorization: Bearer $CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/jobs/ai_digest`, `POST /api/public/jobs/ai_embed`, `POST /api/public/jobs/ai_learn`, `POST /api/public/jobs/maintenance`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
 
@@ -115,11 +115,13 @@ Bablefy speaks the [Model Context Protocol](https://modelcontextprotocol.io) at 
 
 Create an API key in Settings and choose its scopes:
 
-| Scope     | What the agent can do                                                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read`    | list projects, search and read strings, check the glossary, see the review queue                                                                        |
-| `propose` | everything in `read`, plus `propose_translation`: a suggestion a person accepts. Live text never changes. Safest for agents                             |
-| `write`   | everything above, plus `save_draft`, `ai_translate` (fills empty strings only) and `ai_review` (scores, then routes by the project's auto-approve rule) |
+| Scope     | What the agent can do                                                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read`    | list projects, search and read strings, check the glossary, see the review queue, read `open_questions` and `autopilot_accuracy`                                           |
+| `propose` | everything in `read`, plus `propose_translation`: a suggestion a person accepts. Live text never changes. Safest for agents                                                |
+| `write`   | everything above, plus `save_draft`, `ai_translate` (fills empty strings only), `ai_review` (scores, then routes by the project's auto-approve rule) and `answer_question` |
+
+With "Ask before translating unclear strings" on, the autopilot holds strings whose meaning is ambiguous and asks what they mean. A coding agent that can see where a string is used answers through `open_questions` and `answer_question`; the answer becomes translator context and the string is translated on the next run.
 
 A tool outside the key's scopes is not listed and cannot be called. Writes are recorded in the audit log against the key. Connect a client, for example:
 

@@ -143,6 +143,20 @@ export function createFakeLlm(): Llm {
           ],
         });
       }
+      if (system.includes("find the strings whose meaning is genuinely unclear")) {
+        // One-word strings that can be a verb or a noun get a question; everything else is clear.
+        const questions = data(user, /^key:/)
+          .filter((d) => /^(Post|Save|Archive|Book)$/.test(d.body.trim()))
+          .map((d) => ({
+            key: d.label.slice(4),
+            question: `Is “${d.body.trim()}” an action or a noun?`,
+            options: [
+              `A button: ${d.body.trim().toLowerCase()} it`,
+              `A noun: a ${d.body.trim().toLowerCase()}`,
+            ],
+          }));
+        return JSON.stringify({ questions });
+      }
       if (system.includes("study how reviewers corrected"))
         return JSON.stringify({ rules: ["Use informal register.", "Keep sentences short."] });
       if (system.includes("Translate the document part"))

@@ -3,7 +3,8 @@
 import type { AiDeps } from "@/server/ai/access";
 import { lazyBatch } from "@/server/ai/batch";
 import { reviewTranslations } from "@/server/ai/features";
-import { translateItems } from "@/server/ai/translate";
+import { checkKeysBeforeTranslating } from "@/server/ai/questions";
+import { QuotaExceededError, translateItems } from "@/server/ai/translate";
 import type { Translator } from "@/server/ai/providers";
 
 interface Work {
@@ -12,6 +13,8 @@ interface Work {
   auto_approve_min: number | null;
   translate: { keyId: string; locale: string; id: string }[];
   review: string[];
+  /** Keys never checked for unclear meaning (only when the project asks before translating). */
+  check?: string[];
 }
 export interface AutopilotSummary {
   projects: number;
@@ -19,13 +22,16 @@ export interface AutopilotSummary {
   reviewed: number;
   autoApproved: number;
   failed: number;
+  /** Strings held back because the AI asked a question about them. */
+  asked: number;
 }
 
 async function processProject(
   deps: Omit<AiDeps, "userId" | "can"> & { translator: Translator },
-  w: Work,
+  work: Work,
   out: AutopilotSummary,
 ) {
+  let w = work;
   // One batch per project run: translating and approving undo together.
   const batch = lazyBatch(deps.admin, {
     orgId: w.org_id,
@@ -35,6 +41,23 @@ async function processProject(
     label: "Autopilot",
   });
   const sys: AiDeps = { ...deps, userId: null, can: async () => true, batch };
+  if (w.check?.length) {
+    try {
+      const held = await checkKeysBeforeTranslating(sys, {
+        orgId: w.org_id,
+        projectId: w.project_id,
+        keyIds: w.check,
+      });
+      out.asked += held.size;
+      w = { ...w, translate: w.translate.filter((t) => !held.has(t.keyId)) };
+    } catch (e) {
+      // Out of credits: translating would fail the same way, so leave the whole project for the next run.
+      if (e instanceof QuotaExceededError) throw e;
+      // Any other failure lets the strings go ahead unchecked, as they would without the setting: a broken check must
+      // never stall translation.
+      console.error("[ai/autopilot] check", w.project_id, e instanceof Error ? e.message : e);
+    }
+  }
   if (w.translate.length) {
     const r = await translateItems(
       {
@@ -98,6 +121,7 @@ export async function runAutopilot(
     reviewed: 0,
     autoApproved: 0,
     failed: 0,
+    asked: 0,
   };
   // One run at a time: a slow run must not be overtaken by the next minute's, or the same items are paid for twice.
   const lease = await deps.admin.rpc("job_lease", { _name: "ai_autopilot", _seconds: 240 });

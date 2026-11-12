@@ -21,6 +21,7 @@ import {
   type AiSettings,
 } from "@/lib/ai/api";
 import { fetchLocales, type ProjectRow } from "@/lib/projects/api";
+import { AutopilotAccuracy, KeyQuestions } from "@/lib/projects/KeyQuestions";
 import { tenantKey, useTenant } from "@/lib/tenant";
 
 /** Style guide per language and AI autopilot for one project. */
@@ -126,6 +127,8 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
         strings in the background; nothing is approved unless you set a threshold.
       </p>
       <div className="mt-4 space-y-4">
+        <AutopilotAccuracy projectId={project.id} />
+        <KeyQuestions projectId={project.id} />
         {suggestions.data && suggestions.data.length > 0 && (
           <div className="space-y-2" role="region" aria-label="Suggested style rules">
             <Label>Suggested style rules</Label>
@@ -313,6 +316,21 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
             disabled={!canConfigure}
             checked={form.auto_review}
             onCheckedChange={(v) => setForm({ ...form, auto_review: v })}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span>
+            Ask before translating unclear strings
+            <span className="block text-xs text-muted-foreground">
+              The AI holds a string whose meaning is ambiguous and asks you, or your coding agent,
+              what it means
+            </span>
+          </span>
+          <Switch
+            aria-label="Ask before translating unclear strings"
+            disabled={!canConfigure}
+            checked={form.ask_first}
+            onCheckedChange={(v) => setForm({ ...form, ask_first: v })}
           />
         </label>
         <label className="flex items-center justify-between gap-3 text-sm">

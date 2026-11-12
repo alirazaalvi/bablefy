@@ -235,6 +235,71 @@ export const TOOLS = [
     },
   }),
   tool({
+    name: "open_questions",
+    title: "Open questions from the AI",
+    description:
+      "Strings the autopilot is holding back because their meaning is unclear (for example, is 'Save' a button or a noun?). Each has a question and likely answers. If you can see where the string is used in the code, answer with answer_question so it gets translated.",
+    scope: "read",
+    audit: false,
+    input: z.object({
+      projectId: uuid.optional(),
+      limit: z.number().int().min(1).max(100).default(30),
+    }),
+    async run(ctx, a) {
+      if (a.projectId) await project(ctx, a.projectId);
+      const questions = must(
+        await ctx.deps.admin.rpc("key_questions_list", {
+          _org: ctx.principal.orgId,
+          _project: a.projectId ?? null,
+          _limit: a.limit,
+        }),
+      );
+      return { questions: questions ?? [] };
+    },
+  }),
+  tool({
+    name: "answer_question",
+    title: "Answer a question from the AI",
+    description:
+      "Answers one open question: the answer is added to the string's translator context and the string is translated on the next autopilot run. Pick one of the offered options or write a short, factual note about how the string is used. An empty answer dismisses the question and lets the string be translated as it is.",
+    scope: "write",
+    audit: true,
+    input: z.object({ questionId: uuid, answer: z.string().trim().max(300) }),
+    async run(ctx, a) {
+      const r = must(
+        await ctx.deps.admin.rpc("system_key_question_answer", {
+          _id: a.questionId,
+          _org: ctx.principal.orgId,
+          _answer: a.answer,
+          _api_key: ctx.principal.keyId,
+        }),
+      );
+      return r;
+    },
+  }),
+  tool({
+    name: "autopilot_accuracy",
+    title: "Autopilot accuracy",
+    description:
+      "Of the translations the AI approved on its own in the last N days, how many people left unchanged, overall and per language.",
+    scope: "read",
+    audit: false,
+    input: z.object({
+      projectId: uuid.optional(),
+      days: z.number().int().min(1).max(365).default(90),
+    }),
+    async run(ctx, a) {
+      if (a.projectId) await project(ctx, a.projectId);
+      return must(
+        await ctx.deps.admin.rpc("autopilot_accuracy", {
+          _org: ctx.principal.orgId,
+          _project: a.projectId ?? null,
+          _days: a.days,
+        }),
+      );
+    },
+  }),
+  tool({
     name: "propose_translation",
     title: "Propose a translation",
     description:

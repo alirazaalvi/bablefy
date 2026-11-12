@@ -236,6 +236,8 @@ export interface AiSettings {
   auto_review: boolean;
   /** Suggest style rules from reviewer corrections (never applied without approval). */
   auto_learn: boolean;
+  /** Check new strings for unclear meaning and ask before translating them. */
+  ask_first: boolean;
   auto_approve_min: number | null;
   alert_below: number;
   monthly_credit_budget: number | null;
@@ -244,6 +246,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   auto_translate: false,
   auto_review: false,
   auto_learn: false,
+  ask_first: false,
   auto_approve_min: null,
   alert_below: 70,
   monthly_credit_budget: null,
@@ -252,7 +255,7 @@ export async function fetchAiSettings(projectId: string): Promise<AiSettings> {
   const { data, error } = await supabase
     .from("project_ai_settings")
     .select(
-      "auto_translate, auto_review, auto_learn, auto_approve_min, alert_below, monthly_credit_budget",
+      "auto_translate, auto_review, auto_learn, ask_first, auto_approve_min, alert_below, monthly_credit_budget",
     )
     .eq("project_id", projectId)
     .maybeSingle();
@@ -532,4 +535,57 @@ export async function saveModelRouting(orgId: string, r: ModelRouting) {
     { onConflict: "org_id" },
   );
   if (error) throw new Error(errorMessage(error));
+}
+
+// Questions the AI asks before translating ------------------------------------------------------------------------------
+export interface KeyQuestion {
+  id: string;
+  project_id: string;
+  key_id: string;
+  key: string;
+  source_text: string;
+  context: string;
+  question: string;
+  options: string[];
+  /** Languages waiting for this string. */
+  waiting: number;
+  created_at: string;
+}
+export async function fetchKeyQuestions(orgId: string, projectId?: string): Promise<KeyQuestion[]> {
+  const { data, error } = await supabase.rpc("key_questions_list", {
+    _org: orgId,
+    ...(projectId ? { _project: projectId } : {}),
+  });
+  if (error) throw new Error(errorMessage(error));
+  return (data as unknown as KeyQuestion[]) ?? [];
+}
+/** Answering adds the clarification to the key's context; an empty answer dismisses the question. */
+export async function answerKeyQuestion(id: string, answer: string) {
+  const { data, error } = await supabase.rpc("key_question_answer", { _id: id, _answer: answer });
+  if (error) throw new Error(errorMessage(error));
+  return data as unknown as { status: "answered" | "dismissed"; context?: string };
+}
+
+// Autopilot accuracy ----------------------------------------------------------------------------------------------------
+export interface AutopilotAccuracy {
+  days: number;
+  approved: number;
+  kept: number;
+  changed: number;
+  /** Percentage kept unchanged; null when nothing was auto-approved in the window. */
+  rate: number | null;
+  by_locale: { locale: string; approved: number; kept: number }[];
+}
+export async function fetchAutopilotAccuracy(
+  orgId: string,
+  projectId?: string,
+  days = 90,
+): Promise<AutopilotAccuracy> {
+  const { data, error } = await supabase.rpc("autopilot_accuracy", {
+    _org: orgId,
+    _days: days,
+    ...(projectId ? { _project: projectId } : {}),
+  });
+  if (error) throw new Error(errorMessage(error));
+  return data as unknown as AutopilotAccuracy;
 }
