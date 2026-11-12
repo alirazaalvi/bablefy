@@ -1,6 +1,6 @@
 ## Context
 
-The app is a TanStack Start (React, Vite) client backed by Supabase (Postgres + RLS + Auth + Storage). Implemented today: `profiles`, `organizations`, `organization_members`, `projects`, helpers `is_org_member`/`has_org_role`, RPC `create_organization`, `TenantProvider`, and a live Projects page. Dashboard, Strings, Workflows, Glossaries, Team and Settings are mock UIs fed by `src/lib/tms-data.ts` and inline constants. Migrations live in `drizzle/migrations/`; `src/integrations/supabase/types.ts` is generated. AGENTS.md mandates: multi-tenant `org_id` + RLS on every tenant table, `create_organization` as the only org creation path, query keys that include the tenant id, no published-history rewriting (Lovable sync).
+The app is a TanStack Start (React, Vite) client backed by Supabase (Postgres + RLS + Auth + Storage). Implemented today: `profiles`, `organizations`, `organization_members`, `projects`, helpers `is_org_member`/`has_org_role`, RPC `create_organization`, `TenantProvider`, and a live Projects page. Dashboard, Strings, Workflows, Glossaries, Team and Settings are mock UIs fed by `src/lib/tms-data.ts` and inline constants. Migrations live in `drizzle/migrations/`; `src/integrations/supabase/types.ts` is generated. AGENTS.md mandates: multi-tenant `org_id` + RLS on every tenant table, `create_organization` as the only org creation path, query keys that include the tenant id, no published-history rewriting.
 
 ## Goals / Non-Goals
 

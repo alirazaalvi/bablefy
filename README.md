@@ -2,16 +2,6 @@
 
 Team localization platform: projects, translation workflow, glossaries and memory, AI workflows, REST API.
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/d86fc345-3274-4966-a63f-960125fea753).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
 ## Development
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
@@ -53,16 +43,16 @@ Server-only environment variables (never exposed to the browser):
 | `PLATFORM_AI_API_KEY`                                     | Platform-managed Anthropic key used when an organization has no key of its own                                                                             |
 | `PLATFORM_EMBEDDINGS_API_KEY`                             | Optional OpenAI key for embeddings. With it (or an organization's own OpenAI key) reviewer corrections are matched by meaning; without, by text similarity |
 | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing                                                |
-| `LOVABLE_CRON_SECRET`                                     | Bearer secret for scheduler calls                                                                                                                          |
+| `CRON_SECRET`                                     | Bearer secret for scheduler calls                                                                                                                          |
 
-Schedule these endpoints with `Authorization: Bearer $LOVABLE_CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/jobs/ai_digest`, `POST /api/public/jobs/ai_embed`, `POST /api/public/jobs/ai_learn`, `POST /api/public/jobs/maintenance`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
+Schedule these endpoints with `Authorization: Bearer $CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/jobs/ai_digest`, `POST /api/public/jobs/ai_embed`, `POST /api/public/jobs/ai_learn`, `POST /api/public/jobs/maintenance`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
 
 ## Deploying to Cloudflare Workers
 
 `vite build` emits a Cloudflare Worker (`.output/server`, Nitro `cloudflare-module` preset, `nodejs_compat`) plus static assets (`.output/public`). Your root `wrangler.json` is merged into the generated one: worker name `bablefy`, a one-minute cron trigger, and a `SELF` service binding. `exports.cloudflare.ts` registers the cron handler, which calls the four scheduler endpoints through that binding, so no external scheduler is needed.
 
 1. `bunx wrangler login`
-2. Set the secrets listed in `.dev.vars.example` (`bunx wrangler secret put DATABASE_URL`, `JWT_SECRET`, `APP_ENCRYPTION_KEY`, `LOVABLE_CRON_SECRET`, and so on). Nothing needs to be set at build time.
+2. Set the secrets listed in `.dev.vars.example` (`bunx wrangler secret put DATABASE_URL`, `JWT_SECRET`, `APP_ENCRYPTION_KEY`, `CRON_SECRET`, and so on). Nothing needs to be set at build time.
 3. Apply the migrations: `DATABASE_URL=<connection string> bun run db:migrate`. It creates the platform stand-ins and applies `drizzle/migrations/*.sql` once each; it records applied files in `public.schema_migrations`, so it is safe to re-run.
 4. `bun run cf:preflight` checks the Worker secrets, then `bun run cf:deploy`. To try it locally first: copy `.dev.vars.example` to `.dev.vars`, fill it in and run `bun run cf:dev`.
 

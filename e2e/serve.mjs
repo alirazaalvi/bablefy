@@ -167,7 +167,7 @@ const app = spawn(
       AI_FAKE: "1", // deterministic stand-in for the model; only honoured by the dev server
 
       JWT_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456789",
-      LOVABLE_CRON_SECRET: "e2e-cron-secret",
+      CRON_SECRET: "e2e-cron-secret",
       APP_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
       EMAIL_API_URL: `http://127.0.0.1:${MAIL_PORT}/emails`,
       EMAIL_API_KEY: "test",

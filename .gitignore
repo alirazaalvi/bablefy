@@ -37,3 +37,5 @@ bun.lockb
 e2e/.runtime.json
 test-results/
 playwright-report/
+
+.env

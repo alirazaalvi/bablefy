@@ -6,7 +6,7 @@ JWT_SECRET=
 # 32-byte key, base64 (openssl rand -base64 32). Encrypts provider and repo tokens at rest.
 APP_ENCRYPTION_KEY=
 # Shared secret for the cron-protected endpoints (openssl rand -hex 32).
-LOVABLE_CRON_SECRET=
+CRON_SECRET=
 PLATFORM_AI_API_KEY=
 EMAIL_API_URL=
 EMAIL_API_KEY=

@@ -2,7 +2,7 @@
 
 /**
  * The page may load scripts, styles and fonts only from itself (plus Google Fonts), talk only to itself, and be framed
- * only by itself and the Lovable editor preview. Inline scripts stay allowed because server rendering emits them.
+ * only by itself. Inline scripts stay allowed because server rendering emits them.
  */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -14,7 +14,7 @@ export const CONTENT_SECURITY_POLICY = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'self' https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com",
+  "frame-ancestors 'self'",
 ].join("; ");
 
 export function withSecurityHeaders(request: Request, response: Response, csp = false): Response {

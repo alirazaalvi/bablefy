@@ -15,7 +15,7 @@ describe("runScheduled", () => {
         return new Response("ok");
       },
     };
-    const out = await runScheduled({ LOVABLE_CRON_SECRET: "s3cret", SELF });
+    const out = await runScheduled({ CRON_SECRET: "s3cret", SELF });
     expect(seen.map((s) => s.url)).toEqual([...CRON_ENDPOINTS]);
     expect(seen.every((s) => s.auth === "Bearer s3cret" && s.method === "POST")).toBe(true);
     expect(out.every((o) => o.status === 200)).toBe(true);
@@ -29,7 +29,7 @@ describe("runScheduled", () => {
         return new Response("ok", { status: r.url.includes("deliver") ? 500 : 200 });
       },
     };
-    const out = await runScheduled({ LOVABLE_CRON_SECRET: "x", SELF });
+    const out = await runScheduled({ CRON_SECRET: "x", SELF });
     expect(out.map((o) => o.status)).toEqual([0, 200, 200, 200, 200, 200, 200, 500, 200]);
     spy.mockRestore();
   });
