@@ -1,13 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { openLlm, type AiDeps } from "@/server/ai/access";
-import { LlmError, type Llm, type LlmConfig } from "@/server/ai/llm";
+import { createLlm, LlmError, type Llm, type LlmConfig } from "@/server/ai/llm";
 import { ProviderCallError } from "@/server/ai/providers";
 import {
   Breaker,
   createRoutedLlm,
   failover,
+  familyOf,
   fallbackModel,
+  isChatProvider,
   modelForTier,
   NO_ROUTING,
   shouldFailover,
@@ -376,5 +378,91 @@ describe("openLlm routing", () => {
     await expect(o.llm.complete({ system: "s", user: "u" })).rejects.toThrow();
     expect(off.used).toHaveLength(1);
     warn.mockRestore();
+  });
+});
+
+describe("GitHub Models as a provider", () => {
+  it("tells model families apart, and knows which providers can run chat features", () => {
+    expect(familyOf("claude-sonnet-5-5")).toBe("anthropic");
+    expect(familyOf("gpt-4o-mini")).toBe("openai");
+    expect(familyOf("openai/gpt-4.1-mini")).toBe("github");
+    expect(familyOf("meta/Llama-3.3-70B-Instruct")).toBe("github");
+    for (const p of ["anthropic", "openai", "github"]) expect(isChatProvider(p)).toBe(true);
+    for (const p of ["deepl", "google", "platform"]) expect(isChatProvider(p)).toBe(false);
+  });
+
+  it("calls GitHub's inference endpoint with the token and reads the reply", async () => {
+    const f = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: " hi " } }] }), {
+          status: 200,
+        }),
+    );
+    const llm = createLlm(
+      { provider: "github", apiKey: "ghp_secret", model: "openai/gpt-4.1" },
+      f as never,
+    );
+    expect(await llm.complete({ system: "s", user: "u" })).toBe("hi");
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://models.github.ai/inference/chat/completions");
+    expect(init.headers).toMatchObject({
+      Authorization: "Bearer ghp_secret",
+      "X-GitHub-Api-Version": "2022-11-28",
+    });
+    expect(JSON.parse(String(init.body))).toMatchObject({ model: "openai/gpt-4.1" });
+    const limited = createLlm(
+      { provider: "github", apiKey: "k", model: "" },
+      (async () => new Response("", { status: 429 })) as never,
+    );
+    await expect(limited.complete({ system: "s", user: "u" })).rejects.toMatchObject({
+      status: 429,
+      message: expect.stringContaining("GitHub Models"),
+    });
+  });
+
+  it("an organization whose default is GitHub Models runs on its token and is not metered", async () => {
+    const made: LlmConfig[] = [];
+    const quota = vi.fn(async () => ({ data: null, error: null }));
+    const d: AiDeps = {
+      admin: {
+        rpc: async (name: string) =>
+          name === "resolve_provider"
+            ? {
+                data: { source: "organization", provider: "github", model: "openai/gpt-4.1" },
+                error: null,
+              }
+            : (quota(), { data: null, error: null }),
+        from: (table: string) => {
+          const rows =
+            table === "provider_configs"
+              ? [
+                  {
+                    provider: "github",
+                    model: "openai/gpt-4.1",
+                    secret_ciphertext: "c",
+                    enabled: true,
+                  },
+                ]
+              : [];
+          const b: Record<string, unknown> = {
+            select: () => b,
+            eq: () => b,
+            maybeSingle: async () => ({ data: rows[0] ?? null }),
+            then: (res: (v: unknown) => unknown) => res({ data: rows }),
+          };
+          return b;
+        },
+      } as never,
+      userId: "u",
+      can: async () => true,
+      decrypt: async (c) => `dec(${c})`,
+      platformKey: "platform-key",
+      makeLlm: (cfg) => (made.push(cfg), { complete: async () => "ok" }),
+    };
+    const o = await openLlm(d, "org", "proj", "review");
+    expect(await o.llm.complete({ system: "s", user: "u" })).toBe("ok");
+    expect(made[0]).toEqual({ provider: "github", apiKey: "dec(c)", model: "openai/gpt-4.1" });
+    expect(o.source).toBe("organization");
+    expect(quota).not.toHaveBeenCalled();
   });
 });

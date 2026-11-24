@@ -241,7 +241,10 @@ export function compileQuery(req: QueryRequest, cat: Catalog): Compiled {
     };
   }
 
+  // A write the caller did not ask rows back from returns nothing. Asking for every column would also need read access
+  // to columns the caller may not see (a provider key's ciphertext), and would refuse the whole write.
   const returningCols = (() => {
+    if (!req.returning) return ["1"];
     const items = parseSelect(req.select ?? "*");
     if (items.some((i) => i.kind === "embed"))
       throw bad("Embedded resources are not supported when writing");

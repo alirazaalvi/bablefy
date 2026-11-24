@@ -29,15 +29,16 @@ describe.skipIf(!hasDb)("ai workflows", () => {
   }
 
   describe("AIW-1 providers", () => {
-    it("gates organization keys to Enterprise, hides secrets, keeps one default", async () => {
+    it("lets any plan connect its own key, hides secrets, keeps one default", async () => {
       const t = await setup();
       const admin = await db.as(t.u.admin);
       const ins =
         "insert into public.provider_configs(org_id, provider, model, secret_last4, is_default) values ($1, 'anthropic', 'claude-sonnet-5-5', 'abcd', $2)";
-      expect(await admin.err(ins, [t.org, true])).toMatch(/Enterprise/);
-      await db.admin.q("update public.organizations set plan = 'Enterprise' where id = $1", [
-        t.org,
-      ]);
+      const [{ plan }] = await admin.q<{ plan: string }>(
+        "select plan from public.organizations where id = $1",
+        [t.org],
+      );
+      expect(plan).not.toBe("Enterprise");
       expect(await admin.err(ins, [t.org, true])).toBeNull();
       expect(
         await admin.err(

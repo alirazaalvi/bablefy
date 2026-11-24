@@ -8,7 +8,7 @@ export const saveProviderKeyFn = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       orgId: z.string().uuid(),
-      provider: z.enum(["anthropic", "openai", "deepl", "google"]),
+      provider: z.enum(["anthropic", "openai", "github", "deepl", "google"]),
       model: z.string().max(100),
       key: z.string().min(1).max(500),
       makeDefault: z.boolean(),
@@ -24,6 +24,13 @@ export const saveProviderKeyFn = createServerFn({ method: "POST" })
         admin: supabaseAdmin as never,
         userId: context.userId,
         encrypt: encryptSecret,
+        // The browser tests run without internet; the development server accepts any key that does not start with "bad".
+        ...(import.meta.env.DEV && process.env["AI_FAKE"] === "1"
+          ? {
+              test: async (_p: string, k: string) =>
+                k.startsWith("bad") ? "The provider rejected this key." : null,
+            }
+          : {}),
       },
       data,
     );

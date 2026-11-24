@@ -4,6 +4,7 @@ import { LlmError, type Llm, type LlmConfig } from "@/server/ai/llm";
 import {
   createRoutedLlm,
   fallbackModel,
+  isChatProvider,
   modelForTier,
   NO_ROUTING,
   platformAllows,
@@ -107,10 +108,7 @@ export async function openLlm(
   } | null;
   let cfg: LlmConfig | null = null;
   let source: "platform" | "organization" = "platform";
-  if (
-    prov?.source === "organization" &&
-    (prov.provider === "anthropic" || prov.provider === "openai")
-  ) {
+  if (prov?.source === "organization" && isChatProvider(prov.provider)) {
     const { data } = await deps.admin
       .from("provider_configs")
       .select("secret_ciphertext")
@@ -136,7 +134,7 @@ export async function openLlm(
   }
   if (!cfg)
     throw new AiUnavailableError(
-      "AI features need an Anthropic or OpenAI key (Settings → Machine translation) or the platform key.",
+      "AI features need an Anthropic, OpenAI or GitHub Models key (Settings → Machine translation) or the platform key.",
     );
   // Pick the model for this feature's tier, then line up what to try if it fails.
   const routing = await loadRouting(deps.admin, orgId);
@@ -177,7 +175,7 @@ export async function openLlm(
         }[]) {
           if (o.provider === primary.provider || !o.secret_ciphertext || o.enabled === false)
             continue;
-          if (o.provider !== "anthropic" && o.provider !== "openai") continue;
+          if (!isChatProvider(o.provider)) continue;
           const secret = o.secret_ciphertext;
           add(o.provider, o.model, async () =>
             deps.makeLlm({

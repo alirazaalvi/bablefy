@@ -52,7 +52,7 @@ function Section({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="mb-8">
+    <section className="mb-8" aria-label={title}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">{title}</h2>
@@ -496,9 +496,8 @@ export function ProvidersSection() {
     queryFn: () => api.fetchProviders(orgId),
   });
   const canManage = hasPermission("org.manage");
-  const enterprise = current!.plan === "Enterprise";
   const [add, setAdd] = useState({
-    provider: "anthropic" as "anthropic" | "openai" | "deepl" | "google",
+    provider: "anthropic" as "anthropic" | "openai" | "github" | "deepl" | "google",
     model: "",
     key: "",
     makeDefault: true,
@@ -538,7 +537,7 @@ export function ProvidersSection() {
   return (
     <Section
       title="Machine translation"
-      description="The platform provider is used unless your organization adds its own key."
+      description="The platform provider is used unless your organization connects its own AI account below. Your own key is not metered."
     >
       <Row
         title="Default model"
@@ -603,74 +602,96 @@ export function ProvidersSection() {
           </Row>
         ))}
       </DataState>
-      {canManage &&
-        (enterprise ? (
-          <form
-            noValidate
-            className="grid gap-3 p-5 md:grid-cols-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (add.key.trim().length < 8) {
-                setProblem("That key looks too short.");
-                return;
-              }
-              saveKey.mutate();
-            }}
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="pk-provider">Provider</Label>
-              <select
-                id="pk-provider"
-                className={cn(select, "w-full")}
-                value={add.provider}
-                onChange={(e) =>
-                  setAdd({ ...add, provider: e.target.value as typeof add.provider })
-                }
-              >
-                {["anthropic", "openai", "deepl", "google"].map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pk-model">Model</Label>
-              <Input
-                id="pk-model"
-                value={add.model}
-                onChange={(e) => setAdd({ ...add, model: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5 md:col-span-2">
-              <Label htmlFor="pk-key">API key</Label>
-              <Input
-                id="pk-key"
-                type="password"
-                autoComplete="off"
-                placeholder="Stored encrypted; never shown again"
-                value={add.key}
-                onChange={(e) => setAdd({ ...add, key: e.target.value })}
-              />
-            </div>
-            {problem && (
-              <p role="alert" className="text-xs text-danger md:col-span-4">
-                {problem}
-              </p>
-            )}
-            <div className="md:col-span-4">
-              <Button type="submit" disabled={saveKey.isPending}>
-                Save provider key
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <Row
-            title="Use your own provider key"
-            hint="Organization keys are available on the Enterprise plan."
-          />
-        ))}
+      {canManage && (
+        <form
+          noValidate
+          className="grid gap-3 p-5 md:grid-cols-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (add.key.trim().length < 8) {
+              setProblem("That key looks too short.");
+              return;
+            }
+            saveKey.mutate();
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="pk-provider">Provider</Label>
+            <select
+              id="pk-provider"
+              className={cn(select, "w-full")}
+              value={add.provider}
+              onChange={(e) => setAdd({ ...add, provider: e.target.value as typeof add.provider })}
+            >
+              {Object.entries(PROVIDER_LABELS).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pk-model">Model</Label>
+            <Input
+              id="pk-model"
+              placeholder={PROVIDER_MODEL_HINT[add.provider]}
+              value={add.model}
+              onChange={(e) => setAdd({ ...add, model: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <Label htmlFor="pk-key">{add.provider === "github" ? "GitHub token" : "API key"}</Label>
+            <Input
+              id="pk-key"
+              type="password"
+              autoComplete="off"
+              placeholder="Stored encrypted; never shown again"
+              value={add.key}
+              onChange={(e) => setAdd({ ...add, key: e.target.value })}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground md:col-span-4" id="pk-help">
+            {PROVIDER_HELP[add.provider]}
+          </p>
+          {problem && (
+            <p role="alert" className="text-xs text-danger md:col-span-4">
+              {problem}
+            </p>
+          )}
+          <div className="md:col-span-4">
+            <Button type="submit" disabled={saveKey.isPending}>
+              Save provider key
+            </Button>
+          </div>
+        </form>
+      )}
     </Section>
   );
 }
+
+const PROVIDER_LABELS = {
+  anthropic: "Anthropic (Claude API key)",
+  openai: "OpenAI",
+  github: "GitHub Models (GitHub token)",
+  deepl: "DeepL",
+  google: "Google Translate",
+} as const;
+const PROVIDER_MODEL_HINT: Record<keyof typeof PROVIDER_LABELS, string> = {
+  anthropic: "claude-sonnet-5-5",
+  openai: "gpt-4o-mini",
+  github: "openai/gpt-4.1-mini",
+  deepl: "",
+  google: "",
+};
+const PROVIDER_HELP: Record<keyof typeof PROVIDER_LABELS, string> = {
+  anthropic:
+    "Use an API key from the Anthropic Console. Claude.ai Pro and Max plans cannot be used here: Anthropic does not allow other applications to sign in with them.",
+  openai: "Use an API key from the OpenAI platform.",
+  github:
+    "Create a fine-grained personal access token on GitHub (Settings → Developer settings) with the Models permission set to read. Requests count against that GitHub account's GitHub Models limits. GitHub does not let other applications use a Copilot sign-in, so this uses GitHub Models instead. Model names look like openai/gpt-4.1-mini.",
+  deepl: "Translation only; AI review and the assistant need Anthropic, OpenAI or GitHub Models.",
+  google: "Translation only; AI review and the assistant need Anthropic, OpenAI or GitHub Models.",
+};
 
 export function ApiKeysSection() {
   const { current, hasPermission } = useTenant();

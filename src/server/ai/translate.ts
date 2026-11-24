@@ -9,6 +9,7 @@ import { TM_EXACT_CONFIDENCE } from "@/server/ai/confidence";
 import {
   failover,
   fallbackModel,
+  isChatProvider,
   NO_ROUTING,
   platformAllows,
   platformModel,
@@ -245,7 +246,7 @@ export async function translateItems(
   };
   /** Calls the translator, moving to the fallback model on a provider failure. Returns the model that answered. */
   const callModel = async (a: Parameters<Translator["translate"]>[0], source: Creds["source"]) => {
-    const family = a.provider === "anthropic" || a.provider === "openai" ? a.provider : null;
+    const family = isChatProvider(a.provider) ? a.provider : null;
     const alt = family ? fallbackModel(family, a.model, routing) : null;
     if (!family || !alt) return { out: await deps.translator.translate(a), model: a.model };
     const r = await failover([
@@ -418,17 +419,16 @@ export async function translateItems(
         if (g.error) console.error("[ai/translate] glossary lookup failed", g.error.message);
         terms = (g.data ?? []) as MatchedTerm[];
       }
-      const ctx =
-        w.creds.providerId === "anthropic" || w.creds.providerId === "openai"
-          ? await translationContext(admin as never, {
-              orgId: project.org_id,
-              projectId: req.projectId,
-              sourceLocale: project.source_locale,
-              locale: item.locale,
-              key,
-              embedFor: deps.embedFor,
-            })
-          : null;
+      const ctx = isChatProvider(w.creds.providerId)
+        ? await translationContext(admin as never, {
+            orgId: project.org_id,
+            projectId: req.projectId,
+            sourceLocale: project.source_locale,
+            locale: item.locale,
+            key,
+            embedFor: deps.embedFor,
+          })
+        : null;
       const args = {
         provider: w.creds.providerId,
         apiKey: w.creds.apiKey,
@@ -440,8 +440,7 @@ export async function translateItems(
         context: key.context,
         maxLength: key.max_length,
         contextBlock: ctx?.text ?? "",
-        ...(req.context?.trim() &&
-        (w.creds.providerId === "anthropic" || w.creds.providerId === "openai")
+        ...(req.context?.trim() && isChatProvider(w.creds.providerId)
           ? { requestNote: req.context.trim() }
           : {}),
       };

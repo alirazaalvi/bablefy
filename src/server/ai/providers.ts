@@ -1,5 +1,6 @@
 // Machine translation providers (AIW-1, AIW-2). One call per string; callers validate placeholders and glossary.
-export type ProviderId = "anthropic" | "openai" | "deepl" | "google";
+import { OPENAI_COMPATIBLE } from "@/server/ai/llm";
+export type ProviderId = "anthropic" | "openai" | "github" | "deepl" | "google";
 
 export interface TranslateArgs {
   provider: ProviderId;
@@ -87,20 +88,22 @@ export function createTranslator(f: F = fetch): Translator {
           );
           return String((r["content"] as { text?: string }[] | undefined)?.[0]?.text ?? "").trim();
         }
-        case "openai": {
+        case "openai":
+        case "github": {
+          const compat = OPENAI_COMPATIBLE[a.provider];
           const r = await json(
-            await f("https://api.openai.com/v1/chat/completions", {
+            await f(compat.url, {
               method: "POST",
-              headers: { Authorization: `Bearer ${a.apiKey}`, "content-type": "application/json" },
+              headers: { ...compat.headers(a.apiKey), "content-type": "application/json" },
               body: JSON.stringify({
-                model: a.model || "gpt-4o-mini",
+                model: a.model || compat.defaultModel,
                 messages: [
                   { role: "system", content: buildSystemPrompt(a) },
                   { role: "user", content: a.text },
                 ],
               }),
             }),
-            "OpenAI",
+            compat.name,
           );
           return String(
             (r["choices"] as { message?: { content?: string } }[] | undefined)?.[0]?.message

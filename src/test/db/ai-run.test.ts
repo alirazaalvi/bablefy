@@ -512,7 +512,7 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
         action: "review",
         translationIds: [t],
       } as AiRunRequest),
-    ).rejects.toThrow(/Anthropic or OpenAI key/);
+    ).rejects.toThrow(/Anthropic, OpenAI or GitHub Models key/);
   });
 
   it("serves the HTTP contract: auth, validation, and error statuses", async () => {
@@ -662,6 +662,43 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     expect(r[0]).toMatchObject({ status: "ai" });
     expect(seen[0]!.glossaryBlock).toContain("Home");
     expect(seen[0]!.glossaryBlock).toContain("Inicio");
+  });
+
+  it("translates with the organization's GitHub Models token and does not use platform credits", async () => {
+    const s = await setup();
+    await db.admin.q(
+      "insert into public.provider_configs(org_id, provider, model, enabled, is_default, secret_ciphertext, secret_last4) values ($1,'github','openai/gpt-4.1-mini',true,true,'ghp_token','oken')",
+      [s.org],
+    );
+    const d = s.deps(s.owner, () => "");
+    const seen: { provider: string; apiKey: string; model: string }[] = [];
+    const r = await translateItems(
+      {
+        admin: d.admin as never,
+        userId: s.owner,
+        can: d.can,
+        decrypt: d.decrypt,
+        platformKey: undefined,
+        translator: { translate: async (a) => (seen.push(a), "Inicio") },
+      },
+      {
+        projectId: s.project,
+        environment: "production",
+        items: [{ keyId: await s.key(s.project, "nav.home"), locale: "es" }],
+        overwrite: false,
+      },
+    );
+    expect(r[0]).toMatchObject({ status: "ai", value: "Inicio" });
+    expect(seen[0]).toMatchObject({
+      provider: "github",
+      apiKey: "ghp_token",
+      model: "openai/gpt-4.1-mini",
+    });
+    const usage = await db.admin.q<{ n: number }>(
+      "select count(*)::int as n from public.usage_events where org_id = $1",
+      [s.org],
+    );
+    expect(usage[0]!.n).toBe(0);
   });
 
   it("runs the autopilot: translates new strings, reviews them, approves above the threshold, skips other projects", async () => {

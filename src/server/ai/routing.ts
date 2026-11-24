@@ -29,10 +29,14 @@ export const NO_ROUTING: Routing = {
   fallback_enabled: true,
 };
 
-export type Family = "anthropic" | "openai";
-/** Claude models belong to Anthropic; anything else is treated as an OpenAI-compatible id. */
+export type Family = "anthropic" | "openai" | "github";
+/** Claude models belong to Anthropic; `publisher/model` ids are GitHub Models; anything else is an OpenAI id. */
 export const familyOf = (model: string): Family =>
-  /^claude-/i.test(model) ? "anthropic" : "openai";
+  /^claude-/i.test(model) ? "anthropic" : model.includes("/") ? "github" : "openai";
+
+/** Providers that run the chat models the AI features need (DeepL and Google only translate). */
+export const isChatProvider = (p: string): p is Family =>
+  p === "anthropic" || p === "openai" || p === "github";
 
 /**
  * Models the platform's own key may be used with. Credits are charged per character whatever the model, so letting an

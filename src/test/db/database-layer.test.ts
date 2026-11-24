@@ -51,6 +51,47 @@ describe.skipIf(!hasDb)("database layer", () => {
     return { a, b, orgA, orgB, project };
   }
 
+  it("deletes and updates rows of a table with hidden columns without asking for those columns back", async () => {
+    const { a, orgA } = await setup();
+    // A provider key: members may see the row, never its ciphertext.
+    const [{ id }] = await (
+      await db.service()
+    ).q<{ id: string }>(
+      "insert into public.provider_configs(org_id, provider, model, secret_ciphertext, secret_last4) values ($1,'github','m','cipher','1234') returning id",
+      [orgA],
+    );
+    const patch = await run(as(a), {
+      kind: "query",
+      table: "provider_configs",
+      op: "update",
+      payload: { enabled: false },
+      filters: [{ col: "id", op: "eq", val: id }],
+    });
+    expect(patch.error).toBeNull();
+    // Asking for the hidden column is still refused.
+    const peek = await run(as(a), {
+      kind: "query",
+      table: "provider_configs",
+      op: "update",
+      payload: { enabled: true },
+      filters: [{ col: "id", op: "eq", val: id }],
+      returning: true,
+      select: "secret_ciphertext",
+    });
+    expect(peek.error?.message).toMatch(/permission denied/);
+    const del = await run(as(a), {
+      kind: "query",
+      table: "provider_configs",
+      op: "delete",
+      filters: [{ col: "id", op: "eq", val: id }],
+    });
+    expect(del.error).toBeNull();
+    const left = await (
+      await db.service()
+    ).q("select 1 from public.provider_configs where id = $1", [id]);
+    expect(left).toEqual([]);
+  });
+
   it("selects with filters, ordering and limits, and applies RLS per identity", async () => {
     const { a, b, orgA, project } = await setup();
     const mine = await run(

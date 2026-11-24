@@ -592,3 +592,53 @@ test.describe("routing and digest", () => {
     expect(again.sent).toBe(0);
   });
 });
+
+test.describe("connecting your own AI account", () => {
+  test("connects GitHub Models with a token on any plan, makes it the default and removes it", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Own Key Co");
+    await page.goto("/settings");
+    const section = page.getByRole("region", { name: "Machine translation" });
+    await expect(section.getByText("Using the platform provider")).toBeVisible();
+
+    await section.getByLabel("Provider").selectOption("github");
+    await expect(section.locator("#pk-model")).toHaveAttribute(
+      "placeholder",
+      "openai/gpt-4.1-mini",
+    );
+    await expect(
+      section.getByText(/does not let other applications use a Copilot sign-in/),
+    ).toBeVisible();
+    await section.getByLabel("GitHub token").fill("bad-token-1234");
+    await section.getByRole("button", { name: "Save provider key" }).click();
+    await expect(page.getByText("The provider rejected this key.").first()).toBeVisible();
+    await expect(section.getByText("disabled")).toBeVisible();
+
+    await section.getByLabel("GitHub token").fill("github_pat_good_token_5678");
+    await section.locator("#pk-model").fill("openai/gpt-4.1");
+    await section.getByRole("button", { name: "Save provider key" }).click();
+    await expect(page.getByText("Provider key saved")).toBeVisible();
+    await expect(section.getByText("github · openai/gpt-4.1")).toBeVisible();
+    await expect(section.getByText("Key ending in 5678")).toBeVisible();
+    await expect(section.getByText("default", { exact: true })).toBeVisible();
+    await expect(section.getByText("Using your github key (not metered).")).toBeVisible();
+    // The token itself is never shown again.
+    await expect(page.getByText("github_pat_good_token_5678")).toHaveCount(0);
+
+    await section.getByRole("button", { name: "Remove github" }).click();
+    await expect(section.getByText("Using the platform provider")).toBeVisible();
+  });
+
+  test("explains that a Claude.ai plan cannot be used and points to an API key", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Claude Key Co");
+    await page.goto("/settings");
+    const section = page.getByRole("region", { name: "Machine translation" });
+    await expect(
+      section.getByText(/Claude\.ai Pro and Max plans cannot be used here/),
+    ).toBeVisible();
+    await expect(section.getByLabel("API key")).toBeVisible();
+  });
+});

@@ -291,7 +291,7 @@ describe("machine translation (AIW-1)", () => {
     );
   });
 
-  it("lists configured providers with masked keys and manages them; non-enterprise sees the upsell", async () => {
+  it("lists configured providers with masked keys and manages them; any plan can add a key", async () => {
     supabaseMock.onTable("provider_configs", (c) =>
       c.op === "select"
         ? [
@@ -319,7 +319,8 @@ describe("machine translation (AIW-1)", () => {
     document.body.innerHTML = "";
     plan = "Growth";
     renderPage();
-    expect(await screen.findByText("Use your own provider key")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Provider")).toBeInTheDocument();
+    expect(screen.queryByText("Use your own provider key")).not.toBeInTheDocument();
   });
 });
 

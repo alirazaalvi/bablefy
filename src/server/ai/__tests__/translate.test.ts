@@ -543,6 +543,11 @@ describe("provider clients", () => {
       { choices: [{ message: { content: "Hola" } }] },
       "https://api.openai.com/v1/chat/completions",
     ],
+    [
+      "github",
+      { choices: [{ message: { content: "Hola" } }] },
+      "https://models.github.ai/inference/chat/completions",
+    ],
     ["deepl", { translations: [{ text: "Hola" }] }, "https://api.deepl.com/v2/translate"],
     [
       "google",
@@ -553,6 +558,22 @@ describe("provider clients", () => {
     const f = ok(body);
     expect(await createTranslator(f as never).translate(args(p))).toBe("Hola");
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe(url);
+  });
+
+  it("sends GitHub Models the token, the API version and a publisher-prefixed model", async () => {
+    const f = ok({ choices: [{ message: { content: "Hola" } }] });
+    await createTranslator(f as never).translate({ ...args("github"), apiKey: "ghp_x", model: "" });
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toMatchObject({
+      Authorization: "Bearer ghp_x",
+      "X-GitHub-Api-Version": "2022-11-28",
+    });
+    expect(JSON.parse(String(init.body)).model).toBe("openai/gpt-4.1-mini");
+    await expect(
+      createTranslator((async () => new Response("", { status: 429 })) as never).translate(
+        args("github"),
+      ),
+    ).rejects.toThrow(/GitHub Models/);
   });
 
   it("raises provider errors with the status and includes limits in the prompt", async () => {

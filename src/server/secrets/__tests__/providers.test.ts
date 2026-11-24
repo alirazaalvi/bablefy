@@ -39,6 +39,7 @@ describe("provider connection test", () => {
     ["anthropic", "https://api.anthropic.com/v1/models", "x-api-key"],
     ["openai", "https://api.openai.com/v1/models", "Authorization"],
     ["deepl", "https://api.deepl.com/v2/usage", "Authorization"],
+    ["github", "https://models.github.ai/catalog/models", "X-GitHub-Api-Version"],
   ] as const)("%s checks its API with the key", async (p, url, header) => {
     const f = vi.fn(async () => new Response("{}", { status: 200 }));
     expect(await testProviderKey(p, "k".repeat(12), f as never)).toBeNull();

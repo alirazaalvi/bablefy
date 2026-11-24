@@ -2,7 +2,7 @@
 // providers.ts because DeepL and Google only translate; everything here needs an instruction-following model.
 import type { z } from "zod";
 
-export type LlmProvider = "anthropic" | "openai";
+export type LlmProvider = "anthropic" | "openai" | "github";
 export interface LlmConfig {
   provider: LlmProvider;
   apiKey: string;
@@ -30,6 +30,30 @@ export class LlmError extends Error {
 
 type F = typeof fetch;
 
+/**
+ * Providers that speak the OpenAI chat-completions format. GitHub Models is GitHub's own inference service: it takes a
+ * GitHub token with the `models` permission and bills the token owner's GitHub account (not a Copilot login, which
+ * GitHub does not offer to other applications). Model ids there look like `openai/gpt-4.1-mini`.
+ */
+export const OPENAI_COMPATIBLE = {
+  openai: {
+    name: "OpenAI",
+    url: "https://api.openai.com/v1/chat/completions",
+    defaultModel: "gpt-4o-mini",
+    headers: (key: string): Record<string, string> => ({ Authorization: `Bearer ${key}` }),
+  },
+  github: {
+    name: "GitHub Models",
+    url: "https://models.github.ai/inference/chat/completions",
+    defaultModel: "openai/gpt-4.1-mini",
+    headers: (key: string): Record<string, string> => ({
+      Authorization: `Bearer ${key}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    }),
+  },
+} as const;
+
 export function createLlm(cfg: LlmConfig, f: F = fetch): Llm {
   return {
     async complete(r) {
@@ -56,12 +80,13 @@ export function createLlm(cfg: LlmConfig, f: F = fetch): Llm {
           throw new LlmError("The model declined this request", res.status, "refusal");
         return String(body.content?.[0]?.text ?? "").trim();
       }
-      const res = await f("https://api.openai.com/v1/chat/completions", {
+      const compat = OPENAI_COMPATIBLE[cfg.provider];
+      const res = await f(compat.url, {
         method: "POST",
         signal: AbortSignal.timeout(60_000),
-        headers: { Authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json" },
+        headers: { ...compat.headers(cfg.apiKey), "content-type": "application/json" },
         body: JSON.stringify({
-          model: cfg.model || "gpt-4o-mini",
+          model: cfg.model || compat.defaultModel,
           max_tokens: r.maxTokens ?? 2048,
           messages: [
             { role: "system", content: r.system },
@@ -69,7 +94,8 @@ export function createLlm(cfg: LlmConfig, f: F = fetch): Llm {
           ],
         }),
       });
-      if (!res.ok) throw new LlmError(`OpenAI request failed (HTTP ${res.status})`, res.status);
+      if (!res.ok)
+        throw new LlmError(`${compat.name} request failed (HTTP ${res.status})`, res.status);
       const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       return String(body.choices?.[0]?.message?.content ?? "").trim();
     },

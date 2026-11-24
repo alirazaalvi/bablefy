@@ -1,8 +1,8 @@
 // AIW-1 / AUTH-7: organization provider keys and SSO secrets are encrypted on the server and never returned.
 import { last4 } from "@/server/secrets/crypto";
 
-export type Provider = "anthropic" | "openai" | "deepl" | "google";
-export const PROVIDERS: Provider[] = ["anthropic", "openai", "deepl", "google"];
+export type Provider = "anthropic" | "openai" | "github" | "deepl" | "google";
+export const PROVIDERS: Provider[] = ["anthropic", "openai", "github", "deepl", "google"];
 
 type F = typeof fetch;
 
@@ -19,6 +19,15 @@ export async function testProviderKey(
       }),
     openai: () =>
       f("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${key}` } }),
+    // Lists the models this token may run; needs the token's `models` permission, which is what inference needs too.
+    github: () =>
+      f("https://models.github.ai/catalog/models", {
+        headers: {
+          Authorization: `Bearer ${key}`,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+      }),
     deepl: () =>
       f("https://api.deepl.com/v2/usage", { headers: { Authorization: `DeepL-Auth-Key ${key}` } }),
     google: () =>
