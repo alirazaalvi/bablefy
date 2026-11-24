@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addKey, createProject, signUpWithOrg, sql, uniqueEmail } from "../support/app";
+import { createApiKey, mcpClient } from "../support/mcp";
+
+const CRON = { authorization: "Bearer e2e-cron-secret" };
 
 const row = (page: Page, key: string) =>
   page.getByRole("row", { name: new RegExp(`^${key.replace(/\./g, "\\.")}\\b`) });
@@ -290,6 +293,98 @@ test.describe("autopilot runs", () => {
     });
   });
 
+  test.describe("asking before translating: an agent answers", () => {
+    test("the AI asks an unclear question and a coding agent answers it", async ({
+      page,
+      request,
+    }) => {
+      await signUpWithOrg(page, uniqueEmail(), "Ask Agent Co");
+      await createProject(page, "ask-agent", "es");
+      await addKey(page, "ask.post", "Post");
+      await page.goto("/projects");
+      await page.getByRole("link", { name: /ask-agent/ }).click();
+      const ai = page.getByRole("region", { name: "AI" });
+      await ai.getByLabel("Translate new strings automatically").click();
+      await ai.getByLabel("Ask before translating unclear strings").click();
+      await ai.getByRole("button", { name: "Save AI automation" }).click();
+      await expect(page.getByText("AI automation saved")).toBeVisible();
+      const key = await createApiKey(page, "coder", ["read", "write"]);
+      const mcp = mcpClient(request, key);
+      await mcp.initialize();
+
+      const run = async () =>
+        (await request.post("/api/public/jobs/ai_autopilot", { headers: CRON })).json();
+      expect(await run()).toMatchObject({ asked: 1, translated: 0 });
+
+      const { questions } = (await mcp.call("open_questions")).value;
+      expect(questions).toHaveLength(1);
+      expect(questions[0]).toMatchObject({
+        key: "ask.post",
+        question: expect.stringContaining("Post"),
+      });
+      const answered = await mcp.call("answer_question", {
+        questionId: questions[0].id,
+        answer: "A button label: publish the post",
+      });
+      expect(answered.value).toMatchObject({ status: "answered" });
+      expect((await mcp.call("open_questions")).value.questions).toEqual([]);
+      expect(await run()).toMatchObject({ asked: 0, translated: 1 });
+      // The answer is now translator context on the string.
+      const ctx = await sql<{ context: string }>(
+        "select context from public.keys where name = 'ask.post' order by created_at desc limit 1",
+      );
+      expect(ctx[0]!.context).toContain("A button label: publish the post");
+    });
+  });
+
+  // Runs the autopilot job, which serves every opted-in project, so it must not overlap the other autopilot tests.
+  test.describe("provenance of an AI translation", () => {
+    test("back-translation check, alternatives and how an AI translation was produced", async ({
+      page,
+      request,
+    }) => {
+      await signUpWithOrg(page, uniqueEmail(), "Tools Co");
+      await createProject(page, "tools-app", "es");
+      await addKey(page, "tools.one", "Goodbye");
+      await page.goto("/strings");
+      await translate(page, "tools.one", "Adios malo");
+      const editor = await openEditor(page, "tools.one");
+      await editor.getByRole("tab", { name: "AI review" }).click();
+      await editor.getByRole("button", { name: "Back-translation check" }).click();
+      const back = editor.getByRole("region", { name: "Back-translation" });
+      await expect(back).toContainText("back(Adios malo)");
+      await expect(back.getByLabel("Meaning match 40")).toBeVisible();
+      await expect(back).toContainText("Adds a negative nuance");
+      await editor.getByRole("button", { name: "Show alternatives" }).click();
+      const alt = editor.getByRole("region", { name: "Alternatives" });
+      await expect(alt).toContainText("Adios malo (informal)");
+      await alt.getByRole("button", { name: "Use the formal version" }).click();
+      await expect(page.getByText("Alternative saved as a draft")).toBeVisible();
+      await expect(editor.getByRole("textbox", { name: "Translation (es)" })).toHaveValue(
+        "Adios malo (formal)",
+      );
+      await editor.getByRole("button", { name: "Close editor" }).click();
+
+      await addKey(page, "tools.two", "Welcome");
+      await page.goto("/projects");
+      await page.getByRole("link", { name: /tools-app/ }).click();
+      const ai = page.getByRole("region", { name: "AI" });
+      await ai.getByLabel("Translate new strings automatically").click();
+      await ai.getByRole("button", { name: "Save AI automation" }).click();
+      await expect(page.getByText("AI automation saved")).toBeVisible();
+      const res = await request.post("/api/public/jobs/ai_autopilot", {
+        headers: { authorization: "Bearer e2e-cron-secret" },
+      });
+      expect(res.status()).toBe(200);
+      await page.goto("/strings");
+      const e2 = await openEditor(page, "tools.two");
+      await e2.getByRole("tab", { name: "AI review" }).click();
+      const prov = e2.getByRole("region", { name: "How this was produced" });
+      await expect(prov).toContainText("platform key");
+      await expect(prov).toContainText("Context given:");
+    });
+  });
+
   test.describe("undo and routing", () => {
     test("undoes an autopilot run from Project > AI, keeping nothing the AI did not write", async ({
       page,
@@ -343,51 +438,6 @@ test.describe("autopilot runs", () => {
 });
 
 test.describe("more AI tools", () => {
-  test("back-translation check, alternatives and how an AI translation was produced", async ({
-    page,
-    request,
-  }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Tools Co");
-    await createProject(page, "tools-app", "es");
-    await addKey(page, "tools.one", "Goodbye");
-    await page.goto("/strings");
-    await translate(page, "tools.one", "Adios malo");
-    const editor = await openEditor(page, "tools.one");
-    await editor.getByRole("tab", { name: "AI review" }).click();
-    await editor.getByRole("button", { name: "Back-translation check" }).click();
-    const back = editor.getByRole("region", { name: "Back-translation" });
-    await expect(back).toContainText("back(Adios malo)");
-    await expect(back.getByLabel("Meaning match 40")).toBeVisible();
-    await expect(back).toContainText("Adds a negative nuance");
-    await editor.getByRole("button", { name: "Show alternatives" }).click();
-    const alt = editor.getByRole("region", { name: "Alternatives" });
-    await expect(alt).toContainText("Adios malo (informal)");
-    await alt.getByRole("button", { name: "Use the formal version" }).click();
-    await expect(page.getByText("Alternative saved as a draft")).toBeVisible();
-    await expect(editor.getByRole("textbox", { name: "Translation (es)" })).toHaveValue(
-      "Adios malo (formal)",
-    );
-    await editor.getByRole("button", { name: "Close editor" }).click();
-
-    await addKey(page, "tools.two", "Welcome");
-    await page.goto("/projects");
-    await page.getByRole("link", { name: /tools-app/ }).click();
-    const ai = page.getByRole("region", { name: "AI" });
-    await ai.getByLabel("Translate new strings automatically").click();
-    await ai.getByRole("button", { name: "Save AI automation" }).click();
-    await expect(page.getByText("AI automation saved")).toBeVisible();
-    const res = await request.post("/api/public/jobs/ai_autopilot", {
-      headers: { authorization: "Bearer e2e-cron-secret" },
-    });
-    expect(res.status()).toBe(200);
-    await page.goto("/strings");
-    const e2 = await openEditor(page, "tools.two");
-    await e2.getByRole("tab", { name: "AI review" }).click();
-    const prov = e2.getByRole("region", { name: "How this was produced" });
-    await expect(prov).toContainText("platform key");
-    await expect(prov).toContainText("Context given:");
-  });
-
   test("learns style rules from reviewer edits and keeps a monthly budget", async ({ page }) => {
     const email = uniqueEmail();
     await signUpWithOrg(page, email, "Learn Co");

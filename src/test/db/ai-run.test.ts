@@ -629,6 +629,41 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     expect(r[0]).toMatchObject({ status: "draft" });
   });
 
+  it("gives the model the project's glossary when the server runs a translation", async () => {
+    const s = await setup();
+    const [{ id: term }] = await s.o.q<{ id: string }>(
+      "insert into public.glossary_terms(org_id, term) values ($1,'Home') returning id",
+      [s.org],
+    );
+    await s.o.q(
+      "insert into public.glossary_term_translations(term_id, org_id, locale, translation) values ($1,$2,'es','Inicio')",
+      [term, s.org],
+    );
+    const d = s.deps(s.owner, () => "");
+    const seen: { glossaryBlock: string }[] = [];
+    const r = await translateItems(
+      {
+        admin: d.admin as never,
+        userId: s.owner,
+        can: d.can,
+        decrypt: d.decrypt,
+        platformKey: "k",
+        translator: {
+          translate: async (a) => (seen.push(a), "Inicio"),
+        },
+      },
+      {
+        projectId: s.project,
+        environment: "production",
+        items: [{ keyId: await s.key(s.project, "nav.home"), locale: "es" }],
+        overwrite: false,
+      },
+    );
+    expect(r[0]).toMatchObject({ status: "ai" });
+    expect(seen[0]!.glossaryBlock).toContain("Home");
+    expect(seen[0]!.glossaryBlock).toContain("Inicio");
+  });
+
   it("runs the autopilot: translates new strings, reviews them, approves above the threshold, skips other projects", async () => {
     const s = await setup();
     await s.o.q(

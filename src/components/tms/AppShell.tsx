@@ -280,7 +280,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </DropdownMenu>
           </div>
         </header>
-        <main key={tenant.id} className="min-h-0 min-w-0 flex-1 overflow-auto">
+        <main
+          key={tenant.id}
+          tabIndex={0}
+          className="min-h-0 min-w-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
           {forbidden ? (
             <div className="p-5 lg:p-8">
               <DataState

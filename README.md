@@ -114,7 +114,7 @@ Backend clients for **Python, Ruby, Java, Go, PHP and .NET** (generated from the
 
 Bablefy speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `POST /api/public/mcp`, so Claude Desktop, Claude Code, Cursor and other agents can work with an organization's translations directly.
 
-Create an API key in Settings and choose its scopes:
+Create an API key in Settings and choose its scopes. The same page shows ready-to-paste setup for Claude Code, Cursor and Claude Desktop (with the new key filled in while it is on screen):
 
 | Scope     | What the agent can do                                                                                                                                                      |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -163,7 +163,7 @@ Bablefy staff get a separate area at `/admin` to run the platform: an overview (
 
 ## End-to-end tests (Playwright)
 
-`bun run test:e2e` drives the real app in a browser: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, cross-tenant isolation, the platform admin area, the CLI, new file formats, pre-translation, tasks, OTA delivery and reports.
+`bun run test:e2e` drives the real app in a browser. `e2e/tests/screens.spec.ts` opens every screen (public, workspace and admin, in the light and dark themes) and fails on a script error, a server error, a missing heading, sideways scrolling or a serious accessibility violation; `e2e/tests/mcp.spec.ts` plays an AI agent against the MCP server (handshake, every tool, scopes, tenant isolation, audit log, revocation). The journeys cover: sign-up, sessions and refresh-cookie behaviour, password reset by email, projects and locales, strings (add key, translate, submit, approve, import/export), team invitations and roles, glossary, API keys and the REST API, cross-tenant isolation, the platform admin area, the CLI, new file formats, pre-translation, tasks, OTA delivery and reports.
 
 - `e2e/serve.mjs` is started by Playwright. It boots a throwaway local Postgres (needs PostgreSQL 14+ binaries; set `PG_BIN` if they are not in a standard location), applies the bootstrap and every migration, runs a tiny mailbox that captures outgoing emails (so tests can follow invitation and reset links), and starts `vite dev` pointed at them. Everything is deleted afterwards.
 - The app uses a Node-only `pg` driver for this (`DATABASE_DRIVER=pg`, development builds only); production builds always use the Neon driver.

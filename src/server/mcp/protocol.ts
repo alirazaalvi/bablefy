@@ -163,15 +163,18 @@ export async function handleMcp(request: Request, deps: McpHttpDeps): Promise<Re
 
   const audit = async (tool: string, ok: boolean, detail: string) => {
     try {
-      await deps.admin.rpc("write_audit", {
+      const r = await deps.admin.rpc("write_audit", {
         _org: principal.orgId,
         _action: ok ? "mcp.tool" : "mcp.tool_failed",
         _entity_type: "api_key",
         _entity_id: principal.keyId,
         _summary: { tool, ...(detail ? { error: detail.slice(0, 200) } : {}) },
       });
-    } catch {
+      // The client reports failures in the result rather than throwing; say so, or a broken audit trail goes unnoticed.
+      if (r.error) console.error("[mcp] audit write failed", r.error.message);
+    } catch (e) {
       // Auditing must never turn a finished tool call into a failure.
+      console.error("[mcp] audit write failed", e);
     }
   };
 

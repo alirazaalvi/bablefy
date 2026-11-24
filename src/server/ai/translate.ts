@@ -407,16 +407,17 @@ export async function translateItems(
         results.set(rid(item), { ...item, status: "ai", value: w.tm, via: "tm" });
         continue;
       }
-      const terms: MatchedTerm[] =
-        deps.useGlossary === false
-          ? []
-          : (((
-              await admin.rpc("glossary_terms_for", {
-                _project: req.projectId,
-                _locale: item.locale,
-                _source: key.source_text,
-              })
-            ).data ?? []) as MatchedTerm[]);
+      let terms: MatchedTerm[] = [];
+      if (deps.useGlossary !== false) {
+        const g = await admin.rpc("glossary_terms_for", {
+          _project: req.projectId,
+          _locale: item.locale,
+          _source: key.source_text,
+        });
+        // Translation goes ahead without terms, but a broken lookup must be visible, not look like an empty glossary.
+        if (g.error) console.error("[ai/translate] glossary lookup failed", g.error.message);
+        terms = (g.data ?? []) as MatchedTerm[];
+      }
       const ctx =
         w.creds.providerId === "anthropic" || w.creds.providerId === "openai"
           ? await translationContext(admin as never, {

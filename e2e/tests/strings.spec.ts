@@ -119,3 +119,32 @@ test.describe("strings", () => {
     expect(body).toMatchObject({ "app.title": "My App", "app.tagline": "Ship globally" });
   });
 });
+
+test.describe("quick successive saves", () => {
+  test("submitting right after saving a draft is not a conflict with your own save", async ({
+    page,
+  }) => {
+    await workspace(page, "Quick Co");
+    await addKey(page, "quick.one", "Hello");
+    await page.goto("/strings");
+    await row(page, "quick.one").getByRole("button", { name: "Edit" }).click();
+    const editor = page.getByRole("dialog", { name: "quick.one" });
+    await editor.getByRole("textbox", { name: "Translation (de)" }).fill("Hallo");
+    // Keep the list from reloading, so the editor still holds the version from before the save.
+    await page.route("**/api/db", async (route) => {
+      if ((route.request().postData() ?? "").includes('"list_keys"'))
+        await new Promise((r) => setTimeout(r, 3000));
+      await route.continue();
+    });
+    await editor.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Draft saved")).toBeVisible();
+    await editor.getByRole("button", { name: "Submit for review" }).click();
+    await expect(page.getByText("Submitted for review")).toBeVisible();
+    await expect(editor.getByText(/conflict/i)).toHaveCount(0);
+    await editor.getByRole("button", { name: "Close editor" }).click();
+    await page.unroute("**/api/db");
+    await expect(
+      row(page, "quick.one").getByRole("button", { name: "de: In Review" }),
+    ).toBeVisible();
+  });
+});

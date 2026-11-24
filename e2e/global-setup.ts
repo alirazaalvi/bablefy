@@ -1,4 +1,5 @@
 import { chromium, type FullConfig } from "@playwright/test";
+import { createProject, makePlatformAdmin } from "./support/app";
 
 /**
  * `vite dev` optimizes dependencies the first time each route is opened and then reloads the page, which would wipe
@@ -21,18 +22,50 @@ export default async function globalSetup(config: FullConfig) {
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByLabel("Organization name").fill("Warmup");
   await page.getByRole("button", { name: "Create organization" }).click();
+  await makePlatformAdmin(email);
+  await createProject(page, "warmup-app", "es");
+  const project = await page.getByRole("link", { name: /warmup-app/ }).getAttribute("href");
+  // Every screen, so no test pays for compiling a route the first time it is opened.
   for (const path of [
     "/",
     "/projects",
+    project!,
     "/strings",
+    "/tasks",
+    "/review",
+    "/assistant",
+    "/activity",
+    "/reports",
     "/workflows",
     "/glossaries",
     "/team",
     "/settings",
     "/reset-password",
+    "/verify-email",
+    "/accept-invite",
+    "/admin",
+    "/admin/tenants",
+    "/admin/users",
+    "/admin/plans",
+    "/admin/onboarding",
+    "/admin/issues",
+    "/admin/audit",
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
+  // And the server endpoints, which load their code on first use (the answer, a refusal, does not matter).
+  for (const [method, path] of [
+    ["POST", "/api/ai/run"],
+    ["POST", "/api/public/mcp"],
+    ["GET", "/api/public/v1/projects"],
+    ["GET", "/api/public/v1/openapi.json"],
+    ["POST", "/api/public/jobs/ai_autopilot"],
+    ["POST", "/api/public/jobs/ai_learn"],
+    ["POST", "/api/public/jobs/ai_embed"],
+    ["POST", "/api/public/jobs/ai_digest"],
+    ["GET", "/api/admin/overview"],
+  ] as const)
+    await page.request.fetch(path, { method });
   await browser.close();
 }

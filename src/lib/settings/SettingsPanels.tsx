@@ -36,6 +36,7 @@ import {
 import * as api from "@/lib/settings/api";
 import { supabase } from "@/integrations/supabase/client";
 import { saveProviderKeyFn, saveSsoSecretFn } from "@/lib/settings/settings.functions";
+import { McpConnect } from "@/lib/settings/McpConnect";
 
 const select = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 
@@ -777,8 +778,11 @@ export function ApiKeysSection() {
           </Row>
         ))}
       </DataState>
+      <div className="mt-3">
+        <McpConnect />
+      </div>
       <Dialog open={creating} onOpenChange={(o) => !o && close()}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{shown ? "Copy your API key" : "Create API key"}</DialogTitle>
             <DialogDescription>
@@ -788,24 +792,27 @@ export function ApiKeysSection() {
             </DialogDescription>
           </DialogHeader>
           {shown ? (
-            <div className="flex gap-2">
-              <Input
-                readOnly
-                aria-label="API key"
-                value={shown}
-                onFocus={(e) => e.currentTarget.select()}
-                className="font-mono text-xs"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                aria-label="Copy key"
-                onClick={() =>
-                  navigator.clipboard?.writeText(shown).then(() => toast.success("Copied"))
-                }
-              >
-                <Copy />
-              </Button>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input
+                  readOnly
+                  aria-label="API key"
+                  value={shown}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label="Copy key"
+                  onClick={() =>
+                    navigator.clipboard?.writeText(shown).then(() => toast.success("Copied"))
+                  }
+                >
+                  <Copy />
+                </Button>
+              </div>
+              <McpConnect apiKey={shown} />
             </div>
           ) : (
             <form

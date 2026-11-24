@@ -49,11 +49,12 @@ async function glossaryFor(
   locale: string,
   source: string,
 ): Promise<MatchedTerm[]> {
-  const { data } = await admin.rpc("glossary_terms_for", {
+  const { data, error } = await admin.rpc("glossary_terms_for", {
     _project: projectId,
     _locale: locale,
     _source: source,
   });
+  if (error) console.error("[ai] glossary lookup failed", error.message);
   return (data ?? []) as MatchedTerm[];
 }
 

@@ -407,6 +407,10 @@ export interface Suggestion {
   up: number;
   down: number;
   my_vote: number;
+  /** Filed by an AI agent through an API key (MCP), not by a person. */
+  from_agent?: boolean;
+  /** The agent's reason for the suggestion. */
+  agent_note?: string | null;
 }
 export async function fetchSuggestions(keyId: string, locale: string): Promise<Suggestion[]> {
   return (

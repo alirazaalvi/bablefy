@@ -139,6 +139,12 @@ export function KeyEditor({
   );
 }
 
+/** The version number in a saved translation row, when the server returned one. */
+const versionOf = (row: unknown): number | null => {
+  const v = (row as { version?: unknown } | null)?.version;
+  return typeof v === "number" ? v : null;
+};
+
 function LocalePane({
   row,
   locale,
@@ -160,10 +166,15 @@ function LocalePane({
   const [conflict, setConflict] = useState<VersionConflict | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  // The version the server gave back for our own last change. The list takes a moment to reload; until it does, acting
+  // on the old version would be rejected as a conflict with ourselves (Save draft, then straight away Submit).
+  const [ownVersion, setOwnVersion] = useState<number | null>(null);
   useEffect(() => {
     setValue(cell?.value ?? "");
     setConflict(null);
+    setOwnVersion(null);
   }, [cell?.id, cell?.version, cell?.value]);
+  const version = ownVersion ?? cell?.version ?? null;
 
   const canEdit = hasPermission("translations.edit");
   const canApprove = hasPermission("translations.approve");
@@ -185,15 +196,20 @@ function LocalePane({
     else toast.error(errorMessage(e));
   };
   const save = useMutation({
-    mutationFn: (submit: boolean) =>
-      saveTranslation(row.key_id, locale, value, cell?.version ?? null, submit),
-    onSuccess: (_d, submit) => done(submit ? "Submitted for review" : "Draft saved"),
+    mutationFn: (submit: boolean) => saveTranslation(row.key_id, locale, value, version, submit),
+    onSuccess: (d, submit) => {
+      setOwnVersion(versionOf(d));
+      done(submit ? "Submitted for review" : "Draft saved");
+    },
     onError: fail,
   });
   const decide = useMutation({
     mutationFn: (d: "approve" | "reject") =>
-      reviewTranslation(cell!.id, d, d === "reject" ? reason : null, cell?.version ?? null),
-    onSuccess: (_d, d) => done(d === "approve" ? "Translation approved" : "Translation rejected"),
+      reviewTranslation(cell!.id, d, d === "reject" ? reason : null, version),
+    onSuccess: (r, d) => {
+      setOwnVersion(versionOf(r));
+      done(d === "approve" ? "Translation approved" : "Translation rejected");
+    },
     onError: fail,
   });
   const forceSave = () => {
@@ -443,7 +459,7 @@ function LocalePane({
         <TabsContent value="history" className="mt-3">
           <HistoryPanel
             translationId={cell?.id}
-            version={cell?.version ?? null}
+            version={version}
             canEdit={canEdit}
             onRestored={onChanged}
           />

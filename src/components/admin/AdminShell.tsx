@@ -82,7 +82,12 @@ export function AdminShell({ email, children }: { email: string; children: React
             {email}
           </span>
         </header>
-        <main className="min-h-0 min-w-0 flex-1 overflow-auto">{children}</main>
+        <main
+          tabIndex={0}
+          className="min-h-0 min-w-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

@@ -375,13 +375,18 @@ export function SuggestionsPanel({
               <li key={s.id} className="panel p-2.5 text-sm">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">
-                    {name(s.author_id)?.display_name ?? name(s.author_id)?.email ?? "Member"}
+                    {s.from_agent
+                      ? "AI agent"
+                      : (name(s.author_id)?.display_name ?? name(s.author_id)?.email ?? "Member")}
                   </span>
                   <span>{relativeTime(s.created_at)}</span>
                 </div>
                 <div className="mt-1 break-words">
                   <Tokenized text={s.value} />
                 </div>
+                {s.from_agent && s.agent_note && (
+                  <p className="mt-1 text-xs text-muted-foreground">Reason: {s.agent_note}</p>
+                )}
                 <TranslateInline text={s.value} />
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1" role="group" aria-label="Votes">
