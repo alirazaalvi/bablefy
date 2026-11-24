@@ -23,10 +23,17 @@ public enum BablefyError: Error, Equatable {
 }
 
 /// Reads translations from a distribution URL: `https://<host>/api/public/ota/<token>`.
+///
+/// Caching follows HTTP (RFC 9111): a stored copy is used without asking while it is fresh (`Cache-Control: max-age`),
+/// checked with a conditional request (`If-None-Match`, answered 304) when it is not, and kept when the network or the
+/// server fails. Strings from disk are shown first and refreshed afterwards.
 public final class Bablefy: @unchecked Sendable {
     private struct Entry: Codable {
         var etag: String?
         var data: [String: String]
+        /// When it was fetched or last confirmed unchanged (seconds since 1970), and how many seconds it stays fresh.
+        var at: Double?
+        var maxAge: Int?
     }
 
     private let base: String
@@ -35,6 +42,10 @@ public final class Bablefy: @unchecked Sendable {
     private let fallbackLocale: String?
     private let format: (String, [String: Any]?) -> String
     private let lock = NSLock()
+    private let now: () -> Date
+    private var manifestETag: String?
+    private var manifestFreshUntil: Double = 0
+    private var manifestMaxAge = 0
     private var strings: [String: Entry] = [:]
     private var _locale: String
     private var _manifest: BablefyManifest?
@@ -53,8 +64,10 @@ public final class Bablefy: @unchecked Sendable {
         fallbackLocale: String? = nil,
         session: URLSession = .shared,
         cacheDirectory: URL? = Bablefy.defaultCacheDirectory,
-        format: ((String, [String: Any]?) -> String)? = nil
+        format: ((String, [String: Any]?) -> String)? = nil,
+        now: @escaping () -> Date = Date.init
     ) {
+        self.now = now
         self.base = url.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         self._locale = locale
         self.fallbackLocale = fallbackLocale
@@ -76,8 +89,10 @@ public final class Bablefy: @unchecked Sendable {
     /// Loads the manifest and the active and fallback languages. Strings from the disk cache are available first, so a
     /// failed request is only an error when nothing is cached for the active language.
     public func start() async throws {
-        let manifest = try? await fetchManifest()
-        lock.withLock { if let manifest { _manifest = manifest } }
+        if !manifestIsFresh() {
+            let manifest = try? await fetchManifest()
+            lock.withLock { if let manifest { _manifest = manifest } }
+        }
         let wanted = Array(Set([locale, fallbackLocale ?? self.manifest?.sourceLocale].compactMap { $0 }))
         var firstError: Error?
         for l in wanted {
@@ -123,7 +138,7 @@ public final class Bablefy: @unchecked Sendable {
         lock.withLock { _manifest = next }
         var changed = false
         for l in lock.withLock({ Array(strings.keys) }) {
-            if (try? await load(l)) == true { changed = true }
+            if (try? await load(l, force: true)) == true { changed = true }
         }
         if changed { notify() }
         return changed
@@ -185,20 +200,66 @@ public final class Bablefy: @unchecked Sendable {
         return (data, http)
     }
 
-    private func fetchManifest() async throws -> BablefyManifest {
-        let (data, http) = try await get("manifest.json")
-        guard http.statusCode == 200 else { throw BablefyError.http(status: http.statusCode, locale: nil) }
-        return try JSONDecoder().decode(BablefyManifest.self, from: data)
+    /// Seconds the server says a response stays fresh (`Cache-Control: max-age`), when it says so.
+    private func maxAge(of http: HTTPURLResponse) -> Int? {
+        guard let value = http.value(forHTTPHeaderField: "Cache-Control"),
+              let regex = try? NSRegularExpression(pattern: #"(?:^|[\s,])max-age=(\d+)"#, options: .caseInsensitive),
+              let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+              let range = Range(match.range(at: 1), in: value) else { return nil }
+        return Int(value[range])
     }
 
-    /// Returns true when new content arrived.
-    private func load(_ l: String) async throws -> Bool {
-        let etag = lock.withLock { strings[l]?.etag }
+    private func isFresh(_ entry: Entry) -> Bool {
+        guard let at = entry.at, let maxAge = entry.maxAge, maxAge > 0 else { return false }
+        return now().timeIntervalSince1970 - at < Double(maxAge)
+    }
+
+    private func manifestIsFresh() -> Bool {
+        lock.withLock { _manifest != nil && now().timeIntervalSince1970 < manifestFreshUntil }
+    }
+
+    /// A conditional request: a 304 hands back the manifest we already have.
+    private func fetchManifest() async throws -> BablefyManifest {
+        let (known, etag) = lock.withLock { (_manifest, manifestETag) }
+        let (data, http) = try await get("manifest.json", etag: known == nil ? nil : etag)
+        if http.statusCode == 304, let known {
+            // A 304 without Cache-Control keeps the lifetime the stored response had (RFC 9111).
+            lock.withLock {
+                manifestMaxAge = maxAge(of: http) ?? manifestMaxAge
+                manifestFreshUntil = now().timeIntervalSince1970 + Double(manifestMaxAge)
+            }
+            return known
+        }
+        guard http.statusCode == 200 else { throw BablefyError.http(status: http.statusCode, locale: nil) }
+        let manifest = try JSONDecoder().decode(BablefyManifest.self, from: data)
+        lock.withLock {
+            manifestETag = http.value(forHTTPHeaderField: "ETag")
+            manifestMaxAge = maxAge(of: http) ?? 0
+            manifestFreshUntil = now().timeIntervalSince1970 + Double(manifestMaxAge)
+        }
+        return manifest
+    }
+
+    /// Returns true when new content arrived. A fresh copy is used without a request unless `force` is set.
+    private func load(_ l: String, force: Bool = false) async throws -> Bool {
+        let have = lock.withLock { strings[l] }
+        if !force, let have, isFresh(have) { return false }
         let encoded = l.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? l
-        let (data, http) = try await get("\(encoded).json", etag: etag)
-        if http.statusCode == 304 { return false }
+        let (data, http) = try await get("\(encoded).json", etag: have?.etag)
+        if http.statusCode == 304, var renewed = have {
+            renewed.at = now().timeIntervalSince1970
+            renewed.maxAge = maxAge(of: http) ?? have?.maxAge
+            lock.withLock { strings[l] = renewed }
+            writeCache(l, renewed)
+            return false
+        }
         guard http.statusCode == 200 else { throw BablefyError.http(status: http.statusCode, locale: l) }
-        let entry = Entry(etag: http.value(forHTTPHeaderField: "ETag"), data: try JSONDecoder().decode([String: String].self, from: data))
+        let entry = Entry(
+            etag: http.value(forHTTPHeaderField: "ETag"),
+            data: try JSONDecoder().decode([String: String].self, from: data),
+            at: now().timeIntervalSince1970,
+            maxAge: maxAge(of: http)
+        )
         lock.withLock { strings[l] = entry }
         writeCache(l, entry)
         return true

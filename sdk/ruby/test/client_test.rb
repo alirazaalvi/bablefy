@@ -19,7 +19,7 @@ class FakeApi
       res.status = status
       res["Content-Type"] = "application/json"
       headers.each { |k, v| res[k] = v }
-      res.body = JSON.generate(payload)
+      res.body = status == 304 ? "" : JSON.generate(payload)
     end
     @url = "http://127.0.0.1:#{@server.listeners.first.addr[1]}"
     @thread = Thread.new { @server.start }
@@ -101,5 +101,97 @@ class ClientTest < Minitest::Test
     client = Bablefy::Client.new(api_key: "k", base_url: "http://127.0.0.1:1", max_retries: 0, timeout: 1)
     e = assert_raises(Bablefy::Error) { client.list_projects }
     assert_equal 0, e.status
+  end
+end
+
+# Reads are cached the way HTTP says: validators, freshness, and invalidation by writes.
+class CacheTest < Minitest::Test
+  def setup
+    @api = FakeApi.new
+    @client = Bablefy::Client.new(api_key: "lk_test", base_url: @api.url, max_retries: 0)
+    @now = 1000.0
+    @client.instance_variable_set(:@clock, -> { @now })
+  end
+
+  def teardown
+    @api.close
+  end
+
+  def sent(index)
+    @api.requests[index][:headers]["if-none-match"]&.first
+  end
+
+  def test_revalidates_with_if_none_match_and_reuses_the_body_on_304
+    @api.responses.concat([[200, { "projects" => [{ "id" => "a" }] }, { "ETag" => '"v1"' }], [304, nil, { "ETag" => '"v1"' }]])
+    first = @client.list_projects
+    second = @client.list_projects
+    assert_equal first, second
+    assert_equal({ "projects" => [{ "id" => "a" }] }, first)
+    assert_nil sent(0)
+    assert_equal '"v1"', sent(1)
+  end
+
+  def test_a_changed_resource_replaces_the_stored_copy
+    @api.responses.concat([[200, { "n" => 1 }, { "ETag" => '"v1"' }], [200, { "n" => 2 }, { "ETag" => '"v2"' }], [304, nil, {}]])
+    assert_equal({ "n" => 1 }, @client.list_projects)
+    assert_equal({ "n" => 2 }, @client.list_projects)
+    assert_equal({ "n" => 2 }, @client.list_projects)
+    assert_equal '"v2"', sent(2)
+  end
+
+  def test_a_fresh_response_is_used_without_a_request
+    @api.responses.concat([[200, { "n" => 1 }, { "ETag" => '"v1"', "Cache-Control" => "private, max-age=60" }], [304, nil, {}]])
+    @client.list_projects
+    @now += 30
+    assert_equal({ "n" => 1 }, @client.list_projects)
+    assert_equal 1, @api.requests.size
+    @now += 40 # stale: a conditional request, whose 304 makes it fresh again
+    assert_equal({ "n" => 1 }, @client.list_projects)
+    assert_equal 2, @api.requests.size
+    assert_equal '"v1"', sent(1)
+    @now += 10
+    @client.list_projects
+    assert_equal 2, @api.requests.size
+  end
+
+  def test_a_write_clears_everything_stored
+    @api.responses.concat([[200, { "n" => 1 }, { "ETag" => '"v1"' }], [201, { "id" => "k" }, {}], [200, { "n" => 2 }, { "ETag" => '"v2"' }]])
+    @client.list_projects
+    @client.create_key("p1", name: "a.b")
+    assert_equal({ "n" => 2 }, @client.list_projects)
+    assert_nil sent(2)
+  end
+
+  def test_responses_without_a_validator_or_with_no_store_are_not_kept
+    @api.responses.concat([[200, { "n" => 1 }, {}], [200, { "n" => 2 }, { "ETag" => '"v"', "Cache-Control" => "no-store" }], [200, { "n" => 3 }, {}]])
+    3.times { @client.list_projects }
+    assert_equal [nil, nil, nil], (0..2).map { |i| sent(i) }
+  end
+
+  def test_callers_cannot_change_what_is_stored
+    @api.responses.concat([[200, { "items" => [1] }, { "ETag" => '"v1"' }], [304, nil, {}]])
+    @client.list_projects["items"] << 99
+    assert_equal({ "items" => [1] }, @client.list_projects)
+  end
+
+  def test_urls_are_cached_separately_and_the_cache_is_bounded
+    client = Bablefy::Client.new(api_key: "k", base_url: @api.url, max_retries: 0, cache_size: 1)
+    @api.responses.concat([[200, { "p" => "a" }, { "ETag" => '"a"' }], [200, { "p" => "b" }, { "ETag" => '"b"' }], [200, { "p" => "a" }, { "ETag" => '"a"' }]])
+    client.get_project("a")
+    client.get_project("b") # evicts "a"
+    client.get_project("a")
+    assert_equal [nil, nil, nil], (0..2).map { |i| sent(i) }
+  end
+
+  def test_can_be_turned_off_and_cleared
+    off = Bablefy::Client.new(api_key: "k", base_url: @api.url, max_retries: 0, cache: false)
+    @api.responses.concat([[200, { "n" => 1 }, { "ETag" => '"v1"' }], [200, { "n" => 1 }, { "ETag" => '"v1"' }]])
+    2.times { off.list_projects }
+    assert_nil sent(1)
+    @api.responses.concat([[200, { "n" => 1 }, { "ETag" => '"v1"' }], [200, { "n" => 1 }, { "ETag" => '"v1"' }]])
+    @client.list_projects
+    @client.clear_cache
+    @client.list_projects
+    assert_nil sent(3)
   end
 end

@@ -1,4 +1,7 @@
-// @bablefy/js: fetch translations from a Bablefy distribution URL, cache them (ETag-aware) and look strings up.
+// @bablefy/js: fetch translations from a Bablefy distribution URL, cache them and look strings up. Caching follows
+// HTTP (RFC 9111): a copy is used without asking while it is fresh (Cache-Control max-age), checked with a conditional
+// request (If-None-Match, answered 304) when it is not, kept when the network or the server fails (stale-if-error), and
+// shown at once from storage while it is refreshed in the background (stale-while-revalidate).
 // Zero dependencies; works in browsers, React Native and Node 18+.
 
 const DEFAULT_FORMAT = (message, params) =>
@@ -19,20 +22,24 @@ const DEFAULT_FORMAT = (message, params) =>
  * @param {(message:string, params:Record<string,unknown>|undefined, locale:string)=>string} [options.format]
  *        Message formatter. The default replaces {name} placeholders; plug in intl-messageformat for ICU plurals.
  * @param {(error: Error) => void} [options.onError]
- * @param {{manifest?: object, strings?: Record<string, {etag?: string|null, data: Record<string,string>}>}} [options.initial]
+ * @param {{manifest?: object, strings?: Record<string, {etag?: string|null, data: Record<string,string>, at?: number, maxAge?: number}>}} [options.initial]
  *        A `snapshot()` taken on the server: strings are available immediately (server rendering, hydration), and
- *        `init()` then only revalidates them.
+ *        `init()` then only revalidates them (not even that while they are still fresh).
+ * @param {() => number} [options.now]  Clock in milliseconds (tests).
  */
 export function createBablefy(options) {
   const base = options.url.replace(/\/+$/, "");
   const doFetch = options.fetch ?? globalThis.fetch;
   const format = options.format ?? DEFAULT_FORMAT;
   const storage = options.storage ?? null;
-  const strings = new Map(); // locale -> { etag, data }
+  const now = options.now ?? Date.now;
+  const strings = new Map(); // locale -> { etag, data, at, maxAge }
   const listeners = new Set();
+  const inflight = new Map(); // one request per locale at a time
   for (const [l, entry] of Object.entries(options.initial?.strings ?? {})) strings.set(l, entry);
   let locale = options.locale;
   let manifest = options.initial?.manifest ?? null;
+  let manifestMeta = options.initial?.manifestMeta ?? null; // { etag, at, maxAge }
   let timer = null;
   const fail = (e) => (options.onError ? options.onError(e) : undefined);
   const cacheKey = (l) => `bablefy:${base}:${l}`;
@@ -55,27 +62,66 @@ export function createBablefy(options) {
     }
   }
 
-  /** Fetches one locale with a conditional request; returns true when new content arrived. */
-  async function load(l) {
-    const have = strings.get(l);
-    const res = await doFetch(`${base}/${encodeURIComponent(l)}.json`, {
-      headers: {
-        accept: "application/json",
-        ...(have?.etag ? { "if-none-match": have.etag } : {}),
-      },
-    });
-    if (res.status === 304) return false;
-    if (!res.ok) throw new Error(`Bablefy: ${l} returned ${res.status}`);
-    const entry = { etag: res.headers.get("etag"), data: await res.json() };
-    strings.set(l, entry);
-    await writeCache(l, entry);
-    return true;
+  /** Seconds the server says a response stays fresh (Cache-Control: max-age); 0 when it says nothing. */
+  const maxAgeOf = (res) => {
+    const m = /(?:^|[\s,])max-age=(\d+)/i.exec(res.headers.get("cache-control") ?? "");
+    return m ? Number(m[1]) : 0;
+  };
+  const fresh = (meta) => !!meta && meta.maxAge > 0 && now() - meta.at < meta.maxAge * 1000;
+
+  /**
+   * Gets one resource the HTTP way. Fresh copies are used without a request (unless `force`); otherwise the request
+   * is conditional, and a 304 only renews the copy. Concurrent callers share one request.
+   */
+  function conditional(key, url, have, force) {
+    if (!force && have && fresh(have)) return Promise.resolve({ entry: have, changed: false });
+    const running = inflight.get(key);
+    if (running) return running;
+    const p = (async () => {
+      const res = await doFetch(url, {
+        headers: {
+          accept: "application/json",
+          ...(have?.etag ? { "if-none-match": have.etag } : {}),
+        },
+      });
+      if (res.status === 304 && have)
+        return {
+          entry: { ...have, at: now(), maxAge: maxAgeOf(res) || have.maxAge || 0 },
+          changed: false,
+        };
+      if (!res.ok) throw new Error(`Bablefy: ${key} returned ${res.status}`);
+      const entry = {
+        etag: res.headers.get("etag"),
+        data: await res.json(),
+        at: now(),
+        maxAge: maxAgeOf(res),
+      };
+      return { entry, changed: true };
+    })().finally(() => inflight.delete(key));
+    inflight.set(key, p);
+    return p;
   }
 
-  async function loadManifest() {
-    const res = await doFetch(`${base}/manifest.json`, { headers: { accept: "application/json" } });
-    if (!res.ok) throw new Error(`Bablefy: manifest returned ${res.status}`);
-    return res.json();
+  /** Loads one locale; returns true when new content arrived. */
+  async function load(l, force = false) {
+    const { entry, changed } = await conditional(
+      l,
+      `${base}/${encodeURIComponent(l)}.json`,
+      strings.get(l),
+      force,
+    );
+    if (entry !== strings.get(l)) {
+      strings.set(l, entry);
+      await writeCache(l, entry);
+    }
+    return changed;
+  }
+
+  async function loadManifest(force = false) {
+    const have = manifest ? { ...manifestMeta, data: manifest } : null;
+    const { entry } = await conditional("manifest", `${base}/manifest.json`, have, force);
+    manifestMeta = { etag: entry.etag, at: entry.at, maxAge: entry.maxAge };
+    return entry.data;
   }
 
   const notify = () => listeners.forEach((cb) => cb({ locale }));
@@ -106,7 +152,7 @@ export function createBablefy(options) {
     },
     /** Everything needed to start another client with the same strings (`initial`): JSON-serializable. */
     snapshot() {
-      return { manifest, strings: Object.fromEntries(strings) };
+      return { manifest, manifestMeta, strings: Object.fromEntries(strings) };
     },
     get manifest() {
       return manifest;
@@ -134,11 +180,11 @@ export function createBablefy(options) {
     },
     /** Checks for newer translations (one small manifest request) and reloads the loaded locales if they changed. */
     async refresh() {
-      const next = await loadManifest();
+      const next = await loadManifest(true);
       if (manifest && next.version === manifest.version) return false;
       manifest = next;
       const results = await Promise.all(
-        [...strings.keys()].map((l) => load(l).catch((e) => (fail(e), false))),
+        [...strings.keys()].map((l) => load(l, true).catch((e) => (fail(e), false))),
       );
       const changed = results.some(Boolean);
       if (changed) notify();

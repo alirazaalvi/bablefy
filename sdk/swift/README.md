@@ -1,6 +1,6 @@
 # Bablefy for Swift
 
-Over-the-air translations for iOS, macOS, tvOS and watchOS (Swift 5.9+). Get the distribution URL from Project → Over-the-air delivery. Strings are cached on disk, so the app starts instantly and works offline.
+Over-the-air translations for iOS, macOS, tvOS and watchOS (Swift 5.9+). Get the distribution URL from Project → Over-the-air delivery. Strings are cached on disk, so the app starts instantly and works offline. Caching follows HTTP: a stored copy is used without asking while its `Cache-Control: max-age` lasts, then checked with `If-None-Match` (a 304 downloads nothing), and kept when the network fails; `refresh()` and polling always check.
 
 Add the package (`https://github.com/alirazaalvi/bablefy`, path `sdk/swift`) or copy `Sources/Bablefy/Bablefy.swift`.
 

@@ -45,10 +45,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Bablefy API client for an organization API key (Settings &gt; API keys). Thread-safe.
@@ -57,18 +62,41 @@ import java.util.Set;
  * Bablefy client = Bablefy.builder().apiKey("lk_...").build();
  * for (JsonNode key : client.iterKeys(projectId)) System.out.println(key.get("name").asText());
  * }</pre>
+ *
+ * <p>Reads are cached the way HTTP says (RFC 9111): the server's ETag is sent back as {@code If-None-Match} and a 304
+ * reuses the stored body, a response is used without asking while its {@code Cache-Control: max-age} lasts, and any
+ * write clears the cache. {@code builder().cache(false)} turns it off; {@link #clearCache()} empties it.
  */
 public final class Bablefy {
     public static final String VERSION = "0.1.0";
     public static final String DEFAULT_URL = "https://bablefy.aliraza432.workers.dev";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> RETRY_ON_SERVER_ERROR = Set.of("GET", "PUT", "DELETE");
+    private static final Pattern MAX_AGE = Pattern.compile("(?:^|[\\\\s,])max-age=(\\\\d+)", Pattern.CASE_INSENSITIVE);
+
+    /** A stored response; the body stays text so callers never share (and change) one parsed tree. */
+    private static final class Cached {
+        final String etag;
+        final String body;
+        final long storedAtNanos;
+        final long maxAgeNanos;
+
+        Cached(String etag, String body, long storedAtNanos, long maxAgeNanos) {
+            this.etag = etag;
+            this.body = body;
+            this.storedAtNanos = storedAtNanos;
+            this.maxAgeNanos = maxAgeNanos;
+        }
+    }
 
     private final String apiKey;
     private final String baseUrl;
     private final Duration timeout;
     private final int maxRetries;
     private final HttpClient http;
+    private final boolean cacheEnabled;
+    private final Map<String, Cached> cache;
+    private final LongSupplier clock;
 
     /** The API answered with an error status, or could not be reached (status 0). */
     public static final class BablefyException extends RuntimeException {
@@ -91,7 +119,16 @@ public final class Bablefy {
         private String baseUrl = System.getenv("BABLEFY_URL") != null ? System.getenv("BABLEFY_URL") : DEFAULT_URL;
         private Duration timeout = Duration.ofSeconds(30);
         private int maxRetries = 3;
+        private boolean cache = true;
+        private int cacheSize = 256;
+        private LongSupplier clock = System::nanoTime;
 
+        /** Cache GET responses (default true). */
+        public Builder cache(boolean cache) { this.cache = cache; return this; }
+        /** How many responses to keep (default 256). */
+        public Builder cacheSize(int cacheSize) { this.cacheSize = cacheSize; return this; }
+        /** Monotonic clock in nanoseconds; replace it in tests. */
+        public Builder clock(LongSupplier clock) { this.clock = clock; return this; }
         public Builder apiKey(String apiKey) { this.apiKey = apiKey; return this; }
         public Builder baseUrl(String baseUrl) { this.baseUrl = baseUrl; return this; }
         public Builder timeout(Duration timeout) { this.timeout = timeout; return this; }
@@ -108,6 +145,44 @@ public final class Bablefy {
         this.timeout = b.timeout;
         this.maxRetries = b.maxRetries;
         this.http = HttpClient.newBuilder().connectTimeout(b.timeout).build();
+        final int limit = b.cacheSize;
+        this.cacheEnabled = b.cache && limit > 0;
+        this.clock = b.clock;
+        // Access order, so the entry used least recently is the one dropped when the cache is full.
+        this.cache = new LinkedHashMap<String, Cached>(16, 0.75f, true) {
+            private static final long serialVersionUID = 1L;
+
+            @Override protected boolean removeEldestEntry(Map.Entry<String, Cached> eldest) { return size() > limit; }
+        };
+    }
+
+    /** Forgets every stored response. */
+    public void clearCache() {
+        synchronized (cache) { cache.clear(); }
+    }
+
+    private Cached cacheGet(String key) {
+        if (!cacheEnabled) return null;
+        synchronized (cache) { return cache.get(key); }
+    }
+
+    private void cacheStore(String key, String etag, String body, String cacheControl) {
+        if (!cacheEnabled || etag == null || etag.isEmpty()) return;
+        if (cacheControl != null && cacheControl.toLowerCase(Locale.ROOT).contains("no-store")) return;
+        long maxAge = 0;
+        if (cacheControl != null) {
+            Matcher m = MAX_AGE.matcher(cacheControl);
+            if (m.find()) maxAge = Long.parseLong(m.group(1));
+        }
+        synchronized (cache) { cache.put(key, new Cached(etag, body, clock.getAsLong(), maxAge * 1_000_000_000L)); }
+    }
+
+    private static JsonNode parse(String body, int code) {
+        try {
+            return body == null || body.isEmpty() ? null : JSON.readTree(body);
+        } catch (IOException e) {
+            throw new BablefyException(code, "The API returned invalid JSON", null);
+        }
     }
 
     // Helpers -------------------------------------------------------------------------------------------------------
@@ -162,6 +237,11 @@ public final class Bablefy {
         } catch (IOException e) {
             throw new IllegalArgumentException("Request body is not valid JSON: " + e.getMessage(), e);
         }
+        String key = url.toString();
+        Cached cached = method.equals("GET") ? cacheGet(key) : null;
+        if (cached != null && cached.maxAgeNanos > 0 && clock.getAsLong() - cached.storedAtNanos < cached.maxAgeNanos) {
+            return parse(cached.body, 200);
+        }
         int attempt = 0;
         while (true) {
             HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(url.toString())).timeout(timeout)
@@ -169,6 +249,7 @@ public final class Bablefy {
                 .header("Accept", "application/json")
                 .header("User-Agent", "bablefy-java/" + VERSION);
             if (payload != null) req.header("Content-Type", "application/json");
+            if (cached != null) req.header("If-None-Match", cached.etag);
             req.method(method, payload == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(payload));
             HttpResponse<String> res;
             try {
@@ -181,12 +262,20 @@ public final class Bablefy {
                 throw new BablefyException(0, "Interrupted", null);
             }
             int code = res.statusCode();
+            if (code == 304 && cached != null) {
+                // Unchanged: keep the stored body and start its freshness over (RFC 9111: a 304 without
+                // Cache-Control keeps the lifetime the stored response had).
+                String refreshed = res.headers().firstValue("Cache-Control").orElse("max-age=" + cached.maxAgeNanos / 1_000_000_000L);
+                cacheStore(key, cached.etag, cached.body, refreshed);
+                return parse(cached.body, 200);
+            }
             if (code < 400) {
-                try {
-                    return res.body().isEmpty() ? null : JSON.readTree(res.body());
-                } catch (IOException e) {
-                    throw new BablefyException(code, "The API returned invalid JSON", null);
+                if (method.equals("GET")) {
+                    cacheStore(key, res.headers().firstValue("ETag").orElse(null), res.body(), res.headers().firstValue("Cache-Control").orElse(null));
+                } else {
+                    clearCache(); // a write may change anything we have stored
                 }
+                return parse(res.body(), code);
             }
             boolean retriable = code == 429 || (code >= 500 && RETRY_ON_SERVER_ERROR.contains(method));
             if (retriable && attempt < maxRetries) { pause(res.headers().firstValue("Retry-After").orElse(null), attempt++); continue; }

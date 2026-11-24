@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { accessToken, addKey, createProject, signUpWithOrg, uniqueEmail } from "../support/app";
+import { createApiKey } from "../support/mcp";
 
 test.describe("REST API", () => {
   test("creates an API key in Settings and uses it; read keys cannot write; revoking stops access", async ({
@@ -129,5 +130,100 @@ test.describe("REST API", () => {
     await page.getByRole("button", { name: "Revoke deploy" }).last().click();
     expect((await projects(newKey)).status()).toBe(200);
     await expect.poll(async () => (await projects(oldKey)).status()).toBe(401);
+  });
+});
+
+test.describe("HTTP caching", () => {
+  test("the API answers a repeat read with 304, notices changes, and never caches writes", async ({
+    page,
+    request,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Cache Co");
+    await createProject(page, "cache-app", "es");
+    await addKey(page, "cache.one", "One");
+    const key = await createApiKey(page, "cache", ["read", "write"]);
+    const auth = { authorization: `Bearer ${key}` };
+
+    const first = await request.get("/api/public/v1/projects", { headers: auth });
+    expect(first.status()).toBe(200);
+    const etag = first.headers()["etag"]!;
+    expect(etag).toMatch(/^"[a-f0-9]{32}"$/);
+    // Data that belongs to one caller: shared caches may not keep it, and every use is checked first.
+    expect(first.headers()["cache-control"]).toBe("private, no-cache");
+    expect(first.headers()["vary"]).toBe("Authorization");
+
+    const same = await request.get("/api/public/v1/projects", {
+      headers: { ...auth, "if-none-match": etag },
+    });
+    expect(same.status()).toBe(304);
+    expect(await same.text()).toBe("");
+    expect(same.headers()["etag"]).toBe(etag);
+    // The validator is for this key's data: another caller's request is never answered 304 by it.
+    expect(
+      (
+        await request.get("/api/public/v1/projects", { headers: { "if-none-match": etag } })
+      ).status(),
+    ).toBe(401);
+
+    const projectId = ((await first.json()).projects as { id: string }[])[0]!.id;
+    const created = await request.post(`/api/public/v1/projects/${projectId}/keys`, {
+      headers: auth,
+      data: { name: "cache.two", source_text: "Two" },
+    });
+    expect(created.status()).toBe(201);
+    expect(created.headers()["cache-control"]).toBe("no-store");
+    expect(created.headers()["etag"]).toBeUndefined();
+
+    // The project now has another key, so its validator has to change.
+    const keys = await request.get(`/api/public/v1/projects/${projectId}/keys`, { headers: auth });
+    const keysTag = keys.headers()["etag"]!;
+    await request.post(`/api/public/v1/projects/${projectId}/keys`, {
+      headers: auth,
+      data: { name: "cache.three", source_text: "Three" },
+    });
+    const after = await request.get(`/api/public/v1/projects/${projectId}/keys`, {
+      headers: { ...auth, "if-none-match": keysTag },
+    });
+    expect(after.status()).toBe(200);
+    expect(after.headers()["etag"]).not.toBe(keysTag);
+    expect(((await after.json()).keys as unknown[]).length).toBe(3);
+
+    const errors = await request.get("/api/public/v1/nope", { headers: auth });
+    expect(errors.status()).toBe(404);
+    expect(errors.headers()["cache-control"]).toBe("no-store");
+  });
+
+  test("over-the-air files are public, revalidate with 304 and can be served stale", async ({
+    page,
+    request,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Ota Cache Co");
+    await createProject(page, "ota-cache", "es");
+    await addKey(page, "ota.hi", "Hi");
+    await page.getByRole("link", { name: "Projects" }).click();
+    await page.getByRole("link", { name: /ota-cache/ }).click();
+    await page.getByLabel("Distribution name").fill("web");
+    await page.getByRole("button", { name: "Create distribution" }).click();
+    const url = await page
+      .getByRole("dialog", { name: "Your distribution URL" })
+      .getByLabel("Distribution URL")
+      .inputValue();
+    for (const file of ["manifest.json", "en-US.json"]) {
+      const res = await request.get(`${url}/${file}`);
+      expect(res.status()).toBe(200);
+      const cc = res.headers()["cache-control"]!;
+      expect(cc).toContain("public");
+      expect(cc).toContain("max-age=60");
+      expect(cc).toContain("stale-while-revalidate");
+      expect(cc).toContain("stale-if-error");
+      const etag = res.headers()["etag"]!;
+      for (const header of [etag, `W/${etag}`, `"x", ${etag}`, "*"]) {
+        const again = await request.get(`${url}/${file}`, { headers: { "if-none-match": header } });
+        expect(again.status(), `${file} with If-None-Match: ${header}`).toBe(304);
+      }
+      expect(
+        (await request.get(`${url}/${file}`, { headers: { "if-none-match": '"other"' } })).status(),
+      ).toBe(200);
+    }
   });
 });

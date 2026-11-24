@@ -1,6 +1,6 @@
 # @bablefy/js
 
-Ship translation changes without a release. The SDK reads a **Bablefy distribution** (Project → Over-the-air delivery), caches the strings (ETag-aware) and gives you `t()`.
+Ship translation changes without a release. The SDK reads a **Bablefy distribution** (Project → Over-the-air delivery), caches the strings the way HTTP says and gives you `t()`: a stored copy is used without asking while its `Cache-Control: max-age` lasts, then checked with `If-None-Match` (a 304 downloads nothing, including for the manifest), kept when the network or server fails, and shown at once from `storage` while it refreshes; `refresh()` and polling always check, and concurrent requests for a locale share one fetch.
 
 ```js
 import { createBablefy } from "@bablefy/js";

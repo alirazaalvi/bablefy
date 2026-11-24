@@ -174,3 +174,143 @@ describe("@bablefy/js snapshots", () => {
     expect(second.t("a")).toBe("Hola");
   });
 });
+
+describe("HTTP caching", () => {
+  /** A server that sends Cache-Control and ETags for both the manifest and the locales. */
+  function cachingServer(maxAge = 60) {
+    const state = { body: { hello: "Hola" }, version: "v1", hits: [], down: 0 };
+    const etagOf = (x) => `"${JSON.stringify(x).length}:${state.version}"`;
+    const fetchImpl = vi.fn(async (url, init = {}) => {
+      const path = url.slice(URL_BASE.length + 1);
+      const inm = init.headers?.["if-none-match"];
+      state.hits.push({ path, inm });
+      if (state.down) return new Response("boom", { status: state.down });
+      const doc =
+        path === "manifest.json"
+          ? { source_locale: "en-US", locales: ["es"], version: state.version }
+          : state.body;
+      const etag = path === "manifest.json" ? `"m:${state.version}"` : etagOf(doc);
+      const headers = {
+        etag,
+        "cache-control": `public, max-age=${maxAge}, stale-while-revalidate=300`,
+      };
+      if (inm === etag) return new Response(null, { status: 304, headers });
+      return Response.json(doc, { headers });
+    });
+    return { state, fetchImpl };
+  }
+  let clock = 1_000_000;
+  const now = () => clock;
+
+  it("does not ask the network while a copy is fresh, and checks it with If-None-Match once it is not", async () => {
+    const { state, fetchImpl } = cachingServer(60);
+    const make = () =>
+      createBablefy({ url: URL_BASE, locale: "es", fetch: fetchImpl, now, fallbackLocale: "es" });
+    const a = make();
+    await a.init();
+    expect(state.hits.map((h) => h.path)).toEqual(["manifest.json", "es.json"]);
+    // Within max-age: init() again costs nothing.
+    clock += 30_000;
+    await a.init();
+    expect(state.hits).toHaveLength(2);
+    // Past max-age: a conditional request that answers 304 and renews the copy.
+    clock += 40_000;
+    await a.init();
+    expect(state.hits.slice(2).map((h) => [h.path, Boolean(h.inm)])).toEqual([
+      ["manifest.json", true],
+      ["es.json", true],
+    ]);
+    expect(a.t("hello")).toBe("Hola");
+    // The 304 made it fresh again.
+    clock += 10_000;
+    await a.init();
+    expect(state.hits).toHaveLength(4);
+  });
+
+  it("refresh() always checks, but a 304 downloads nothing", async () => {
+    const { state, fetchImpl } = cachingServer(3600);
+    const a = createBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      now,
+      fallbackLocale: "es",
+    });
+    await a.init();
+    state.hits.length = 0;
+    expect(await a.refresh()).toBe(false);
+    expect(state.hits).toEqual([{ path: "manifest.json", inm: '"m:v1"' }]);
+    state.version = "v2";
+    state.body = { hello: "Hola!" };
+    expect(await a.refresh()).toBe(true);
+    expect(a.t("hello")).toBe("Hola!");
+  });
+
+  it("keeps serving the stored copy when the server errors or the network is gone (stale-if-error)", async () => {
+    const { state, fetchImpl } = cachingServer(1);
+    const errors = [];
+    const storage = memoryStorage();
+    const first = createBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      now,
+      storage,
+      fallbackLocale: "es",
+    });
+    await first.init();
+    clock += 10_000;
+    state.down = 503;
+    const second = createBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      now,
+      storage,
+      fallbackLocale: "es",
+      onError: (e) => errors.push(e.message),
+    });
+    await second.init();
+    expect(second.t("hello")).toBe("Hola");
+    expect(errors.length).toBeGreaterThan(0);
+  });
+
+  it("shares one request between callers asking for the same locale at once", async () => {
+    const { state, fetchImpl } = cachingServer(0);
+    const a = createBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      now,
+      fallbackLocale: "es",
+    });
+    await Promise.all([a.setLocale("es"), a.setLocale("es"), a.setLocale("es")]);
+    expect(state.hits.filter((h) => h.path === "es.json")).toHaveLength(1);
+  });
+
+  it("starts from a server snapshot without a request while it is fresh", async () => {
+    const { state, fetchImpl } = cachingServer(60);
+    const server = createBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      now,
+      fallbackLocale: "es",
+    });
+    await server.init();
+    const snapshot = JSON.parse(JSON.stringify(server.snapshot()));
+    state.hits.length = 0;
+    clock += 5_000;
+    const browser = createBablefy({
+      url: URL_BASE,
+      locale: "es",
+      fetch: fetchImpl,
+      now,
+      initial: snapshot,
+      fallbackLocale: "es",
+    });
+    expect(browser.t("hello")).toBe("Hola");
+    await browser.init();
+    expect(state.hits).toEqual([]);
+  });
+});

@@ -25,7 +25,7 @@ class Server:
                     {"method": self.command, "path": self.path, "headers": dict(self.headers), "body": body}
                 )
                 status, payload, headers = outer.responses.pop(0) if outer.responses else (200, {}, {})
-                data = json.dumps(payload).encode()
+                data = b"" if status == 304 else json.dumps(payload).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
@@ -130,6 +130,95 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(BablefyError) as ctx:
             client.list_projects()
         self.assertEqual(ctx.exception.status, 0)
+
+
+class CacheTest(unittest.TestCase):
+    """Reads are cached the way HTTP says: validators, freshness, and invalidation by writes."""
+
+    def setUp(self):
+        self.server = Server()
+        self.client = Bablefy(api_key="lk_test", base_url=self.server.url, max_retries=0)
+        self.now = 1000.0
+        self.client._clock = lambda: self.now
+
+    def tearDown(self):
+        self.server.close()
+
+    def sent(self, i):
+        return self.server.requests[i]["headers"].get("If-None-Match")
+
+    def test_revalidates_with_if_none_match_and_reuses_the_body_on_304(self):
+        self.server.responses += [(200, {"projects": [{"id": "a"}]}, {"ETag": '"v1"'}), (304, None, {"ETag": '"v1"'})]
+        first = self.client.list_projects()
+        second = self.client.list_projects()
+        self.assertEqual(first, second)
+        self.assertEqual(first, {"projects": [{"id": "a"}]})
+        self.assertIsNone(self.sent(0))
+        self.assertEqual(self.sent(1), '"v1"')
+
+    def test_a_changed_resource_replaces_the_stored_copy(self):
+        self.server.responses += [
+            (200, {"n": 1}, {"ETag": '"v1"'}),
+            (200, {"n": 2}, {"ETag": '"v2"'}),
+            (304, None, {}),
+        ]
+        self.assertEqual(self.client.list_projects(), {"n": 1})
+        self.assertEqual(self.client.list_projects(), {"n": 2})
+        self.assertEqual(self.client.list_projects(), {"n": 2})
+        self.assertEqual(self.sent(2), '"v2"')
+
+    def test_a_fresh_response_is_used_without_a_request(self):
+        self.server.responses += [(200, {"n": 1}, {"ETag": '"v1"', "Cache-Control": "private, max-age=60"}), (304, None, {})]
+        self.client.list_projects()
+        self.now += 30
+        self.assertEqual(self.client.list_projects(), {"n": 1})
+        self.assertEqual(len(self.server.requests), 1)
+        self.now += 40  # stale: a conditional request, whose 304 makes it fresh again
+        self.assertEqual(self.client.list_projects(), {"n": 1})
+        self.assertEqual(len(self.server.requests), 2)
+        self.assertEqual(self.sent(1), '"v1"')
+        self.now += 10
+        self.client.list_projects()
+        self.assertEqual(len(self.server.requests), 2)
+
+    def test_a_write_clears_everything_stored(self):
+        self.server.responses += [(200, {"n": 1}, {"ETag": '"v1"'}), (201, {"id": "k"}, {}), (200, {"n": 2}, {"ETag": '"v2"'})]
+        self.client.list_projects()
+        self.client.create_key("p1", name="a.b")
+        self.assertEqual(self.client.list_projects(), {"n": 2})
+        self.assertIsNone(self.sent(2))  # nothing to validate against any more
+
+    def test_responses_without_a_validator_or_with_no_store_are_not_kept(self):
+        self.server.responses += [(200, {"n": 1}, {}), (200, {"n": 2}, {"ETag": '"v"', "Cache-Control": "no-store"}), (200, {"n": 3}, {})]
+        self.client.list_projects()
+        self.client.list_projects()
+        self.client.list_projects()
+        self.assertEqual([self.sent(i) for i in range(3)], [None, None, None])
+
+    def test_callers_cannot_change_what_is_stored(self):
+        self.server.responses += [(200, {"items": [1]}, {"ETag": '"v1"'}), (304, None, {})]
+        self.client.list_projects()["items"].append(99)
+        self.assertEqual(self.client.list_projects(), {"items": [1]})
+
+    def test_urls_are_cached_separately_and_the_cache_is_bounded(self):
+        client = Bablefy(api_key="k", base_url=self.server.url, max_retries=0, cache_size=1)
+        self.server.responses += [(200, {"p": "a"}, {"ETag": '"a"'}), (200, {"p": "b"}, {"ETag": '"b"'}), (200, {"p": "a"}, {"ETag": '"a"'})]
+        client.get_project("a")
+        client.get_project("b")  # evicts "a"
+        client.get_project("a")
+        self.assertEqual([r["headers"].get("If-None-Match") for r in self.server.requests], [None, None, None])
+
+    def test_can_be_turned_off_and_cleared(self):
+        off = Bablefy(api_key="k", base_url=self.server.url, max_retries=0, cache=False)
+        self.server.responses += [(200, {"n": 1}, {"ETag": '"v1"'}), (200, {"n": 1}, {"ETag": '"v1"'})]
+        off.list_projects()
+        off.list_projects()
+        self.assertIsNone(self.sent(1))
+        self.server.responses += [(200, {"n": 1}, {"ETag": '"v1"'}), (200, {"n": 1}, {"ETag": '"v1"'})]
+        self.client.list_projects()
+        self.client.clear_cache()
+        self.client.list_projects()
+        self.assertIsNone(self.sent(3))
 
 
 if __name__ == "__main__":

@@ -19,6 +19,10 @@ class BablefyException extends \RuntimeException
  *
  *     $client = new \Bablefy\Client(apiKey: 'lk_...');
  *     foreach ($client->iterKeys($projectId) as $key) { echo $key['name'], "\n"; }
+ *
+ * Reads are cached the way HTTP says (RFC 9111): the server's ETag is sent back as If-None-Match and a 304 reuses the
+ * stored body, a response is used without asking while its Cache-Control max-age lasts, and any write clears the
+ * cache. Pass cache: false to turn it off; clearCache() empties it.
  */
 class Client
 {
@@ -27,18 +31,64 @@ class Client
 
     private string $apiKey;
     private string $baseUrl;
+    private bool $cacheEnabled;
+    private \Closure $now;
+    /** @var array<string, array{etag: string, body: string, at: float, maxAge: int}> url => stored response, oldest first */
+    private array $store = [];
 
+    /** @param ?\Closure $clock returns seconds as a float; replace it in tests */
     public function __construct(
         ?string $apiKey = null,
         ?string $baseUrl = null,
         private float $timeout = 30.0,
         private int $maxRetries = 3,
+        bool $cache = true,
+        private int $cacheSize = 256,
+        ?\Closure $clock = null,
     ) {
+        $this->cacheEnabled = $cache && $cacheSize > 0;
+        $this->now = $clock ?? static fn (): float => microtime(true);
         $this->apiKey = $apiKey ?? (getenv('BABLEFY_API_KEY') ?: '');
         if ($this->apiKey === '') {
             throw new \InvalidArgumentException('Pass apiKey or set BABLEFY_API_KEY');
         }
         $this->baseUrl = rtrim($baseUrl ?? (getenv('BABLEFY_URL') ?: self::DEFAULT_URL), '/');
+    }
+
+    /** Forgets every stored response. */
+    public function clearCache(): void
+    {
+        $this->store = [];
+    }
+
+    /** @return ?array{etag: string, body: string, at: float, maxAge: int} */
+    private function cacheGet(string $url): ?array
+    {
+        if (!$this->cacheEnabled || !isset($this->store[$url])) {
+            return null;
+        }
+        $entry = $this->store[$url];
+        unset($this->store[$url]);
+        $this->store[$url] = $entry; // most recently used goes last
+        return $entry;
+    }
+
+    private function cacheStore(string $url, ?string $etag, string $body, ?string $cacheControl): void
+    {
+        if (!$this->cacheEnabled || $etag === null || $etag === '' || ($cacheControl !== null && stripos($cacheControl, 'no-store') !== false)) {
+            return;
+        }
+        $maxAge = $cacheControl !== null && preg_match('/(?:^|[\s,])max-age=(\d+)/i', $cacheControl, $m) === 1 ? (int) $m[1] : 0;
+        unset($this->store[$url]);
+        $this->store[$url] = ['etag' => $etag, 'body' => $body, 'at' => ($this->now)(), 'maxAge' => $maxAge];
+        while (count($this->store) > $this->cacheSize) {
+            unset($this->store[array_key_first($this->store)]);
+        }
+    }
+
+    private static function decode(string $body): mixed
+    {
+        return $body === '' ? null : json_decode($body, true, 512, JSON_THROW_ON_ERROR);
     }
 
     /** Yields every key of a project, following the cursor until the last page. */
@@ -67,9 +117,13 @@ class Client
             $url .= '?' . http_build_query(array_map(static fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : $v, $query), '', '&', PHP_QUERY_RFC3986);
         }
         $payload = $body === null ? null : json_encode(array_filter($body, static fn ($v) => $v !== null), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $cached = $method === 'GET' ? $this->cacheGet($url) : null;
+        if ($cached !== null && $cached['maxAge'] > 0 && ($this->now)() - $cached['at'] < $cached['maxAge']) {
+            return self::decode($cached['body']);
+        }
         for ($attempt = 0;; $attempt++) {
             $ch = curl_init($url);
-            $retryAfter = null;
+            $retryAfter = $etag = $cacheControl = null;
             curl_setopt_array($ch, [
                 CURLOPT_CUSTOMREQUEST => $method,
                 CURLOPT_RETURNTRANSFER => true,
@@ -78,10 +132,14 @@ class Client
                     'Authorization: Bearer ' . $this->apiKey,
                     'Accept: application/json',
                     'User-Agent: bablefy-php/' . self::VERSION,
-                ], $payload !== null ? ['Content-Type: application/json'] : []),
-                CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$retryAfter): int {
+                ], $payload !== null ? ['Content-Type: application/json'] : [], $cached !== null ? ['If-None-Match: ' . $cached['etag']] : []),
+                CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$retryAfter, &$etag, &$cacheControl): int {
                     if (stripos($line, 'retry-after:') === 0) {
                         $retryAfter = trim(substr($line, 12));
+                    } elseif (stripos($line, 'etag:') === 0) {
+                        $etag = trim(substr($line, 5));
+                    } elseif (stripos($line, 'cache-control:') === 0) {
+                        $cacheControl = trim(substr($line, 14));
                     }
                     return strlen($line);
                 },
@@ -100,8 +158,19 @@ class Client
                 }
                 throw new BablefyException(0, "Could not reach {$this->baseUrl}: $error");
             }
+            if ($code === 304 && $cached !== null) {
+                // Unchanged: keep the stored body and start its freshness over (RFC 9111: a 304 without
+                // Cache-Control keeps the lifetime the stored response had).
+                $this->cacheStore($url, $cached['etag'], $cached['body'], $cacheControl ?? 'max-age=' . $cached['maxAge']);
+                return self::decode($cached['body']);
+            }
             if ($code < 400) {
-                return $raw === '' ? null : json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+                if ($method === 'GET') {
+                    $this->cacheStore($url, $etag, (string) $raw, $cacheControl);
+                } else {
+                    $this->clearCache(); // a write may change anything we have stored
+                }
+                return self::decode((string) $raw);
             }
             $retriable = $code === 429 || ($code >= 500 && in_array($method, ['GET', 'PUT', 'DELETE'], true));
             if ($retriable && $attempt < $this->maxRetries) {

@@ -24,11 +24,23 @@ export interface BablefyOptions {
   onError?: (error: Error) => void;
   /** A `snapshot()` taken on the server; strings work immediately and `init()` revalidates them. */
   initial?: BablefySnapshot;
+  /** Clock in milliseconds (tests). */
+  now?: () => number;
+}
+
+/** A stored response and what HTTP caching needs to know about it. */
+export interface CacheMeta {
+  etag?: string | null;
+  /** When it was fetched or last confirmed unchanged (ms). */
+  at?: number;
+  /** Seconds it stays fresh, from Cache-Control: max-age (0 = always check). */
+  maxAge?: number;
 }
 
 export interface BablefySnapshot {
   manifest: Manifest | null;
-  strings: Record<string, { etag?: string | null; data: Record<string, string> }>;
+  manifestMeta?: CacheMeta | null;
+  strings: Record<string, CacheMeta & { data: Record<string, string> }>;
 }
 
 export interface Bablefy {

@@ -2,7 +2,10 @@
 // (ETag + Cache-Control) so a CDN or the app's HTTP cache absorbs almost all traffic.
 import type { ExportResult } from "@/server/import-export/files";
 import { ADAPTERS, type FileFormat } from "@/server/formats";
+import { etagOf, ifNoneMatchHit } from "@/server/http/etag";
 import { clientIp, tooMany, type Limiter } from "@/server/ratelimit";
+
+export { etagOf };
 
 export interface Distribution {
   id: string;
@@ -27,7 +30,9 @@ const CORS = {
   "access-control-expose-headers": "etag",
   "cross-origin-resource-policy": "cross-origin",
 };
-const CACHE = "public, max-age=60, stale-while-revalidate=300";
+// Fresh for a minute; for five more minutes a cache may answer at once and refresh in the background
+// (stale-while-revalidate); if the origin is down it may keep serving the last copy for a day (stale-if-error).
+const CACHE = "public, max-age=60, stale-while-revalidate=300, stale-if-error=86400";
 const TOKEN = /^bd_[a-f0-9]{8}_[a-f0-9]{64}$/;
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
@@ -37,16 +42,10 @@ const err = (status: number, message: string) =>
     headers: { "content-type": "application/json", "cache-control": "no-store", ...CORS },
   });
 
-/** Strong ETag from the body (SHA-256, first 16 bytes). */
-export async function etagOf(text: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-  return `"${Array.from(d.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("")}"`;
-}
-
 async function respond(request: Request, body: string, contentType: string): Promise<Response> {
   const etag = await etagOf(body);
   const headers = { etag, "cache-control": CACHE, "content-type": contentType, ...CORS };
-  if (request.headers.get("if-none-match") === etag)
+  if (ifNoneMatchHit(request.headers.get("if-none-match"), etag))
     return new Response(null, { status: 304, headers });
   return new Response(request.method === "HEAD" ? null : body, { status: 200, headers });
 }

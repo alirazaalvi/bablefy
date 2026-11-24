@@ -24,6 +24,10 @@ npx bablefy --help          # or install: npm i -g bablefy   (once published)
    bablefy pull                 # download approved translations for every target locale
    ```
 
+## Caching
+
+Downloads are cached the way HTTP says, so a repeat `pull` of unchanged files costs one tiny request per file instead of a download: the server's `ETag` is sent back as `If-None-Match` and a `304` reuses the stored response, a response is used without asking while its `Cache-Control: max-age` lasts, and any write (`push`, `pretranslate`) clears the cache. Responses are kept in `~/.cache/bablefy` (or `$XDG_CACHE_HOME/bablefy`, or `BABLEFY_CACHE_DIR`) in a file named by a hash of the API address and key, readable only by you and never containing the key. Use `--no-cache` or `BABLEFY_NO_CACHE=1` to skip it, for example on a shared CI runner.
+
 ## Commands
 
 | Command                                                                            | What it does                                                                                                                                                                                                                                                                  |

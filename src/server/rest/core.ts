@@ -1,5 +1,6 @@
 // REST layer (OPS-4): a framework-free router over the database API. Callers authenticate with a Supabase
 // access token (permissions are enforced in SQL under that user) or an `lk_` API key (org-scoped, read/write scopes).
+import { etagOf, ifNoneMatchHit } from "@/server/http/etag";
 import { BodyTooLarge, readLimitedJson, readLimitedText } from "@/server/http/body";
 import { z } from "zod";
 import { ApiAuthError, requireScope, type ApiPrincipal } from "@/server/api-keys/auth";
@@ -163,6 +164,25 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 
 const isWrite = (m: string) => m !== "GET";
 
+/**
+ * A successful GET carries a validator. The data belongs to one caller, so shared caches may not keep it
+ * (`private`), and every use must be checked with the server (`no-cache`): the client sends If-None-Match and gets a
+ * body-less 304 while nothing changed. Everything else (writes, errors) is `no-store`.
+ */
+async function conditionalJson(request: Request, body: unknown, cache: string): Promise<Response> {
+  const text = JSON.stringify(body);
+  const etag = await etagOf(text);
+  const headers = {
+    etag,
+    "cache-control": cache,
+    vary: "Authorization",
+    "content-type": "application/json",
+  };
+  if (ifNoneMatchHit(request.headers.get("if-none-match"), etag))
+    return new Response(null, { status: 304, headers });
+  return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
+}
+
 async function readBody(request: Request): Promise<unknown> {
   if (!["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) return undefined;
   let text: string;
@@ -207,7 +227,8 @@ export async function handleRest(
     let params: Record<string, string> | null = null;
     let normalized = path;
     const method = request.method.toUpperCase();
-    if (method === "GET" && /^\/?openapi\.json$/.test(path)) return json(200, buildOpenApi(routes));
+    if (method === "GET" && /^\/?openapi\.json$/.test(path))
+      return conditionalJson(request, buildOpenApi(routes), "public, max-age=300");
     if (method === "OPTIONS")
       return new Response(null, {
         status: 204,
@@ -273,6 +294,7 @@ export async function handleRest(
       deps,
     });
     if (out instanceof Reply) return json(out.status, out.body, out.headers);
+    if (method === "GET" && out != null) return conditionalJson(request, out, "private, no-cache");
     return json(200, out ?? null);
   } catch (e) {
     if (e instanceof ApiAuthError) return json(e.status, { error: e.message });

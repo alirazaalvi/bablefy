@@ -22,21 +22,28 @@ class FakeServer {
     )
     var version = "v1"
     var down = false
+    /** When set, every response carries `Cache-Control: public, max-age=N`. */
+    var maxAge: Int? = null
     val hits = mutableListOf<Pair<String, String?>>()
+    private val cacheControl get() = maxAge?.let { "public, max-age=$it, stale-while-revalidate=300" }
 
     val fetcher = Fetcher { url, etag ->
         val path = url.substringAfterLast('/')
         hits += path to etag
         when {
             down -> FetchResult(500, null, "no")
-            path == "manifest.json" -> FetchResult(200, null, """{"source_locale":"en-US","locales":["es","de"],"version":"$version"}""")
+            path == "manifest.json" -> {
+                val tag = "\"m:$version\""
+                if (etag == tag) FetchResult(304, null, "", cacheControl)
+                else FetchResult(200, tag, """{"source_locale":"en-US","locales":["es","de"],"version":"$version"}""", cacheControl)
+            }
             else -> {
                 val locale = path.removeSuffix(".json")
                 val body = files[locale]
                 when {
                     body == null -> FetchResult(404, null, "{}")
-                    etag == "\"$locale:$body\"" -> FetchResult(304, null, "")
-                    else -> FetchResult(200, "\"$locale:$body\"", body)
+                    etag == "\"$locale:$body\"" -> FetchResult(304, null, "", cacheControl)
+                    else -> FetchResult(200, "\"$locale:$body\"", body, cacheControl)
                 }
             }
         }
@@ -47,8 +54,48 @@ class BablefyTest {
     private val server = FakeServer()
     private val dirs = mutableListOf<File>()
     private fun cacheDir() = Files.createTempDirectory("bablefy").toFile().also { dirs += it }
+    private var now = 1_000_000L
     private fun client(locale: String = "es", cache: BablefyCache? = null) =
-        Bablefy("https://x.test/api/public/ota/bd_token/", locale, cache = cache, fetcher = server.fetcher)
+        Bablefy("https://x.test/api/public/ota/bd_token/", locale, cache = cache, fetcher = server.fetcher, clock = { now })
+
+    @Test fun `uses fresh copies without asking and revalidates stale ones with If-None-Match`() = runBlocking {
+        server.maxAge = 60
+        val b = client().apply { start() }
+        assertEquals(setOf("manifest.json", "es.json", "en-US.json"), server.hits.map { it.first }.toSet())
+        val first = server.hits.size
+        now += 30_000
+        b.start() // still fresh: nothing is requested
+        assertEquals(first, server.hits.size)
+        now += 40_000
+        b.start() // stale: conditional requests, answered 304
+        val revalidation = server.hits.drop(first)
+        assertEquals("manifest.json", revalidation.first().first)
+        assertTrue(revalidation.all { it.second != null })
+        assertEquals("Hola, Ada!", b.t("hello", mapOf("name" to "Ada")))
+        val after = server.hits.size
+        now += 10_000 // the 304 made the copies fresh again
+        b.start()
+        assertEquals(after, server.hits.size)
+    }
+
+    @Test fun `refresh always checks even while fresh`() = runBlocking {
+        server.maxAge = 3600
+        val b = client().apply { start() }
+        server.hits.clear()
+        b.refresh()
+        assertEquals(listOf("manifest.json"), server.hits.map { it.first })
+        assertTrue(server.hits.first().second != null)
+    }
+
+    @Test fun `keeps serving the stored copy when the server fails`() = runBlocking {
+        server.maxAge = 1
+        val dir = cacheDir()
+        client(cache = FileCache(dir)).start()
+        now += 10_000
+        server.down = true
+        val offline = client(cache = FileCache(dir)).apply { start() }
+        assertEquals("Hola, Ada!", offline.t("hello", mapOf("name" to "Ada")))
+    }
 
     @AfterTest fun cleanup() { dirs.forEach { it.deleteRecursively() } }
 

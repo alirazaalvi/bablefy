@@ -1,6 +1,6 @@
 # Bablefy for Kotlin (Android and JVM)
 
-Over-the-air translations for Android and the JVM (Kotlin 2, coroutines). Get the distribution URL from Project → Over-the-air delivery. Strings are cached, so the app starts instantly and works offline.
+Over-the-air translations for Android and the JVM (Kotlin 2, coroutines). Get the distribution URL from Project → Over-the-air delivery. Strings are cached, so the app starts instantly and works offline. Caching follows HTTP: a stored copy is used without asking while its `Cache-Control: max-age` lasts, then checked with `If-None-Match` (a 304 downloads nothing), and kept when the network fails; `refresh()` and polling always check.
 
 ```kotlin
 val bablefy = Bablefy(

@@ -10,6 +10,8 @@ final class StubProtocol: URLProtocol {
     nonisolated(unsafe) static var files: [String: String] = [:]
     nonisolated(unsafe) static var version = "v1"
     nonisolated(unsafe) static var down = false
+    /// When set, every response carries `Cache-Control: public, max-age=N`.
+    nonisolated(unsafe) static var maxAge: Int? = nil
     nonisolated(unsafe) static var hits: [(path: String, ifNoneMatch: String?)] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -29,14 +31,19 @@ final class StubProtocol: URLProtocol {
             client?.urlProtocolDidFinishLoading(self)
         }
         if StubProtocol.down { return reply(500, "no") }
+        var cacheHeaders: [String: String] = [:]
+        if let maxAge = StubProtocol.maxAge { cacheHeaders["Cache-Control"] = "public, max-age=\(maxAge), stale-while-revalidate=300" }
         if path == "manifest.json" {
-            return reply(200, #"{"source_locale":"en-US","locales":["es","de"],"version":"\#(StubProtocol.version)"}"#)
+            let etag = "\"m:\(StubProtocol.version)\""
+            if request.value(forHTTPHeaderField: "If-None-Match") == etag { return reply(304, "", headers: cacheHeaders) }
+            return reply(200, #"{"source_locale":"en-US","locales":["es","de"],"version":"\#(StubProtocol.version)"}"#,
+                         headers: cacheHeaders.merging(["ETag": etag]) { $1 })
         }
         let locale = String(path.dropLast(".json".count))
         guard let body = StubProtocol.files[locale] else { return reply(404, "{}") }
         let etag = "\"\(locale):\(body)\""
-        if request.value(forHTTPHeaderField: "If-None-Match") == etag { return reply(304, "") }
-        reply(200, body, headers: ["ETag": etag])
+        if request.value(forHTTPHeaderField: "If-None-Match") == etag { return reply(304, "", headers: cacheHeaders) }
+        reply(200, body, headers: cacheHeaders.merging(["ETag": etag]) { $1 })
     }
 
     static func reset() {
@@ -44,7 +51,7 @@ final class StubProtocol: URLProtocol {
         files = ["en-US": #"{"hello":"Hello, {name}!","only.en":"English only"}"#,
                  "es": #"{"hello":"Hola, {name}!"}"#,
                  "de": #"{"hello":"Hallo, {name}!"}"#]
-        version = "v1"; down = false; hits = []
+        version = "v1"; down = false; hits = []; maxAge = nil
     }
 }
 
@@ -59,10 +66,54 @@ final class BablefyTests: XCTestCase {
 
     override func tearDown() { try? FileManager.default.removeItem(at: cache) }
 
-    func makeClient(locale: String = "es", cache: URL? = nil) -> Bablefy {
+    func makeClient(locale: String = "es", cache: URL? = nil, now: @escaping () -> Date = Date.init) -> Bablefy {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
-        return Bablefy(url: url, locale: locale, session: URLSession(configuration: config), cacheDirectory: cache ?? self.cache)
+        return Bablefy(url: url, locale: locale, session: URLSession(configuration: config), cacheDirectory: cache ?? self.cache, now: now)
+    }
+
+    func testFreshCopiesAreUsedWithoutAskingAndStaleOnesAreRevalidated() async throws {
+        StubProtocol.maxAge = 60
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let b = makeClient(now: { clock })
+        try await b.start()
+        XCTAssertEqual(Set(StubProtocol.hits.map(\.path)), ["manifest.json", "es.json", "en-US.json"])
+        let first = StubProtocol.hits.count
+        clock.addTimeInterval(30)
+        try await b.start() // still fresh: nothing is requested
+        XCTAssertEqual(StubProtocol.hits.count, first)
+        clock.addTimeInterval(40)
+        try await b.start() // stale: conditional requests, answered 304
+        let revalidation = Array(StubProtocol.hits.dropFirst(first))
+        XCTAssertEqual(revalidation.first?.path, "manifest.json")
+        XCTAssertTrue(revalidation.allSatisfy { $0.ifNoneMatch != nil })
+        XCTAssertEqual(b.t("hello", ["name": "Ada"]), "Hola, Ada!")
+        let afterRevalidation = StubProtocol.hits.count
+        clock.addTimeInterval(10) // the 304 made the copies fresh again
+        try await b.start()
+        XCTAssertEqual(StubProtocol.hits.count, afterRevalidation)
+    }
+
+    func testRefreshAlwaysChecksEvenWhileFresh() async throws {
+        StubProtocol.maxAge = 3600
+        let b = makeClient()
+        try await b.start()
+        StubProtocol.hits = []
+        _ = try await b.refresh()
+        XCTAssertEqual(StubProtocol.hits.map(\.path), ["manifest.json"])
+        XCTAssertNotNil(StubProtocol.hits.first?.ifNoneMatch)
+    }
+
+    func testKeepsServingTheStoredCopyWhenTheServerFails() async throws {
+        StubProtocol.maxAge = 1
+        var clock = Date(timeIntervalSince1970: 2_000_000)
+        let online = makeClient(now: { clock })
+        try await online.start()
+        clock.addTimeInterval(10)
+        StubProtocol.down = true
+        let offline = makeClient(now: { clock })
+        try await offline.start()
+        XCTAssertEqual(offline.t("hello", ["name": "Ada"]), "Hola, Ada!")
     }
 
     func testTranslatesWithPlaceholdersAndFallsBackPerKey() async throws {

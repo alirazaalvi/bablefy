@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createApi } from "./api.mjs";
+import { cacheDir, fileCache } from "./cache.mjs";
 import { CliError } from "./args.mjs";
 import {
   CONFIG_FILE,
@@ -10,6 +11,15 @@ import {
   requireKey,
   requireProject,
 } from "./config.mjs";
+
+/** The API client; downloaded responses are reused the HTTP way unless --no-cache or BABLEFY_NO_CACHE is set. */
+function makeApi(settings, io, flags) {
+  const off = flags["no-cache"] || io.env?.BABLEFY_NO_CACHE;
+  const cache = off
+    ? null
+    : fileCache({ dir: cacheDir(io.env ?? {}), scope: `${settings.apiUrl}\n${settings.key}` });
+  return createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch, cache });
+}
 
 const rel = (root, file) => path.relative(root, file) || file;
 const list = (v) =>
@@ -32,7 +42,7 @@ async function loadProject(api, s) {
 
 export async function projects({ settings, io, flags }) {
   requireKey(settings);
-  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const api = makeApi(settings, io, flags);
   const { projects: rows } = await api.get("/projects");
   if (flags.json) return io.out(JSON.stringify(rows, null, 2));
   if (rows.length === 0) return io.out("No projects yet. Create one in the Bablefy app.");
@@ -50,7 +60,7 @@ export async function init({ settings, io, flags, config }) {
   const target = path.join(config.root, CONFIG_FILE);
   if (existsSync(target) && !flags.force)
     throw new CliError(`${CONFIG_FILE} already exists. Use --force to overwrite it.`);
-  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const api = makeApi(settings, io, flags);
   const p = await loadProject(api, settings);
   const out = {
     ...(settings.apiUrl === DEFAULT_API_URL ? {} : { apiUrl: settings.apiUrl }),
@@ -70,7 +80,7 @@ export async function init({ settings, io, flags, config }) {
 export async function pull({ settings, io, flags, config }) {
   requireKey(settings);
   requireProject(settings);
-  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const api = makeApi(settings, io, flags);
   const p = await loadProject(api, settings);
   const pattern = settings.files ?? DEFAULT_FILES[p.format];
   const only = flags.pseudo ? null : list(flags.locale);
@@ -132,7 +142,7 @@ function describe(locale, r, io) {
 export async function push({ settings, io, flags, config }) {
   requireKey(settings);
   requireProject(settings);
-  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const api = makeApi(settings, io, flags);
   const p = await loadProject(api, settings);
   const pattern = settings.files ?? DEFAULT_FILES[p.format];
   const only = list(flags.locale);
@@ -187,7 +197,7 @@ export async function push({ settings, io, flags, config }) {
 export async function pretranslate({ settings, io, flags }) {
   requireKey(settings);
   requireProject(settings);
-  const api = createApi({ apiUrl: settings.apiUrl, key: settings.key, fetchImpl: io.fetch });
+  const api = makeApi(settings, io, flags);
   const threshold = flags.threshold === undefined ? 100 : Number(flags.threshold);
   if (!Number.isInteger(threshold) || threshold < 50 || threshold > 100)
     throw new CliError("--threshold must be a whole number from 50 to 100.");

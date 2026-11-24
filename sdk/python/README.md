@@ -18,6 +18,6 @@ except BablefyError as e:
     print(e.status, e.message, e.details)
 ```
 
-Rate limits (429) and server errors on safe requests are retried with backoff. Methods are generated from the API, so the full list is in `bablefy/client.py`; keyword arguments are the request fields.
+Rate limits (429) and server errors on safe requests are retried with backoff. Reads are cached the way HTTP says: the server's `ETag` is sent back as `If-None-Match` and a 304 reuses the stored body, a response is used without asking while its `Cache-Control: max-age` lasts, and any write clears the cache. Pass `cache=False` to turn it off. `clear_cache()` empties it. Methods are generated from the API, so the full list is in `bablefy/client.py`; keyword arguments are the request fields.
 
 Run the tests: `python -m unittest discover -s tests`.

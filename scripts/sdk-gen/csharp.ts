@@ -30,6 +30,7 @@ using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Bablefy;
 
@@ -53,6 +54,9 @@ public sealed class BablefyException : Exception
 /// var client = new BablefyClient("lk_...");
 /// await foreach (var key in client.IterKeysAsync(projectId)) Console.WriteLine(key.GetProperty("name"));
 /// </code>
+/// Reads are cached the way HTTP says (RFC 9111): the server's ETag is sent back as <c>If-None-Match</c> and a 304 reuses
+/// the stored body, a response is used without asking while its <c>Cache-Control: max-age</c> lasts, and any write clears
+/// the cache. Pass <c>cache: false</c> to turn it off; <see cref="ClearCache"/> empties it.
 /// </summary>
 public sealed class BablefyClient : IDisposable
 {
@@ -63,9 +67,25 @@ public sealed class BablefyClient : IDisposable
     private readonly bool _ownsHttp;
     private readonly string _baseUrl;
     private readonly int _maxRetries;
+    private readonly bool _cacheEnabled;
+    private readonly int _cacheSize;
+    private readonly Func<DateTimeOffset> _now;
+    private readonly object _cacheLock = new();
+    private readonly Dictionary<string, CacheEntry> _cache = new();
+    private readonly LinkedList<string> _recent = new(); // most recently used first
 
-    public BablefyClient(string? apiKey = null, string? baseUrl = null, HttpClient? http = null, int maxRetries = 3, TimeSpan? timeout = null)
+    /// <summary>A stored response; the body stays text so callers never share one parsed value.</summary>
+    private sealed record CacheEntry(string Etag, string Body, DateTimeOffset StoredAt, TimeSpan MaxAge);
+
+    private static readonly Regex MaxAgePattern = new(@"(?:^|[\\s,])max-age=(\\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>Options: <c>cache</c> (GET caching, default true), <c>cacheSize</c> (responses kept, default 256), <c>clock</c> (freshness clock, for tests).</summary>
+    public BablefyClient(string? apiKey = null, string? baseUrl = null, HttpClient? http = null, int maxRetries = 3, TimeSpan? timeout = null,
+        bool cache = true, int cacheSize = 256, Func<DateTimeOffset>? clock = null)
     {
+        _cacheEnabled = cache && cacheSize > 0;
+        _cacheSize = cacheSize;
+        _now = clock ?? (() => DateTimeOffset.UtcNow);
         apiKey ??= Environment.GetEnvironmentVariable("BABLEFY_API_KEY");
         if (string.IsNullOrEmpty(apiKey)) throw new ArgumentException("Pass apiKey or set BABLEFY_API_KEY");
         _baseUrl = (baseUrl ?? Environment.GetEnvironmentVariable("BABLEFY_URL") ?? DefaultUrl).TrimEnd('/');
@@ -80,6 +100,54 @@ public sealed class BablefyClient : IDisposable
     public void Dispose()
     {
         if (_ownsHttp) _http.Dispose();
+    }
+
+    /// <summary>Forgets every stored response.</summary>
+    public void ClearCache()
+    {
+        lock (_cacheLock)
+        {
+            _cache.Clear();
+            _recent.Clear();
+        }
+    }
+
+    private CacheEntry? CacheGet(string key)
+    {
+        if (!_cacheEnabled) return null;
+        lock (_cacheLock)
+        {
+            if (!_cache.TryGetValue(key, out var entry)) return null;
+            _recent.Remove(key);
+            _recent.AddFirst(key);
+            return entry;
+        }
+    }
+
+    private void CacheStore(string key, string? etag, string body, string? cacheControl)
+    {
+        if (!_cacheEnabled || string.IsNullOrEmpty(etag)) return;
+        if (cacheControl is not null && cacheControl.Contains("no-store", StringComparison.OrdinalIgnoreCase)) return;
+        var m = cacheControl is null ? null : MaxAgePattern.Match(cacheControl);
+        var maxAge = m is { Success: true } ? TimeSpan.FromSeconds(long.Parse(m.Groups[1].Value)) : TimeSpan.Zero;
+        lock (_cacheLock)
+        {
+            _recent.Remove(key);
+            _recent.AddFirst(key);
+            _cache[key] = new CacheEntry(etag, body, _now(), maxAge);
+            while (_recent.Count > _cacheSize)
+            {
+                _cache.Remove(_recent.Last!.Value);
+                _recent.RemoveLast();
+            }
+        }
+    }
+
+    private static JsonElement Parse(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return default;
+        using var doc = JsonDocument.Parse(raw);
+        return doc.RootElement.Clone();
     }
 
     /// <summary>Every key of a project, fetched page by page as you iterate.</summary>
@@ -115,10 +183,14 @@ public sealed class BablefyClient : IDisposable
             }
         }
         string? payload = body is null ? null : JsonSerializer.Serialize(body.Where(kv => kv.Value is not null).ToDictionary(kv => kv.Key, kv => kv.Value));
+        var key = url.ToString();
+        var cached = method == "GET" ? CacheGet(key) : null;
+        if (cached is not null && cached.MaxAge > TimeSpan.Zero && _now() - cached.StoredAt < cached.MaxAge) return Parse(cached.Body);
         for (var attempt = 0; ; attempt++)
         {
-            using var req = new HttpRequestMessage(new HttpMethod(method), url.ToString());
+            using var req = new HttpRequestMessage(new HttpMethod(method), key);
             if (payload is not null) req.Content = new StringContent(payload, Encoding.UTF8, "application/json");
+            if (cached is not null) req.Headers.TryAddWithoutValidation("If-None-Match", cached.Etag);
             HttpResponseMessage res;
             try
             {
@@ -133,11 +205,22 @@ public sealed class BablefyClient : IDisposable
             {
                 var raw = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 var code = (int)res.StatusCode;
+                if (code == 304 && cached is not null)
+                {
+                    // Unchanged: keep the stored body and start its freshness over (RFC 9111: a 304 without
+                    // Cache-Control keeps the lifetime the stored response had).
+                    var refreshed = res.Headers.TryGetValues("Cache-Control", out var kept) ? string.Join(", ", kept) : $"max-age={(long)cached.MaxAge.TotalSeconds}";
+                    CacheStore(key, cached.Etag, cached.Body, refreshed);
+                    return Parse(cached.Body);
+                }
                 if (code < 400)
                 {
-                    if (string.IsNullOrWhiteSpace(raw)) return default;
-                    using var doc = JsonDocument.Parse(raw);
-                    return doc.RootElement.Clone();
+                    if (method == "GET")
+                        CacheStore(key, res.Headers.TryGetValues("ETag", out var tag) ? tag.FirstOrDefault() : null, raw,
+                            res.Headers.TryGetValues("Cache-Control", out var control) ? string.Join(", ", control) : null);
+                    else
+                        ClearCache(); // a write may change anything we have stored
+                    return Parse(raw);
                 }
                 var retriable = code == 429 || (code >= 500 && method is "GET" or "PUT" or "DELETE");
                 if (retriable && attempt < _maxRetries)

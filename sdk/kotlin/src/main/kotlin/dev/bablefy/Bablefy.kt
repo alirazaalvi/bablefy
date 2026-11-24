@@ -21,9 +21,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /** What a distribution says about itself: `GET <url>/manifest.json`. */
@@ -51,7 +53,7 @@ fun interface Fetcher {
     suspend fun get(url: String, etag: String?): FetchResult
 }
 
-class FetchResult(val status: Int, val etag: String?, val body: String)
+class FetchResult(val status: Int, val etag: String?, val body: String, val cacheControl: String? = null)
 
 private object UrlFetcher : Fetcher {
     override suspend fun get(url: String, etag: String?): FetchResult = withContext(Dispatchers.IO) {
@@ -64,7 +66,7 @@ private object UrlFetcher : Fetcher {
             if (etag != null) c.setRequestProperty("If-None-Match", etag)
             val status = c.responseCode
             val stream = if (status >= 400) c.errorStream else c.inputStream
-            FetchResult(status, c.getHeaderField("ETag"), stream?.bufferedReader()?.use { it.readText() } ?: "")
+            FetchResult(status, c.getHeaderField("ETag"), stream?.bufferedReader()?.use { it.readText() } ?: "", c.getHeaderField("Cache-Control"))
         } finally {
             c.disconnect()
         }
@@ -80,6 +82,10 @@ private object UrlFetcher : Fetcher {
  *     i18n.t("greeting", mapOf("name" to "Ada"))
  *
  * In Jetpack Compose, read [version] (`collectAsState()`) so composables re-run when strings change.
+ *
+ * Caching follows HTTP (RFC 9111): a stored copy is used without asking while it is fresh (`Cache-Control: max-age`),
+ * checked with a conditional request (`If-None-Match`, answered 304) when it is not, and kept when the network or the
+ * server fails. Strings from the cache are shown first and refreshed afterwards.
  */
 class Bablefy(
     url: String,
@@ -88,14 +94,19 @@ class Bablefy(
     private val cache: BablefyCache? = null,
     private val format: (String, Map<String, Any?>?) -> String = ::fillPlaceholders,
     private val fetcher: Fetcher = UrlFetcher,
+    /** Milliseconds since 1970; replace it in tests. */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private class Entry(val etag: String?, val data: Map<String, String>)
+    /** [at]: when fetched or last confirmed unchanged (ms); [maxAge]: seconds it stays fresh (Cache-Control). */
+    private class Entry(val etag: String?, val data: Map<String, String>, val at: Long = 0, val maxAge: Int = 0)
     private class State(val locale: String, val manifest: Manifest?, val strings: Map<String, Entry>)
+    private class ManifestMeta(val etag: String?, val freshUntil: Long, val maxAge: Int)
 
     private val base = url.trimEnd('/')
     private val state = AtomicReference(State(locale, null, emptyMap()))
     private val _version = MutableStateFlow(0)
     private val _updates = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    private val manifestMeta = AtomicReference<ManifestMeta?>(null)
 
     val locale: String get() = state.get().locale
     val manifest: Manifest? get() = state.get().manifest
@@ -111,7 +122,7 @@ class Bablefy(
      * only throws when nothing is cached for the active language.
      */
     suspend fun start() {
-        runCatching { fetchManifest() }.getOrNull()?.let { m -> update { State(it.locale, m, it.strings) } }
+        if (!manifestIsFresh()) runCatching { fetchManifest() }.getOrNull()?.let { m -> update { State(it.locale, m, it.strings) } }
         val wanted = listOfNotNull(locale, fallbackLocale ?: manifest?.sourceLocale).distinct()
         var firstError: Throwable? = null
         for (l in wanted) {
@@ -150,7 +161,7 @@ class Bablefy(
         if (manifest?.version == next.version) return false
         update { State(it.locale, next, it.strings) }
         var changed = false
-        for (l in state.get().strings.keys.toList()) if (runCatching { load(l) }.getOrDefault(false)) changed = true
+        for (l in state.get().strings.keys.toList()) if (runCatching { load(l, force = true) }.getOrDefault(false)) changed = true
         if (changed) announce()
         return changed
     }
@@ -171,10 +182,27 @@ class Bablefy(
         _updates.tryEmit(locale)
     }
 
+    /** Seconds from `Cache-Control: max-age`, 0 when the server says nothing. */
+    private fun maxAgeOf(r: FetchResult): Int = MAX_AGE.find(r.cacheControl ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+    private fun isFresh(e: Entry) = e.maxAge > 0 && clock() - e.at < e.maxAge * 1000L
+
+    private fun manifestIsFresh() = manifest != null && (manifestMeta.get()?.freshUntil ?: 0L) > clock()
+
+    /** A conditional request: a 304 hands back the manifest we already have. */
     private suspend fun fetchManifest(): Manifest {
-        val r = fetcher.get("$base/manifest.json", null)
+        val known = manifest
+        val r = fetcher.get("$base/manifest.json", if (known != null) manifestMeta.get()?.etag else null)
+        if (r.status == 304 && known != null) {
+            // A 304 without Cache-Control keeps the lifetime the stored response had (RFC 9111).
+            val meta = manifestMeta.get()
+            val maxAge = maxAgeOf(r).takeIf { it > 0 } ?: meta?.maxAge ?: 0
+            manifestMeta.set(ManifestMeta(meta?.etag, clock() + maxAge * 1000L, maxAge))
+            return known
+        }
         if (r.status != 200) throw BablefyException(r.status, "manifest returned ${r.status}")
         val o = Json.parseToJsonElement(r.body).jsonObject
+        manifestMeta.set(ManifestMeta(r.etag, clock() + maxAgeOf(r) * 1000L, maxAgeOf(r)))
         return Manifest(
             o.getValue("source_locale").jsonPrimitive.content,
             o.getValue("locales").jsonArray.map { it.jsonPrimitive.content },
@@ -182,29 +210,45 @@ class Bablefy(
         )
     }
 
-    /** True when new content arrived. */
-    private suspend fun load(l: String): Boolean {
-        val etag = state.get().strings[l]?.etag
-        val r = fetcher.get("$base/${URLEncoder.encode(l, "UTF-8").replace("+", "%20")}.json", etag)
-        if (r.status == 304) return false
+    /** True when new content arrived. A fresh copy is used without a request unless [force] is set. */
+    private suspend fun load(l: String, force: Boolean = false): Boolean {
+        val have = state.get().strings[l]
+        if (!force && have != null && isFresh(have)) return false
+        val r = fetcher.get("$base/${URLEncoder.encode(l, "UTF-8").replace("+", "%20")}.json", have?.etag)
+        if (r.status == 304 && have != null) {
+            store(l, Entry(have.etag, have.data, clock(), maxAgeOf(r).takeIf { it > 0 } ?: have.maxAge))
+            return false
+        }
         if (r.status != 200) throw BablefyException(r.status, "$l returned ${r.status}")
         val data = Json.parseToJsonElement(r.body).jsonObject.mapValues { it.value.jsonPrimitive.content }
-        update { State(it.locale, it.manifest, it.strings + (l to Entry(r.etag, data))) }
-        cache?.write(cacheKey(l), buildJsonObject {
-            put("etag", r.etag?.let { JsonPrimitive(it) } ?: JsonPrimitive(null as String?))
-            put("data", JsonObject(data.mapValues { JsonPrimitive(it.value) }))
-        }.toString())
+        store(l, Entry(r.etag, data, clock(), maxAgeOf(r)))
         return true
+    }
+
+    private fun store(l: String, e: Entry) {
+        update { State(it.locale, it.manifest, it.strings + (l to e)) }
+        cache?.write(cacheKey(l), buildJsonObject {
+            put("etag", e.etag?.let { JsonPrimitive(it) } ?: JsonPrimitive(null as String?))
+            put("data", JsonObject(e.data.mapValues { JsonPrimitive(it.value) }))
+            put("at", JsonPrimitive(e.at))
+            put("maxAge", JsonPrimitive(e.maxAge))
+        }.toString())
     }
 
     private fun cacheKey(l: String) = "$base.$l"
 
     private fun readCache(l: String): Entry? = runCatching {
         val o = Json.parseToJsonElement(cache?.read(cacheKey(l)) ?: return null).jsonObject
-        Entry(o["etag"]?.jsonPrimitive?.contentOrNull, o.getValue("data").jsonObject.mapValues { it.value.jsonPrimitive.content })
+        Entry(
+            o["etag"]?.jsonPrimitive?.contentOrNull,
+            o.getValue("data").jsonObject.mapValues { it.value.jsonPrimitive.content },
+            o["at"]?.jsonPrimitive?.longOrNull ?: 0,
+            o["maxAge"]?.jsonPrimitive?.intOrNull ?: 0,
+        )
     }.getOrNull()
 
     companion object {
+        private val MAX_AGE = Regex("""(?:^|[\s,])max-age=(\d+)""", RegexOption.IGNORE_CASE)
         private val PLACEHOLDER = Regex("""\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}""")
 
         /** Replaces `{name}` with the matching parameter and leaves unknown placeholders as they are. */

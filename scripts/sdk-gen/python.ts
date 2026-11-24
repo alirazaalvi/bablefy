@@ -72,11 +72,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, Iterator, List, Optional
+from collections import OrderedDict
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 __all__ = ["Bablefy", "BablefyError"]
 __version__ = "0.1.0"
@@ -101,6 +104,14 @@ def _clean(values: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in values.items() if v is not None}
 
 
+_MAX_AGE = re.compile(r"(?:^|[\\s,])max-age=(\\d+)", re.IGNORECASE)
+
+
+def _max_age(cache_control: Optional[str]) -> int:
+    match = _MAX_AGE.search(cache_control or "")
+    return int(match.group(1)) if match else 0
+
+
 class Bablefy:
     """Client for an organization API key (Settings > API keys).
 
@@ -109,6 +120,10 @@ class Bablefy:
     for key in client.iter_keys(project_id):
         print(key["name"])
     \`\`\`
+
+    Reads are cached the way HTTP says (RFC 9111): the server's ETag is sent back as \`If-None-Match\` and a 304 reuses
+    the stored body, a response is used without asking while its \`Cache-Control: max-age\` lasts, and any write
+    clears the cache. Pass \`cache=False\` to turn it off; \`clear_cache()\` empties it.
     """
 
     def __init__(
@@ -117,6 +132,8 @@ class Bablefy:
         base_url: Optional[str] = None,
         timeout: float = 30.0,
         max_retries: int = 3,
+        cache: bool = True,
+        cache_size: int = 256,
     ) -> None:
         self.api_key = api_key or os.environ.get("BABLEFY_API_KEY", "")
         if not self.api_key:
@@ -124,6 +141,36 @@ class Bablefy:
         self.base_url = (base_url or os.environ.get("BABLEFY_URL") or DEFAULT_URL).rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
+        self._cache_enabled = cache and cache_size > 0
+        self._cache_size = cache_size
+        # url -> (etag, body, stored_at, max_age_seconds); bodies are kept as text so callers never share objects.
+        self._cache: "OrderedDict[str, Tuple[str, bytes, float, int]]" = OrderedDict()
+        self._cache_lock = threading.Lock()
+        self._clock: Callable[[], float] = time.monotonic
+
+    # Cache ---------------------------------------------------------------------------------------------------------
+    def clear_cache(self) -> None:
+        """Forgets every stored response."""
+        with self._cache_lock:
+            self._cache.clear()
+
+    def _cache_get(self, url: str) -> Optional[Tuple[str, bytes, float, int]]:
+        if not self._cache_enabled:
+            return None
+        with self._cache_lock:
+            hit = self._cache.get(url)
+            if hit:
+                self._cache.move_to_end(url)
+            return hit
+
+    def _cache_put(self, url: str, etag: Optional[str], body: bytes, cache_control: Optional[str]) -> None:
+        if not self._cache_enabled or not etag or "no-store" in (cache_control or "").lower():
+            return
+        with self._cache_lock:
+            self._cache[url] = (etag, body, self._clock(), _max_age(cache_control))
+            self._cache.move_to_end(url)
+            while len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
 
     # Transport -----------------------------------------------------------------------------------------------------
     def _request(
@@ -146,14 +193,30 @@ class Bablefy:
         }
         if data is not None:
             headers["Content-Type"] = "application/json"
+        cached = self._cache_get(url) if method == "GET" else None
+        if cached:
+            etag, body_bytes, stored_at, max_age = cached
+            if max_age > 0 and self._clock() - stored_at < max_age:
+                return json.loads(body_bytes) if body_bytes else None
+            headers["If-None-Match"] = etag
         attempt = 0
         while True:
             req = urllib.request.Request(url, data=data, method=method, headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as res:
                     raw = res.read()
+                    if method == "GET":
+                        self._cache_put(url, res.headers.get("ETag"), raw, res.headers.get("Cache-Control"))
+                    else:
+                        self.clear_cache()  # a write may change anything we have stored
                     return json.loads(raw) if raw else None
             except urllib.error.HTTPError as e:
+                if e.code == 304 and cached:
+                    # Unchanged: keep the stored body and start its freshness over (RFC 9111: a 304 without
+                    # Cache-Control keeps the lifetime the stored response had).
+                    refreshed = e.headers.get("Cache-Control")
+                    self._cache_put(url, cached[0], cached[1], refreshed if refreshed else f"max-age={cached[3]}")
+                    return json.loads(cached[1]) if cached[1] else None
                 retriable = e.code == 429 or (e.code >= 500 and method in ("GET", "PUT", "DELETE"))
                 if retriable and attempt < self.max_retries:
                     time.sleep(self._delay(e.headers.get("Retry-After"), attempt))

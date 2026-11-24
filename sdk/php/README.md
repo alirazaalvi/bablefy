@@ -15,4 +15,4 @@ try {
 }
 ```
 
-Requests take arrays (query parameters or the JSON body); null values are omitted. Rate limits (429) and server errors on safe requests are retried with backoff. Methods are generated from the API; see `src/Client.php`. Tests: `php tests/run.php`.
+Requests take arrays (query parameters or the JSON body); null values are omitted. Rate limits (429) and server errors on safe requests are retried with backoff. Reads are cached the way HTTP says: the server's `ETag` is sent back as `If-None-Match` and a 304 reuses the stored body, a response is used without asking while its `Cache-Control: max-age` lasts, and any write clears the cache. Pass `cache: false` to turn it off. `clearCache()` empties it. Methods are generated from the API; see `src/Client.php`. Tests: `php tests/run.php`.

@@ -1,5 +1,14 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  existsSync,
+} from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -15,8 +24,12 @@ let server;
 let base;
 let requests = [];
 let routes = {};
-const json = (res, status, body) => {
-  res.writeHead(status, { "content-type": "application/json" });
+const json = (res, status, body, headers = {}) => {
+  if (status === 304) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+  res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(JSON.stringify(body));
 };
 beforeAll(async () => {
@@ -30,13 +43,14 @@ beforeAll(async () => {
         path: url.pathname.replace("/api/public/v1", ""),
         query: Object.fromEntries(url.searchParams),
         auth: req.headers.authorization,
+        inm: req.headers["if-none-match"] ?? null,
         body: body ? JSON.parse(body) : null,
       };
       requests.push(entry);
       const handler = routes[`${req.method} ${entry.path}`];
       if (!handler) return json(res, 404, { error: "Not found" });
       const out = handler(entry);
-      return json(res, out.status ?? 200, out.body ?? out);
+      return json(res, out.status ?? 200, out.body ?? out, out.headers);
     });
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -45,7 +59,11 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 const dirs = [];
+// Downloaded responses go to a throwaway folder, never to the real cache.
+const cacheRoot = mkdtempSync(path.join(os.tmpdir(), "bablefy-cli-cache-"));
+afterAll(() => rmSync(cacheRoot, { recursive: true, force: true }));
 afterEach(() => {
+  rmSync(cacheRoot, { recursive: true, force: true });
   requests = [];
   routes = {};
   while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true });
@@ -69,7 +87,7 @@ async function run(argv, { cwd, env = { BABLEFY_API_KEY: KEY } } = {}) {
   let stderr = "";
   const code = await main(argv, {
     cwd,
-    env: { BABLEFY_API_URL: base, ...env },
+    env: { BABLEFY_API_URL: base, BABLEFY_CACHE_DIR: cacheRoot, ...env },
     stdout: { write: (s) => (stdout += s) },
     stderr: { write: (s) => (stderr += s) },
     fetch: globalThis.fetch,
@@ -370,5 +388,107 @@ describe("pretranslate and pseudo-localization", () => {
       locale: "en-XA",
       pseudo: "true",
     });
+  });
+});
+
+describe("response cache", () => {
+  /** A project and export that carry validators the way the real API does. */
+  const validated = (text, { cacheControl } = {}) => {
+    let etag = '"e1"';
+    const reply = (r, body) =>
+      r.inm === etag
+        ? { status: 304, headers: { etag } }
+        : { body, headers: { etag, ...(cacheControl ? { "cache-control": cacheControl } : {}) } };
+    return {
+      change: (next) => {
+        etag = '"e2"';
+        text = next;
+      },
+      routes: {
+        ...projectRoute(),
+        [`GET /projects/${PROJECT}`]: (r) =>
+          reply(r, {
+            id: PROJECT,
+            name: "web",
+            format: "json",
+            source_locale: "en-US",
+            locales: [
+              { locale: "es", is_source: false },
+              { locale: "en-US", is_source: true },
+            ],
+          }),
+        [`GET /projects/${PROJECT}/export`]: (r) =>
+          reply(r, { filename: "x", mime: "x", text, count: 1 }),
+      },
+    };
+  };
+
+  it("revalidates with If-None-Match, so an unchanged export costs one tiny request", async () => {
+    const api = validated('{"a":"hola"}\n');
+    Object.assign(routes, api.routes);
+    const dir = sandbox({}, {});
+    expect((await run(["pull"], { cwd: dir })).code).toBe(0);
+    const firstExport = requests.find((r) => r.path.endsWith("/export"));
+    expect(firstExport.inm).toBeNull();
+    requests = [];
+    const second = await run(["pull"], { cwd: dir });
+    expect(second.stdout).toMatch(/unchanged/);
+    expect(requests.map((r) => [r.path.replace(PROJECT, ":id"), r.inm])).toEqual([
+      ["/projects/:id", '"e1"'],
+      ["/projects/:id/export", '"e1"'],
+    ]);
+    // A change on the server is picked up: the validator no longer matches.
+    api.change('{"a":"buenas"}\n');
+    requests = [];
+    const third = await run(["pull"], { cwd: dir });
+    expect(third.stdout).toMatch(/wrote/);
+    expect(readFileSync(path.join(dir, "locales/es.json"), "utf8")).toBe('{"a":"buenas"}\n');
+  });
+
+  it("does not ask the server while a response is fresh", async () => {
+    Object.assign(
+      routes,
+      validated('{"a":"hola"}', { cacheControl: "private, max-age=600" }).routes,
+    );
+    const dir = sandbox({}, {});
+    await run(["pull"], { cwd: dir });
+    requests = [];
+    expect((await run(["pull"], { cwd: dir })).stdout).toMatch(/unchanged/);
+    expect(requests).toEqual([]);
+  });
+
+  it("can be turned off, and never writes the API key to the cache", async () => {
+    Object.assign(routes, validated("{}").routes);
+    const dir = sandbox({}, {});
+    await run(["pull", "--no-cache"], { cwd: dir });
+    await run(["pull", "--no-cache"], { cwd: dir });
+    expect(requests.every((r) => r.inm === null)).toBe(true);
+    expect(existsSync(cacheRoot)).toBe(false);
+    requests = [];
+    await run(["pull"], { cwd: dir, env: { BABLEFY_API_KEY: KEY, BABLEFY_NO_CACHE: "1" } });
+    expect(existsSync(cacheRoot)).toBe(false);
+    await run(["pull"], { cwd: dir });
+    const files = readdirSync(cacheRoot);
+    expect(files).toHaveLength(1);
+    const stored = readFileSync(path.join(cacheRoot, files[0]), "utf8");
+    expect(stored).not.toContain(KEY);
+    expect(statSync(path.join(cacheRoot, files[0])).mode & 0o077).toBe(0); // only its owner can read it
+  });
+
+  it("clears the cache after a write", async () => {
+    Object.assign(routes, validated('{"a":"hola"}').routes, {
+      [`POST /projects/${PROJECT}/import`]: () => ({
+        created: 0,
+        updated: 0,
+        skipped: 0,
+        invalid: [],
+      }),
+    });
+    const dir = sandbox({ "locales/en-US.json": '{"a":"hi"}' }, { sourceLocale: "en-US" });
+    await run(["pull"], { cwd: dir });
+    await run(["push"], { cwd: dir });
+    requests = [];
+    await run(["pull"], { cwd: dir });
+    expect(requests.every((r) => r.inm === null)).toBe(true);
   });
 });

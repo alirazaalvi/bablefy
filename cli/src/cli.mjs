@@ -27,10 +27,13 @@ Options
   --key <key>        API key (prefer BABLEFY_API_KEY)
   --strict           push: exit 1 when any entry is invalid
   --json             projects: machine-readable output
+  --no-cache         Do not reuse downloaded responses (or set BABLEFY_NO_CACHE=1)
   -h, --help  -v, --version
 
 Environment
   BABLEFY_API_KEY    Organization API key (Settings → API keys). "write" scope is needed for push.
+  BABLEFY_CACHE_DIR  Where downloaded responses are kept (default: ~/.cache/bablefy). They are reused the way HTTP
+                     says: revalidated with If-None-Match, so an unchanged file costs one tiny request.
 
 pull writes approved translations only (--all adds drafts). push creates keys from the source file and stores
 translations as drafts; nothing is ever approved by the CLI.

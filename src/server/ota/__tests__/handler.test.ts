@@ -45,6 +45,19 @@ describe("OTA handler", () => {
     expect(res.headers.get("content-type")).toContain("application/json");
   });
 
+  it("lets caches serve a stale copy while revalidating and when the origin is down", async () => {
+    const res = await get(`${TOKEN}/es.json`, deps());
+    const cc = res.headers.get("cache-control")!;
+    expect(cc).toContain("stale-while-revalidate=300");
+    expect(cc).toContain("stale-if-error=86400");
+  });
+
+  it("treats weak validators, lists and * in If-None-Match as a match", async () => {
+    const etag = (await get(`${TOKEN}/es.json`, deps())).headers.get("etag")!;
+    for (const header of [`W/${etag}`, `"other", ${etag}`, "*"])
+      expect((await get(`${TOKEN}/es.json`, deps(), { "if-none-match": header })).status).toBe(304);
+  });
+
   it("answers 304 when the ETag matches and a different one when content changes", async () => {
     const first = await get(`${TOKEN}/es.json`);
     const etag = first.headers.get("etag")!;

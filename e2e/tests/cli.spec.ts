@@ -1,5 +1,12 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -58,7 +65,8 @@ test.describe("bablefy CLI", () => {
     const key = await apiKey(request, token, orgs[0]!.id, ["read", "write"]);
 
     const dir = mkdtempSync(path.join(os.tmpdir(), "bablefy-e2e-cli-"));
-    const env = { BABLEFY_API_KEY: key, BABLEFY_API_URL: baseURL! };
+    const cacheDir = mkdtempSync(path.join(os.tmpdir(), "bablefy-e2e-cli-cache-"));
+    const env = { BABLEFY_API_KEY: key, BABLEFY_API_URL: baseURL!, BABLEFY_CACHE_DIR: cacheDir };
     mkdirSync(path.join(dir, "locales"));
     writeFileSync(
       path.join(dir, "locales/en-US.json"),
@@ -128,6 +136,12 @@ test.describe("bablefy CLI", () => {
     });
     expect(existsSync(path.join(dir, "out/de.json"))).toBe(false);
     expect((await bablefy(["pull"], dir, env)).stdout).toMatch(/unchanged/);
+    // The export was kept with the server's validator, so the repeat pull above was a 304, and the key is not stored.
+    const stored = readdirSync(cacheDir).map((f) => readFileSync(path.join(cacheDir, f), "utf8"));
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatch(/"etag":"\\?"[a-f0-9]{32}\\?"/);
+    expect(stored[0]).not.toContain(key);
+    expect((await bablefy(["pull", "--no-cache"], dir, env)).stdout).toMatch(/unchanged/);
   });
 
   test("a read-only key can pull but not push, and bad credentials fail with a clear message", async ({
@@ -155,6 +169,7 @@ test.describe("bablefy CLI", () => {
     const denied = await bablefy(["push", ...common], dir, {
       BABLEFY_API_KEY: readKey,
       BABLEFY_API_URL: baseURL!,
+      BABLEFY_CACHE_DIR: path.join(dir, ".cache"),
     });
     expect(denied.code).toBe(2);
     expect(denied.stderr).toMatch(/write scope/);
@@ -162,12 +177,14 @@ test.describe("bablefy CLI", () => {
     const pullOk = await bablefy(["pull", "--locale", "es", ...common], dir, {
       BABLEFY_API_KEY: readKey,
       BABLEFY_API_URL: baseURL!,
+      BABLEFY_CACHE_DIR: path.join(dir, ".cache"),
     });
     expect(pullOk.code, pullOk.stderr).toBe(0);
 
     const bad = await bablefy(["projects"], dir, {
       BABLEFY_API_KEY: "lk_deadbeef_nope",
       BABLEFY_API_URL: baseURL!,
+      BABLEFY_CACHE_DIR: path.join(dir, ".cache"),
     });
     expect(bad.code).toBe(2);
     expect(bad.stderr).toMatch(/Invalid or revoked API key/);

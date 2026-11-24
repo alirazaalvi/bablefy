@@ -6,7 +6,7 @@ using Xunit;
 
 public sealed class FakeApi : IDisposable
 {
-    public record Seen(string Method, string Uri, string? Auth, string? Agent, string? Type, string Body);
+    public record Seen(string Method, string Uri, string? Auth, string? Agent, string? Type, string Body, string? IfNoneMatch = null);
     public record Reply(int Status, string Body, Dictionary<string, string>? Headers = null);
 
     private readonly HttpListener _listener = new();
@@ -30,14 +30,13 @@ public sealed class FakeApi : IDisposable
                 HttpListenerContext ctx;
                 try { ctx = await _listener.GetContextAsync(); } catch { return; }
                 var body = await new StreamReader(ctx.Request.InputStream).ReadToEndAsync();
-                lock (Requests) Requests.Add(new Seen(ctx.Request.HttpMethod, ctx.Request.RawUrl!, ctx.Request.Headers["Authorization"], ctx.Request.Headers["User-Agent"], ctx.Request.ContentType, body));
+                lock (Requests) Requests.Add(new Seen(ctx.Request.HttpMethod, ctx.Request.RawUrl!, ctx.Request.Headers["Authorization"], ctx.Request.Headers["User-Agent"], ctx.Request.ContentType, body, ctx.Request.Headers["If-None-Match"]));
                 Reply r;
                 lock (Responses) r = Responses.Count > 0 ? Responses.Dequeue() : new Reply(200, "{}");
                 ctx.Response.StatusCode = r.Status;
                 ctx.Response.ContentType = "application/json";
                 foreach (var (k, v) in r.Headers ?? new()) ctx.Response.Headers[k] = v;
-                var bytes = Encoding.UTF8.GetBytes(r.Body);
-                await ctx.Response.OutputStream.WriteAsync(bytes);
+                if (r.Status != 304) await ctx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(r.Body));
                 ctx.Response.Close();
             }
         });
@@ -140,5 +139,124 @@ public class ClientTests : IDisposable
         using var dead = new BablefyClient("k", "http://127.0.0.1:1", maxRetries: 0);
         var e = await Assert.ThrowsAsync<BablefyException>(() => dead.ListProjectsAsync());
         Assert.Equal(0, e.Status);
+    }
+}
+
+/// <summary>Reads are cached the way HTTP says: validators, freshness, and invalidation by writes.</summary>
+public class CacheTests : IDisposable
+{
+    private readonly FakeApi _api = new();
+    private DateTimeOffset _now = DateTimeOffset.FromUnixTimeSeconds(1000);
+    private readonly Dictionary<string, string> _etag = new();
+
+    public void Dispose() => _api.Dispose();
+
+    private BablefyClient Client(bool cache = true, int size = 256) => new("lk_test", _api.Url, maxRetries: 0, cache: cache, cacheSize: size, clock: () => _now);
+    private static FakeApi.Reply Ok(string body, string etag, string? cacheControl = null) =>
+        new(200, body, cacheControl is null ? new() { ["ETag"] = etag } : new() { ["ETag"] = etag, ["Cache-Control"] = cacheControl });
+    private string?[] Validators() => _api.Requests.Select(r => r.IfNoneMatch).ToArray();
+
+    [Fact]
+    public async Task RevalidatesWithIfNoneMatchAndReusesTheBodyOn304()
+    {
+        _api.Responses.Enqueue(Ok("{\"projects\":[{\"id\":\"a\"}]}", "\"v1\""));
+        _api.Responses.Enqueue(new(304, "", new() { ["ETag"] = "\"v1\"" }));
+        using var c = Client();
+        var first = await c.ListProjectsAsync();
+        var second = await c.ListProjectsAsync();
+        Assert.Equal(first.GetRawText(), second.GetRawText());
+        Assert.Equal("a", first.GetProperty("projects")[0].GetProperty("id").GetString());
+        Assert.Equal(new string?[] { null, "\"v1\"" }, Validators());
+    }
+
+    [Fact]
+    public async Task AChangedResourceReplacesTheStoredCopy()
+    {
+        _api.Responses.Enqueue(Ok("{\"n\":1}", "\"v1\""));
+        _api.Responses.Enqueue(Ok("{\"n\":2}", "\"v2\""));
+        _api.Responses.Enqueue(new(304, ""));
+        using var c = Client();
+        Assert.Equal(1, (await c.ListProjectsAsync()).GetProperty("n").GetInt32());
+        Assert.Equal(2, (await c.ListProjectsAsync()).GetProperty("n").GetInt32());
+        Assert.Equal(2, (await c.ListProjectsAsync()).GetProperty("n").GetInt32());
+        Assert.Equal("\"v2\"", Validators()[2]);
+    }
+
+    [Fact]
+    public async Task AFreshResponseIsUsedWithoutARequest()
+    {
+        _api.Responses.Enqueue(Ok("{\"n\":1}", "\"v1\"", "private, max-age=60"));
+        _api.Responses.Enqueue(new(304, ""));
+        using var c = Client();
+        await c.ListProjectsAsync();
+        _now += TimeSpan.FromSeconds(30);
+        Assert.Equal(1, (await c.ListProjectsAsync()).GetProperty("n").GetInt32());
+        Assert.Single(_api.Requests);
+        _now += TimeSpan.FromSeconds(40); // stale: a conditional request, whose 304 makes it fresh again
+        Assert.Equal(1, (await c.ListProjectsAsync()).GetProperty("n").GetInt32());
+        Assert.Equal(2, _api.Requests.Count);
+        Assert.Equal("\"v1\"", Validators()[1]);
+        _now += TimeSpan.FromSeconds(10);
+        await c.ListProjectsAsync();
+        Assert.Equal(2, _api.Requests.Count);
+    }
+
+    [Fact]
+    public async Task AWriteClearsEverythingStored()
+    {
+        _api.Responses.Enqueue(Ok("{\"n\":1}", "\"v1\""));
+        _api.Responses.Enqueue(new(201, "{\"id\":\"k\"}"));
+        _api.Responses.Enqueue(Ok("{\"n\":2}", "\"v2\""));
+        using var c = Client();
+        await c.ListProjectsAsync();
+        await c.CreateKeyAsync("p1", new Dictionary<string, object?> { ["name"] = "a.b" });
+        Assert.Equal(2, (await c.ListProjectsAsync()).GetProperty("n").GetInt32());
+        Assert.Null(Validators()[2]);
+    }
+
+    [Fact]
+    public async Task ResponsesWithoutAValidatorOrWithNoStoreAreNotKept()
+    {
+        _api.Responses.Enqueue(new(200, "{\"n\":1}"));
+        _api.Responses.Enqueue(Ok("{\"n\":2}", "\"v\"", "no-store"));
+        _api.Responses.Enqueue(new(200, "{\"n\":3}"));
+        using var c = Client();
+        await c.ListProjectsAsync();
+        await c.ListProjectsAsync();
+        await c.ListProjectsAsync();
+        Assert.Equal(new string?[] { null, null, null }, Validators());
+    }
+
+    [Fact]
+    public async Task UrlsAreCachedSeparatelyAndTheCacheIsBounded()
+    {
+        _api.Responses.Enqueue(Ok("{\"p\":\"a\"}", "\"a\""));
+        _api.Responses.Enqueue(Ok("{\"p\":\"b\"}", "\"b\""));
+        _api.Responses.Enqueue(Ok("{\"p\":\"a\"}", "\"a\""));
+        using var c = Client(size: 1);
+        await c.GetProjectAsync("a");
+        await c.GetProjectAsync("b"); // evicts "a"
+        await c.GetProjectAsync("a");
+        Assert.Equal(new string?[] { null, null, null }, Validators());
+    }
+
+    [Fact]
+    public async Task CanBeTurnedOffAndCleared()
+    {
+        _api.Responses.Enqueue(Ok("{\"n\":1}", "\"v1\""));
+        _api.Responses.Enqueue(Ok("{\"n\":1}", "\"v1\""));
+        using (var off = Client(cache: false))
+        {
+            await off.ListProjectsAsync();
+            await off.ListProjectsAsync();
+        }
+        Assert.Equal(new string?[] { null, null }, Validators());
+        _api.Responses.Enqueue(Ok("{\"n\":1}", "\"v1\""));
+        _api.Responses.Enqueue(Ok("{\"n\":1}", "\"v1\""));
+        using var c = Client();
+        await c.ListProjectsAsync();
+        c.ClearCache();
+        await c.ListProjectsAsync();
+        Assert.Null(Validators()[3]);
     }
 }

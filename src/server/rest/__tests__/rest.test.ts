@@ -158,7 +158,72 @@ describe("user calls run as the caller", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ organizations: [{ id: ORG, name: "Acme" }] });
     expect(queries[0]!.table).toBe("organizations");
-    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
+    expect(res.headers.get("etag")).toMatch(/^"[a-f0-9]{32}"$/);
+    expect(res.headers.get("vary")).toBe("Authorization");
+  });
+
+  it("answers a repeat GET with 304 while nothing changed, and a new body when it did", async () => {
+    let name = "Acme";
+    const { db } = fakeDb({ tables: { organizations: [{ id: ORG, name }] } });
+    const get = (headers: Record<string, string> = {}) => {
+      const r = req("GET", "/orgs");
+      for (const [k, v] of Object.entries(headers)) r.headers.set(k, v);
+      return call(r, deps({ userDb: db }));
+    };
+    const first = await get();
+    const etag = first.headers.get("etag")!;
+    expect(first.status).toBe(200);
+    const again = await get({ "if-none-match": etag });
+    expect(again.status).toBe(304);
+    expect(await again.text()).toBe("");
+    expect(again.headers.get("etag")).toBe(etag);
+    expect(again.headers.get("cache-control")).toBe("private, no-cache");
+    expect((await get({ "if-none-match": `W/${etag}` })).status).toBe(304);
+    expect((await get({ "if-none-match": '"stale"' })).status).toBe(200);
+    // Different data, different validator.
+    const changed = fakeDb({ tables: { organizations: [{ id: ORG, name: (name = "Renamed") }] } });
+    const res = await call(
+      (() => {
+        const r = req("GET", "/orgs");
+        r.headers.set("if-none-match", etag);
+        return r;
+      })(),
+      deps({ userDb: changed.db }),
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("etag")).not.toBe(etag);
+  });
+
+  it("never caches writes or errors", async () => {
+    const created = await call(
+      req("POST", "/orgs/" + ORG + "/projects", "good.jwt.token", {
+        name: "p",
+        source_locale: "en",
+        target_locales: ["es"],
+        format: "json",
+      }),
+      deps({ userDb: fakeDb({ rpc: { create_project: () => PROJECT } }).db }),
+    );
+    expect(created.headers.get("cache-control")).toBe("no-store");
+    expect(created.headers.get("etag")).toBeNull();
+    const missing = await call(req("GET", "/nope"), deps());
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("cache-control")).toBe("no-store");
+    expect(missing.headers.get("etag")).toBeNull();
+  });
+
+  it("lets anyone cache the API description", async () => {
+    const res = await call(new Request("https://x.test/api/public/v1/openapi.json"), deps());
+    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    const etag = res.headers.get("etag")!;
+    const again = await call(
+      new Request("https://x.test/api/public/v1/openapi.json", {
+        headers: { "if-none-match": etag },
+      }),
+      deps(),
+    );
+    expect(again.status).toBe(304);
   });
 
   it("creates a project via the RPC and returns 201 with the id", async () => {

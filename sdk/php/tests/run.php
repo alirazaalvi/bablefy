@@ -14,7 +14,7 @@ file_put_contents("$dir/router.php", <<<'PHP'
 <?php
 $dir = __DIR__;
 $log = json_decode(@file_get_contents("$dir/log.json") ?: '[]', true);
-$log[] = ['method' => $_SERVER['REQUEST_METHOD'], 'uri' => $_SERVER['REQUEST_URI'], 'auth' => $_SERVER['HTTP_AUTHORIZATION'] ?? '', 'agent' => $_SERVER['HTTP_USER_AGENT'] ?? '', 'type' => $_SERVER['CONTENT_TYPE'] ?? '', 'body' => file_get_contents('php://input')];
+$log[] = ['method' => $_SERVER['REQUEST_METHOD'], 'uri' => $_SERVER['REQUEST_URI'], 'auth' => $_SERVER['HTTP_AUTHORIZATION'] ?? '', 'agent' => $_SERVER['HTTP_USER_AGENT'] ?? '', 'type' => $_SERVER['CONTENT_TYPE'] ?? '', 'body' => file_get_contents('php://input'), 'inm' => $_SERVER['HTTP_IF_NONE_MATCH'] ?? null];
 file_put_contents("$dir/log.json", json_encode($log));
 $queue = json_decode(@file_get_contents("$dir/queue.json") ?: '[]', true);
 $r = array_shift($queue) ?? ['status' => 200, 'body' => new stdClass(), 'headers' => []];
@@ -22,7 +22,7 @@ file_put_contents("$dir/queue.json", json_encode($queue));
 http_response_code($r['status']);
 header('Content-Type: application/json');
 foreach ($r['headers'] ?? [] as $k => $v) header("$k: $v");
-echo json_encode($r['body']);
+if ($r['status'] !== 304) echo json_encode($r['body']);
 PHP);
 $port = random_int(20000, 40000);
 $proc = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", "$dir/router.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
@@ -73,5 +73,66 @@ check('iterKeys follows the cursor', $names === ['a', 'b', 'c'] && str_contains(
 try { (new Client('k', 'http://127.0.0.1:1', 1.0, 0))->listProjects(); check('unreachable server', false); } catch (BablefyException $e) {
     check('unreachable server is an error with status 0', $e->status === 0);
 }
+
+// Reads are cached the way HTTP says: validators, freshness, and invalidation by writes. -----------------------------------
+$now = 1000.0;
+$cachingClient = static function (array $extra = []) use (&$now, $port): Client {
+    return new Client(...[...['apiKey' => 'lk_test', 'baseUrl' => "http://127.0.0.1:$port", 'maxRetries' => 0, 'clock' => static function () use (&$now): float { return $now; }], ...$extra]);
+};
+$inms = static fn () => array_map(static fn ($r) => $r['inm'], requests($GLOBALS['dir']));
+
+queue($dir, [['status' => 200, 'body' => ['projects' => [['id' => 'a']]], 'headers' => ['ETag' => '"v1"']], ['status' => 304, 'body' => null, 'headers' => ['ETag' => '"v1"']]]);
+$c = $cachingClient();
+$first = $c->listProjects();
+$second = $c->listProjects();
+check('cache: revalidates with If-None-Match and reuses the body on 304', $first === $second && $first['projects'][0]['id'] === 'a' && $inms() === [null, '"v1"']);
+
+queue($dir, [['status' => 200, 'body' => ['n' => 1], 'headers' => ['ETag' => '"v1"']], ['status' => 200, 'body' => ['n' => 2], 'headers' => ['ETag' => '"v2"']], ['status' => 304, 'body' => null]]);
+$c = $cachingClient();
+check('cache: a changed resource replaces the stored copy', [$c->listProjects()['n'], $c->listProjects()['n'], $c->listProjects()['n']] === [1, 2, 2] && $inms() === [null, '"v1"', '"v2"']);
+
+queue($dir, [['status' => 200, 'body' => ['n' => 1], 'headers' => ['ETag' => '"v1"', 'Cache-Control' => 'private, max-age=60']], ['status' => 304, 'body' => null]]);
+$now = 1000.0;
+$c = $cachingClient();
+$c->listProjects();
+$now += 30;
+$freshOk = $c->listProjects()['n'] === 1 && count(requests($dir)) === 1;
+$now += 40; // stale: a conditional request, whose 304 makes it fresh again
+$staleOk = $c->listProjects()['n'] === 1 && count(requests($dir)) === 2 && $inms()[1] === '"v1"';
+$now += 10;
+$c->listProjects();
+check('cache: a fresh response is used without a request, a stale one is revalidated', $freshOk && $staleOk && count(requests($dir)) === 2);
+
+queue($dir, [['status' => 200, 'body' => ['n' => 1], 'headers' => ['ETag' => '"v1"']], ['status' => 201, 'body' => ['id' => 'k']], ['status' => 200, 'body' => ['n' => 2], 'headers' => ['ETag' => '"v2"']]]);
+$c = $cachingClient();
+$c->listProjects();
+$c->createKey('p1', ['name' => 'a.b']);
+check('cache: a write clears everything stored', $c->listProjects()['n'] === 2 && $inms()[2] === null);
+
+queue($dir, [['status' => 200, 'body' => ['n' => 1]], ['status' => 200, 'body' => ['n' => 2], 'headers' => ['ETag' => '"v"', 'Cache-Control' => 'no-store']], ['status' => 200, 'body' => ['n' => 3]]]);
+$c = $cachingClient();
+$c->listProjects();
+$c->listProjects();
+$c->listProjects();
+check('cache: responses without a validator or with no-store are not kept', $inms() === [null, null, null]);
+
+queue($dir, [['status' => 200, 'body' => ['p' => 'a'], 'headers' => ['ETag' => '"a"']], ['status' => 200, 'body' => ['p' => 'b'], 'headers' => ['ETag' => '"b"']], ['status' => 200, 'body' => ['p' => 'a'], 'headers' => ['ETag' => '"a"']]]);
+$c = $cachingClient(['cacheSize' => 1]);
+$c->getProject('a');
+$c->getProject('b'); // evicts "a"
+$c->getProject('a');
+check('cache: urls are cached separately and the cache is bounded', $inms() === [null, null, null]);
+
+queue($dir, [['status' => 200, 'body' => ['n' => 1], 'headers' => ['ETag' => '"v1"']], ['status' => 200, 'body' => ['n' => 1], 'headers' => ['ETag' => '"v1"']]]);
+$off = $cachingClient(['cache' => false]);
+$off->listProjects();
+$off->listProjects();
+$offOk = $inms() === [null, null];
+queue($dir, [['status' => 200, 'body' => ['n' => 1], 'headers' => ['ETag' => '"v1"']], ['status' => 200, 'body' => ['n' => 1], 'headers' => ['ETag' => '"v1"']]]);
+$c = $cachingClient();
+$c->listProjects();
+$c->clearCache();
+$c->listProjects();
+check('cache: can be turned off and cleared', $offOk && $inms() === [null, null]);
 
 exit($failures === 0 ? 0 : 1);

@@ -5,6 +5,7 @@ package bablefy
 
 import (
 	"bytes"
+	"container/list"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,8 +14,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -42,12 +45,34 @@ func (e *Error) Error() string {
 }
 
 // Client talks to the API. It is safe for concurrent use.
+//
+// Reads are cached the way HTTP says (RFC 9111): the server's ETag is sent back as If-None-Match and a 304 reuses the
+// stored body, a response is used without asking while its Cache-Control max-age lasts, and any write clears the
+// cache. WithoutCache turns it off; ClearCache empties it.
 type Client struct {
 	apiKey     string
 	baseURL    string
 	httpClient *http.Client
 	maxRetries int
+
+	cacheOff  bool
+	cacheSize int
+	now       func() time.Time
+	mu        sync.Mutex
+	order     *list.List               // most recently used first; elements hold *cacheItem
+	items     map[string]*list.Element // by request URL
 }
+
+// cacheItem is a stored response. The body stays bytes so callers never share (and change) one decoded value.
+type cacheItem struct {
+	key      string
+	etag     string
+	body     []byte
+	storedAt time.Time
+	maxAge   time.Duration
+}
+
+var maxAgePattern = regexp.MustCompile("(?i)(?:^|[\\s,])max-age=(\\d+)")
 
 // Option configures a Client.
 type Option func(*Client)
@@ -61,6 +86,15 @@ func WithHTTPClient(h *http.Client) Option { return func(c *Client) { c.httpClie
 // WithMaxRetries sets how often rate-limited and failed safe requests are retried (default 3).
 func WithMaxRetries(n int) Option { return func(c *Client) { c.maxRetries = n } }
 
+// WithoutCache turns response caching off.
+func WithoutCache() Option { return func(c *Client) { c.cacheOff = true } }
+
+// WithCacheSize sets how many responses are kept (default 256).
+func WithCacheSize(n int) Option { return func(c *Client) { c.cacheSize = n } }
+
+// WithClock replaces the clock used for freshness (tests).
+func WithClock(now func() time.Time) Option { return func(c *Client) { c.now = now } }
+
 // New creates a client. An empty apiKey falls back to BABLEFY_API_KEY.
 func New(apiKey string, opts ...Option) (*Client, error) {
 	if apiKey == "" {
@@ -73,11 +107,73 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 	if base == "" {
 		base = DefaultURL
 	}
-	c := &Client{apiKey: apiKey, baseURL: strings.TrimRight(base, "/"), httpClient: &http.Client{Timeout: 30 * time.Second}, maxRetries: 3}
+	c := &Client{apiKey: apiKey, baseURL: strings.TrimRight(base, "/"), httpClient: &http.Client{Timeout: 30 * time.Second}, maxRetries: 3,
+		cacheSize: 256, now: time.Now, order: list.New(), items: map[string]*list.Element{}}
 	for _, o := range opts {
 		o(c)
 	}
+	if c.cacheSize <= 0 {
+		c.cacheOff = true
+	}
 	return c, nil
+}
+
+// ClearCache forgets every stored response.
+func (c *Client) ClearCache() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.order.Init()
+	c.items = map[string]*list.Element{}
+}
+
+func (c *Client) cacheGet(key string) *cacheItem {
+	if c.cacheOff {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	el, ok := c.items[key]
+	if !ok {
+		return nil
+	}
+	c.order.MoveToFront(el)
+	item := *el.Value.(*cacheItem)
+	return &item
+}
+
+func (c *Client) cacheStore(key, etag string, body []byte, cacheControl string) {
+	if c.cacheOff || etag == "" || strings.Contains(strings.ToLower(cacheControl), "no-store") {
+		return
+	}
+	var maxAge time.Duration
+	if m := maxAgePattern.FindStringSubmatch(cacheControl); m != nil {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			maxAge = time.Duration(n) * time.Second
+		}
+	}
+	item := &cacheItem{key: key, etag: etag, body: append([]byte(nil), body...), storedAt: c.now(), maxAge: maxAge}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if el, ok := c.items[key]; ok {
+		c.order.Remove(el)
+	}
+	c.items[key] = c.order.PushFront(item)
+	for c.order.Len() > c.cacheSize {
+		oldest := c.order.Back()
+		c.order.Remove(oldest)
+		delete(c.items, oldest.Value.(*cacheItem).key)
+	}
+}
+
+func decode(raw []byte, status int) (any, error) {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, nil
+	}
+	var out any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, &Error{Status: status, Message: "the API returned invalid JSON"}
+	}
+	return out, nil
 }
 
 func enc(s string) string { return strings.ReplaceAll(url.PathEscape(s), "/", "%2F") }
@@ -143,6 +239,13 @@ func (c *Client) do(ctx context.Context, method, path string, query, body Params
 		}
 		payload = b
 	}
+	var cached *cacheItem
+	if method == http.MethodGet {
+		cached = c.cacheGet(u)
+		if cached != nil && cached.maxAge > 0 && c.now().Sub(cached.storedAt) < cached.maxAge {
+			return decode(cached.body, http.StatusOK)
+		}
+	}
 	for attempt := 0; ; attempt++ {
 		var rd io.Reader
 		if payload != nil {
@@ -158,6 +261,9 @@ func (c *Client) do(ctx context.Context, method, path string, query, body Params
 		if payload != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
+		if cached != nil {
+			req.Header.Set("If-None-Match", cached.etag)
+		}
 		res, err := c.httpClient.Do(req)
 		if err != nil {
 			if ctx.Err() == nil && method == http.MethodGet && attempt < c.maxRetries {
@@ -170,15 +276,23 @@ func (c *Client) do(ctx context.Context, method, path string, query, body Params
 		}
 		raw, _ := io.ReadAll(res.Body)
 		res.Body.Close()
+		if res.StatusCode == http.StatusNotModified && cached != nil {
+			// Unchanged: keep the stored body and start its freshness over (RFC 9111: a 304 without Cache-Control
+			// keeps the lifetime the stored response had).
+			refreshed := res.Header.Get("Cache-Control")
+			if refreshed == "" {
+				refreshed = fmt.Sprintf("max-age=%d", int(cached.maxAge/time.Second))
+			}
+			c.cacheStore(u, cached.etag, cached.body, refreshed)
+			return decode(cached.body, http.StatusOK)
+		}
 		if res.StatusCode < 400 {
-			if len(bytes.TrimSpace(raw)) == 0 {
-				return nil, nil
+			if method == http.MethodGet {
+				c.cacheStore(u, res.Header.Get("ETag"), raw, res.Header.Get("Cache-Control"))
+			} else {
+				c.ClearCache() // a write may change anything we have stored
 			}
-			var out any
-			if err := json.Unmarshal(raw, &out); err != nil {
-				return nil, &Error{Status: res.StatusCode, Message: "the API returned invalid JSON"}
-			}
-			return out, nil
+			return decode(raw, res.StatusCode)
 		}
 		retriable := res.StatusCode == 429 || (res.StatusCode >= 500 && (method == http.MethodGet || method == http.MethodPut || method == http.MethodDelete))
 		if retriable && attempt < c.maxRetries {
