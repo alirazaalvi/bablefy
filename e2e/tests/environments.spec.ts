@@ -2,6 +2,26 @@ import { expect, test } from "@playwright/test";
 import { addKey, createProject, signUpWithOrg, uniqueEmail } from "../support/app";
 
 test.describe("environments", () => {
+  test("the shortcut beside the switcher opens the environment settings, up to ten of them", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Limit Co");
+    await page.getByRole("link", { name: "Manage environments" }).click();
+    await expect(page).toHaveURL(/\/settings#environments$/);
+    const panel = page.getByRole("region", { name: "Environments" });
+    await expect(panel).toBeInViewport();
+    for (let n = 4; n <= 10; n++) {
+      await panel.getByRole("textbox", { name: "New environment" }).fill(`Extra ${n}`);
+      await panel.getByRole("button", { name: "Add environment" }).click();
+      await expect(panel.getByRole("listitem")).toHaveCount(n);
+    }
+    await expect(
+      panel.getByText("An organization can have at most 10 environments."),
+    ).toBeVisible();
+    await expect(panel.getByRole("textbox", { name: "New environment" })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Add environment" })).toBeDisabled();
+  });
+
   test("an owner adds, renames and removes environments, and strings stay separate", async ({
     page,
   }) => {

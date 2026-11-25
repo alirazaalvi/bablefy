@@ -132,6 +132,17 @@ describe.skipIf(!hasDb)("environments an organization manages itself", () => {
     expect(await x.q("select * from public.environment_usage($1)", [s.org])).toEqual([]);
   });
 
+  it("allows at most ten environments", async () => {
+    const owner = await db.user();
+    const org = await db.org(owner);
+    const o = await db.as(owner);
+    const add = (n: number) =>
+      o.err("select public.create_environment($1, $2, $2)", [org, `e${n}`]);
+    // Three exist already.
+    for (let n = 4; n <= 10; n++) expect(await add(n)).toBeNull();
+    expect(await add(11)).toMatch(/at most 10 environments/);
+  });
+
   it("deletes the organization along with its environments and content", async () => {
     const s = await setup();
     await s.add("a", "dev");

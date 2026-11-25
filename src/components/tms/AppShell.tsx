@@ -14,6 +14,7 @@ import {
   BarChart3,
   Plus,
   Settings,
+  SlidersHorizontal,
   Type,
   Users,
   Activity,
@@ -281,6 +282,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Button>
                 ))}
               </div>
+            )}
+            {hasPermission("projects.configure") && (
+              <Link
+                to="/settings"
+                hash="environments"
+                aria-label="Manage environments"
+                title="Manage environments"
+                className="hidden size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground md:grid"
+              >
+                <SlidersHorizontal className="size-4" />
+              </Link>
             )}
           </div>
           <div className="flex items-center gap-2 xl:gap-3">

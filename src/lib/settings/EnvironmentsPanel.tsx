@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,7 +16,7 @@ import {
 import { DataState } from "@/components/tms/DataState";
 import { Pill } from "@/components/tms/status";
 import { errorMessage } from "@/lib/errors";
-import { ENV_KEY } from "@/lib/projects/env-key";
+import { ENV_KEY, MAX_ENVIRONMENTS } from "@/lib/projects/env-key";
 import {
   createEnvironment,
   deleteEnvironment,
@@ -62,6 +62,13 @@ export function EnvironmentsPanel() {
   const [editing, setEditing] = useState<Environment | null>(null);
   const [removing, setRemoving] = useState<Environment | null>(null);
   const canEdit = hasPermission("projects.configure");
+  const full = loaded && environments.length >= MAX_ENVIRONMENTS;
+  // The shortcut beside the header's switcher links here; the browser cannot scroll to it before it exists.
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (loaded && window.location.hash === "#environments")
+      section.current?.scrollIntoView?.({ block: "start" });
+  }, [loaded]);
 
   // Anything may be showing environment data, so every query for this organization is refreshed.
   const refresh = () => qc.invalidateQueries();
@@ -73,7 +80,7 @@ export function EnvironmentsPanel() {
 
   const newKey = toEnvKey(name);
   return (
-    <section className="mb-8" aria-label="Environments">
+    <section ref={section} id="environments" className="mb-8" aria-label="Environments">
       <div className="mb-3">
         <h2 className="text-base font-semibold">Environments</h2>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -173,13 +180,19 @@ export function EnvironmentsPanel() {
                 value={name}
                 maxLength={40}
                 placeholder="QA"
+                disabled={full}
                 onChange={(ev) => setName(ev.target.value)}
               />
             </div>
-            <Button type="submit" disabled={run.isPending || !ENV_KEY.test(newKey)}>
+            <Button type="submit" disabled={run.isPending || full || !ENV_KEY.test(newKey)}>
               Add environment
             </Button>
-            {newKey && (
+            {full && (
+              <p className="w-full text-xs text-muted-foreground">
+                An organization can have at most {MAX_ENVIRONMENTS} environments.
+              </p>
+            )}
+            {newKey && !full && (
               <p className="w-full text-xs text-muted-foreground">
                 Identifier for the API and CLI: <code>{newKey}</code>
               </p>
