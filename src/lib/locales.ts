@@ -67,11 +67,14 @@ export function allLocales(): LocaleOption[] {
   return all;
 }
 
-/** Best matches for what was typed, by code or by name, never including `exclude`. */
+/**
+ * Best matches for what was typed, by code or by name, never including `exclude`. With nothing typed: every language,
+ * the popular ones first, then alphabetically.
+ */
 export function searchLocales(
   query: string,
   exclude: Iterable<string> = [],
-  limit = 8,
+  limit = 1000,
 ): LocaleOption[] {
   const skip = new Set([...exclude].map((c) => c.toLowerCase()));
   const q = query.trim().toLowerCase();
@@ -80,7 +83,8 @@ export function searchLocales(
     const popular = POPULAR.map((c) => pool.find((o) => o.code === c)).filter(
       (o): o is LocaleOption => !!o,
     );
-    return popular.slice(0, limit);
+    const rest = pool.filter((o) => !POPULAR.includes(o.code));
+    return [...popular, ...rest].slice(0, limit);
   }
   const rank = (o: LocaleOption): number => {
     const code = o.code.toLowerCase();

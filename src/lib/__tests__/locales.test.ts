@@ -50,11 +50,14 @@ describe("locale catalog", () => {
     );
   });
 
-  it("never suggests excluded codes, respects the limit and shows popular languages first when empty", () => {
+  it("never suggests excluded codes, respects the limit and lists every language when empty, popular first", () => {
     expect(searchLocales("span", ["es"]).map((o) => o.code)).not.toContain("es");
     expect(searchLocales("e", [], 3)).toHaveLength(3);
     const first = searchLocales("");
-    expect(first.map((o) => o.code)).toEqual(POPULAR.slice(0, first.length));
+    expect(first.slice(0, POPULAR.length).map((o) => o.code)).toEqual(POPULAR);
+    // …followed by every other language, each once.
+    expect(first).toHaveLength(allLocales().length);
+    expect(new Set(first.map((o) => o.code)).size).toBe(first.length);
     expect(searchLocales("", ["en-US", "es"]).map((o) => o.code)).not.toContain("es");
   });
 });

@@ -9,6 +9,8 @@ export interface TranslateArgs {
   model: string;
   sourceLocale: string;
   targetLocale: string;
+  /** The project's own name for the target language, when it has one. */
+  targetName?: string | undefined;
   text: string;
   glossaryBlock: string;
   context: string;
@@ -36,6 +38,7 @@ export function buildSystemPrompt(
     TranslateArgs,
     | "sourceLocale"
     | "targetLocale"
+    | "targetName"
     | "glossaryBlock"
     | "context"
     | "maxLength"
@@ -44,7 +47,7 @@ export function buildSystemPrompt(
   >,
 ): string {
   return [
-    `You are a professional software localization translator. Translate from ${a.sourceLocale} to ${a.targetLocale}.`,
+    `You are a professional software localization translator. Translate from ${a.sourceLocale} to ${a.targetName ? `${a.targetName} (${a.targetLocale})` : a.targetLocale}.`,
     "Rules: keep every placeholder exactly as written ({name}, %s, %d, ICU plural/select syntax); do not add quotes or explanations; reply with the translation only.",
     a.maxLength ? `The translation must be at most ${a.maxLength} characters.` : "",
     a.context ? `Context: ${a.context}` : "",

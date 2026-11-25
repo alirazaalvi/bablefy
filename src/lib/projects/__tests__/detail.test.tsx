@@ -121,6 +121,26 @@ describe("project detail", () => {
     );
   });
 
+  it("names a language of the project", async () => {
+    supabaseMock.onRpc("set_project_locale_name", () => null);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Name fr" }));
+    const dialog = await screen.findByRole("dialog", { name: "Name fr" });
+    fireEvent.change(within(dialog).getByLabelText("Language name"), {
+      target: { value: "French (Quebec)" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save name" }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls.find((c) => c.name === "set_project_locale_name")?.args).toEqual(
+        {
+          _project: "p1",
+          _locale: "fr",
+          _name: "French (Quebec)",
+        },
+      ),
+    );
+  });
+
   it("lists locales, adds one, and removes one only after confirmation", async () => {
     renderPage();
     await screen.findByText("fr");

@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LanguageNameField } from "@/components/tms/LanguageNameField";
 import { LocaleInput } from "@/components/tms/LocaleInput";
+import { localeName } from "@/lib/locales";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -29,6 +31,7 @@ import {
   fetchRepoSyncConfig,
   promoteEnvironment,
   removeLocale,
+  renameLocale,
   revokeDistribution,
   requestRepoSync,
   saveRepoSyncConfig,
@@ -146,6 +149,8 @@ export function LocalesPanel({ project }: { project: ProjectRow }) {
   const { current, hasPermission } = useTenant();
   const refresh = useProjectInvalidation(project.id);
   const [code, setCode] = useState("");
+  const [newName, setNewName] = useState("");
+  const [naming, setNaming] = useState<{ locale: string; name: string } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const {
     data = [],
@@ -158,12 +163,22 @@ export function LocalesPanel({ project }: { project: ProjectRow }) {
   });
   const editable = hasPermission("projects.configure") && !project.archived_at;
   const add = useMutation({
-    mutationFn: () => addLocale(project.id, code.trim()),
+    mutationFn: () => addLocale(project.id, code.trim(), newName),
     onSuccess: async () => {
       setCode("");
+      setNewName("");
       await refresh();
       await refetch();
       toast.success("Locale added");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const rename = useMutation({
+    mutationFn: (l: { locale: string; name: string }) => renameLocale(project.id, l.locale, l.name),
+    onSuccess: async () => {
+      setNaming(null);
+      await refetch();
+      toast.success("Language name saved");
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -189,7 +204,18 @@ export function LocalesPanel({ project }: { project: ProjectRow }) {
               key={l.locale}
               className="flex items-center gap-2 rounded-md border border-border bg-secondary px-3 py-2 font-mono text-sm"
             >
+              {l.name && <span className="font-sans">{l.name}</span>}
               {l.locale}
+              {editable && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Name ${l.locale}`}
+                  onClick={() => setNaming({ locale: l.locale, name: l.name ?? "" })}
+                >
+                  Name
+                </Button>
+              )}
               {l.is_source ? (
                 <Pill>source</Pill>
               ) : (
@@ -214,7 +240,7 @@ export function LocalesPanel({ project }: { project: ProjectRow }) {
             e.preventDefault();
             add.mutate();
           }}
-          className="mt-4 flex gap-2"
+          className="mt-4 flex flex-wrap items-end gap-2"
         >
           <LocaleInput
             aria-label="New locale"
@@ -224,11 +250,46 @@ export function LocalesPanel({ project }: { project: ProjectRow }) {
             onChange={setCode}
             className="w-64"
           />
+          <LanguageNameField code={code} value={newName} onChange={setNewName} />
           <Button type="submit" variant="outline" disabled={add.isPending || !code.trim()}>
             Add locale
           </Button>
         </form>
       )}
+      <Dialog open={!!naming} onOpenChange={(o) => !o && setNaming(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Name {naming?.locale}</DialogTitle>
+            <DialogDescription>
+              Shown for this language in this project, and told to AI translation. Leave empty for
+              the standard name.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (naming) rename.mutate(naming);
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="locale-name">Language name</Label>
+              <Input
+                id="locale-name"
+                maxLength={60}
+                placeholder={naming ? localeName(naming.locale) : ""}
+                value={naming?.name ?? ""}
+                onChange={(e) => naming && setNaming({ ...naming, name: e.target.value })}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={rename.isPending}>
+                Save name
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <DialogContent>
           <DialogHeader>

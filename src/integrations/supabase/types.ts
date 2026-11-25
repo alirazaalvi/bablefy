@@ -1510,6 +1510,7 @@ export type Database = {
           id: string;
           is_source: boolean;
           locale: string;
+          name: string | null;
           org_id: string;
           project_id: string;
         };
@@ -1519,6 +1520,7 @@ export type Database = {
           id?: string;
           is_source?: boolean;
           locale: string;
+          name?: string | null;
           org_id: string;
           project_id: string;
         };
@@ -1527,6 +1529,7 @@ export type Database = {
           id?: string;
           is_source?: boolean;
           locale?: string;
+          name?: string | null;
           org_id?: string;
           project_id?: string;
         };
@@ -3071,7 +3074,10 @@ export type Database = {
         Args: { _before?: string; _limit?: number; _org: string; _project?: string };
         Returns: Json;
       };
-      add_project_locale: { Args: { _locale: string; _project: string }; Returns: undefined };
+      add_project_locale: {
+        Args: { _locale: string; _name?: string; _project: string };
+        Returns: undefined;
+      };
       add_suggestion: {
         Args: { _key: string; _locale: string; _value: string };
         Returns: {
@@ -3867,6 +3873,10 @@ export type Database = {
       seed_default_workflow: { Args: { _project: string }; Returns: undefined };
       seed_org_permissions: { Args: { _org: string }; Returns: undefined };
       set_default_environment: { Args: { _id: string }; Returns: undefined };
+      set_project_locale_name: {
+        Args: { _locale: string; _name: string; _project: string };
+        Returns: undefined;
+      };
       set_task_status: { Args: { _status: string; _task: string }; Returns: undefined };
       sso_lookup: {
         Args: { _email: string };

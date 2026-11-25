@@ -337,12 +337,14 @@ export const routes: Route[] = [
     method: "POST",
     pattern: "/orgs/:orgId/projects/:projectId/locales",
     summary: "Add a target locale",
-    body: z.object({ locale }),
+    body: z.object({ locale, name: z.string().trim().max(60).optional() }),
     async run(ctx) {
       const p = await project(ctx);
+      const b = ctx.body as { locale: string; name?: string };
       await rpc(ctx, "add_project_locale", {
         _project: p.id,
-        _locale: (ctx.body as { locale: string }).locale,
+        _locale: b.locale,
+        ...(b.name ? { _name: b.name } : {}),
       });
       return created({ locale: (ctx.body as { locale: string }).locale });
     },

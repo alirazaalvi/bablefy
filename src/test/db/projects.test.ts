@@ -243,6 +243,35 @@ describe.skipIf(!hasDb)("projects", () => {
     });
   });
 
+  describe("language names", () => {
+    it("lets managers name a language and rename it, and nobody else", async () => {
+      const { org, u } = await setup();
+      const m = await db.as(u.manager);
+      const [{ id }] = (await create(m, org, "Names", ["es"])) as { id: string }[];
+      await m.q("select public.add_project_locale($1, 'qaa', '  Pirate English ')", [id]);
+      const name = async (locale: string) =>
+        (
+          await db.admin.q<{ name: string | null }>(
+            "select name from public.project_locales where project_id = $1 and locale = $2",
+            [id, locale],
+          )
+        )[0]!.name;
+      expect(await name("qaa")).toBe("Pirate English");
+      await m.q("select public.add_project_locale($1, 'de')", [id]);
+      expect(await name("de")).toBeNull();
+      await m.q("select public.set_project_locale_name($1, 'de', 'German (formal)')", [id]);
+      expect(await name("de")).toBe("German (formal)");
+      await m.q("select public.set_project_locale_name($1, 'de', '')", [id]);
+      expect(await name("de")).toBeNull();
+      const rename = "select public.set_project_locale_name($1, $2, $3)";
+      expect(await m.err(rename, [id, "fr", "French"])).toMatch(/not a language of this project/);
+      expect(await m.err(rename, [id, "de", "x".repeat(61)])).toMatch(/60 characters/);
+      expect(await m.err(rename, [id, "de", "two\nlines"])).toMatch(/60 characters/);
+      const translator = await db.as(u.translator);
+      expect(await translator.err(rename, [id, "de", "Mine"])).toMatch(/permission/i);
+    });
+  });
+
   describe("PRJ-7 repository sync configuration", () => {
     it("validates the path pattern and never exposes the token", async () => {
       const { org, u } = await setup();

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseMock } from "@/test/helpers/supabase-mock";
@@ -58,6 +58,35 @@ describe("AddKeyDialog", () => {
     ]);
     supabaseMock.onRpc("project_stats", () => []);
     supabaseMock.onTable("keys", () => [{ id: "k1" }]);
+  });
+
+  it("shows the project's languages and adds any other to the project", async () => {
+    supabaseMock.onTable("project_locales", () => [
+      { locale: "da", is_source: false },
+      { locale: "en-US", is_source: true },
+    ]);
+    supabaseMock.onRpc("add_project_locale", () => null);
+    const onOpenChange = renderDialog();
+    const group = await screen.findByRole("group", { name: "Languages" });
+    await waitFor(() => expect(group).toHaveTextContent("Danish da"));
+    expect(group).toHaveTextContent("en-US · source");
+    const box = within(group).getByRole("combobox", { name: "Add a language" });
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "urdu" } });
+    fireEvent.keyDown(box, { key: "Enter" }); // picks the suggestion
+    expect(box).toHaveValue("ur");
+    const named = within(group).getByLabelText("Language name (optional)");
+    expect(named).toHaveAttribute("placeholder", "Urdu");
+    fireEvent.change(named, { target: { value: "Urdu (Pakistan)" } });
+    fireEvent.click(within(group).getByRole("button", { name: "Add language" }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls.find((c) => c.name === "add_project_locale")?.args).toEqual({
+        _project: "p1",
+        _locale: "ur",
+        _name: "Urdu (Pakistan)",
+      }),
+    );
+    expect(onOpenChange).not.toHaveBeenCalled(); // adding a language does not create or close the key
   });
 
   it("creates a key in the chosen project and the selected environment", async () => {

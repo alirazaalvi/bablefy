@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createLlm } from "@/server/ai/llm";
-import { createTranslator } from "@/server/ai/providers";
+import { buildSystemPrompt, createTranslator } from "@/server/ai/providers";
 import {
   familyOf,
   fallbackModel,
@@ -148,5 +148,21 @@ describe("more AI providers", () => {
     expect(await testProviderKey("deepseek", "bad", fake({}, 401).f)).toBe(
       "The provider rejected this key.",
     );
+  });
+});
+
+describe("a language the organization named", () => {
+  it("is named to the model alongside its code", () => {
+    const base = {
+      sourceLocale: "en-US",
+      targetLocale: "qaa",
+      glossaryBlock: "",
+      context: "",
+      maxLength: null,
+    };
+    expect(buildSystemPrompt({ ...base, targetName: "Pirate English" })).toContain(
+      "to Pirate English (qaa).",
+    );
+    expect(buildSystemPrompt(base)).toContain("to qaa.");
   });
 });

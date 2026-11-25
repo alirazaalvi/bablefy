@@ -151,17 +151,24 @@ export const deleteProject = (id: string, confirmName: string) =>
 export async function fetchLocales(projectId: string) {
   const { data, error } = await supabase
     .from("project_locales")
-    .select("locale, is_source")
+    .select("locale, is_source, name")
     .eq("project_id", projectId)
     .order("locale");
   if (error) throw error;
   return data ?? [];
 }
 
-export async function addLocale(projectId: string, locale: string) {
+export async function addLocale(projectId: string, locale: string, name = "") {
   if (!LOCALE_RE.test(locale)) throw new Error("Invalid locale code");
-  await rpc("add_project_locale", { _project: projectId, _locale: locale });
+  await rpc("add_project_locale", {
+    _project: projectId,
+    _locale: locale,
+    ...(name.trim() ? { _name: name.trim() } : {}),
+  });
 }
+/** An empty name goes back to the standard one. */
+export const renameLocale = (projectId: string, locale: string, name: string) =>
+  rpc("set_project_locale_name", { _project: projectId, _locale: locale, _name: name.trim() });
 export const removeLocale = (projectId: string, locale: string) =>
   rpc("remove_project_locale", { _project: projectId, _locale: locale });
 

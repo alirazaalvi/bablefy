@@ -17,6 +17,7 @@ import { errorMessage } from "@/lib/errors";
 import { fetchProjects } from "@/lib/projects/api";
 import { useEnvironment } from "@/lib/projects/environment";
 import { createKey, updateKey, validateKey, type KeyInput } from "@/lib/content/api";
+import { ProjectLanguages } from "@/components/tms/editor/ProjectLanguages";
 
 const BLANK = { name: "", source: "", maxLength: "", tags: "", plural: false, context: "" };
 const toInput = (f: typeof BLANK): KeyInput => ({
@@ -109,7 +110,7 @@ export function AddKeyDialog({
     setForm((f) => ({ ...f, [k]: v }));
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editing ? "Edit key" : "Add key"}</DialogTitle>
           <DialogDescription>
@@ -145,6 +146,7 @@ export function AddKeyDialog({
               </select>
             </div>
           )}
+          {!editing && project && <ProjectLanguages key={project} projectId={project} />}
           <div className="space-y-1.5">
             <Label htmlFor="ak-name">Key name</Label>
             <Input

@@ -41,6 +41,14 @@ describe("LocaleInput", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
+  it("lists every language on focus, to scroll through without typing", () => {
+    render(<Harness />);
+    fireEvent.focus(box());
+    expect(screen.getAllByRole("option").length).toBeGreaterThan(150);
+    expect(optionFor("da")).toBeTruthy();
+    expect(optionFor("ur")).toBeTruthy();
+  });
+
   it("shows popular languages on focus", () => {
     render(<Harness />);
     fireEvent.focus(box());

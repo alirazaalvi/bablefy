@@ -203,6 +203,19 @@ export async function translateItems(
   }
   if (!base.apiKey) throw new Error("AI translation is not configured for this environment.");
 
+  // Names the project gave its languages; they tell a chat model what a code alone may not.
+  const names = new Map<string, string>();
+  try {
+    const r = await admin
+      .from("project_locales")
+      .select("locale, name")
+      .eq("project_id", req.projectId);
+    for (const row of (r.data ?? []) as { locale: string; name: string | null }[])
+      if (row.name) names.set(row.locale, row.name);
+  } catch {
+    // Names are optional; the code is enough to translate.
+  }
+
   // Per-language routing: some languages can go to a different configured provider (for example DeepL).
   const routes = new Map<string, ProviderId>();
   try {
@@ -453,6 +466,7 @@ export async function translateItems(
         model: modelFor(w.creds),
         sourceLocale: project.source_locale,
         targetLocale: item.locale,
+        ...(names.has(item.locale) ? { targetName: names.get(item.locale) } : {}),
         text: key.source_text,
         glossaryBlock: glossaryPromptBlock(terms),
         context: key.context,

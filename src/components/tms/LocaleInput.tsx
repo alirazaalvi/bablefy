@@ -68,6 +68,11 @@ export function LocaleInput({
   };
 
   const shown = open && options.length > 0;
+  // The list is long, so keep the highlighted language in view while moving with the keyboard.
+  useEffect(() => {
+    if (shown)
+      document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [active, shown, listId]);
   // While the list is open, the first Escape closes only the list. A dialog around the field listens for Escape on the
   // document before React sees the key, so this listener sits on the window, earlier still, and stops the event there.
   useEffect(() => {
@@ -124,7 +129,7 @@ export function LocaleInput({
           role="listbox"
           // Floating, not in the flow: closing it (on blur) must not move the buttons below the field, or a click on one
           // would land on the wrong spot. Escape or clicking away dismisses it.
-          className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full min-w-56 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+          className="absolute left-0 top-full z-50 mt-1 max-h-60 w-full min-w-56 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
         >
           {options.map((o, i) => (
             <li
