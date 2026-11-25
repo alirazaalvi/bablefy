@@ -178,6 +178,28 @@ export function createTokenClient(post: Post, now: () => number = () => Date.now
       );
       return r.status === 200 ? null : failure(r);
     },
+    /** The personal data the product holds about the signed-in user, or the reason it could not be fetched. */
+    async exportAccount(): Promise<{ data: Record<string, unknown> } | { error: AuthFailure }> {
+      const r = await post(
+        "/api/auth/account/export",
+        {},
+        (await getSession())?.accessToken ?? null,
+      );
+      return r.status === 200 ? { data: r.body } : { error: failure(r) };
+    },
+    /** Deletes the signed-in user's account after re-checking the password; signs out on success. */
+    async deleteAccount(password: string): Promise<AuthFailure | null> {
+      const r = await post(
+        "/api/auth/account/delete",
+        { password },
+        (await getSession())?.accessToken ?? null,
+      );
+      if (r.status !== 200) return failure(r);
+      session = null;
+      restored = true;
+      emit("SIGNED_OUT");
+      return null;
+    },
     /** Asks for a new verification email for the signed-in user. */
     async resendVerification(): Promise<AuthFailure | null> {
       const r = await post(

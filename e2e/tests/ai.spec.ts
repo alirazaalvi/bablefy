@@ -642,3 +642,48 @@ test.describe("connecting your own AI account", () => {
     await expect(section.getByLabel("API key")).toBeVisible();
   });
 });
+
+test.describe("bulk AI translation", () => {
+  test("translates every untranslated string in the current view with the project's context, leaving existing text alone", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Bulk Co");
+    await createProject(page, "bulk-app", "es");
+    for (const [k, v] of [
+      ["bulk.one", "One"],
+      ["bulk.two", "Two"],
+      ["bulk.three", "Three"],
+    ] as const)
+      await addKey(page, k, v);
+    await page.goto("/strings");
+    await translate(page, "bulk.one", "Uno (a person wrote this)");
+
+    await page.getByRole("button", { name: "Bulk AI Translate" }).click();
+    const dialog = page.getByRole("dialog", { name: "Translate with AI" });
+    await expect(dialog).toContainText("2 untranslated strings match the current filters");
+    await dialog.getByLabel("Context for the AI (optional)").fill("Checkout screen. Formal tone.");
+    await dialog.getByRole("button", { name: "Translate 2" }).click();
+    await expect(page.getByText("AI translated 2 strings")).toBeVisible();
+
+    await expect(
+      row(page, "bulk.two").getByRole("button", { name: "es: AI Translated" }),
+    ).toBeVisible();
+    await expect(
+      row(page, "bulk.three").getByRole("button", { name: "es: AI Translated" }),
+    ).toBeVisible();
+    // What a person wrote is never replaced.
+    const editor = await openEditor(page, "bulk.one");
+    await expect(editor.getByRole("textbox", { name: "Translation (es)" })).toHaveValue(
+      "Uno (a person wrote this)",
+    );
+    await editor.getByRole("button", { name: "Close editor" }).click();
+    const two = await openEditor(page, "bulk.two");
+    await expect(two.getByRole("textbox", { name: "Translation (es)" })).toHaveValue("ES(Two)");
+    // The run is one undoable unit.
+    await page.goto("/projects");
+    await page.getByRole("link", { name: /bulk-app/ }).click();
+    const runs = page.getByRole("region", { name: "Recent AI runs" });
+    await expect(runs).toContainText("Bulk translation");
+    await expect(runs).toContainText("2 translated");
+  });
+});

@@ -263,8 +263,17 @@ export async function handleRest(
       if (orgId && orgId !== actor.principal.orgId)
         throw new ApiAuthError(403, "This API key belongs to a different organization");
       orgId = actor.principal.orgId;
-    } else if (orgId && !z.string().uuid().safeParse(orgId).success) {
-      throw new HttpError(400, "Invalid organization id");
+    } else if (orgId) {
+      if (!z.string().uuid().safeParse(orgId).success)
+        throw new HttpError(400, "Invalid organization id");
+      // Row-level security would show a non-member nothing, but "empty" is not "not yours": say so.
+      const member = await actor.db
+        .from("organization_members")
+        .select("user_id")
+        .eq("org_id", orgId)
+        .eq("user_id", actor.userId)
+        .maybeSingle();
+      if (!member.data) throw new HttpError(404, "Organization not found");
     }
 
     if (deps.limiter) {
@@ -298,6 +307,12 @@ export async function handleRest(
     return json(200, out ?? null);
   } catch (e) {
     if (e instanceof ApiAuthError) return json(e.status, { error: e.message });
+    // A route that validates with .parse() and gets bad input is the caller's mistake, not a server fault.
+    if (e instanceof z.ZodError)
+      return json(400, {
+        error: "Invalid request",
+        details: e.issues.map((i) => `${i.path.join(".") || "value"}: ${i.message}`),
+      });
     if (e instanceof HttpError)
       return json(
         e.status,

@@ -74,6 +74,29 @@ type MfaApi = {
 };
 export const mfaApi = () => supabase.auth as unknown as MfaApi;
 
+type AccountApi = {
+  exportAccount(): Promise<{
+    data: Record<string, unknown> | null;
+    error: { message: string } | null;
+  }>;
+  deleteAccount(password: string): Promise<{ error: { message: string } | null }>;
+};
+const accountApi = () => supabase.auth as unknown as AccountApi;
+
+/** Everything personal the product holds about the signed-in user, as a JSON document. */
+export async function exportMyData(): Promise<{ ok: true; json: string } | Fail> {
+  const { data, error } = await accountApi().exportAccount();
+  return error || !data
+    ? { ok: false, message: error?.message ?? "Could not fetch your data." }
+    : { ok: true, json: JSON.stringify(data, null, 2) };
+}
+
+/** Deletes the signed-in user's account after confirming the password. The session ends on success. */
+export async function deleteMyAccount(password: string): Promise<Ok | Fail> {
+  const { error } = await accountApi().deleteAccount(password);
+  return error ? { ok: false, message: error.message } : { ok: true };
+}
+
 /** Completes a sign-in that asked for a second factor. */
 export async function completeMfaSignIn(mfaToken: string, code: string): Promise<Ok | Fail> {
   const { error } = await mfaApi().signInWithMfa(mfaToken, code);

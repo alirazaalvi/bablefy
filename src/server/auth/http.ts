@@ -62,6 +62,8 @@ const LIMITS: Record<string, [number, number]> = {
   "mfa/setup": [20, 3600],
   "mfa/enable": [30, 3600],
   "mfa/disable": [20, 3600],
+  "account/export": [10, 3600],
+  "account/delete": [5, 3600],
 };
 
 /**
@@ -196,6 +198,13 @@ export async function handleAuth(
           newPassword: String(body["newPassword"] ?? ""),
         });
         return json(200, { ok: true });
+      case "account/export":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        return json(200, await deps.service.exportAccount(who.sub));
+      case "account/delete":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        await deps.service.deleteAccount(who.sub, { password: String(body["password"] ?? "") });
+        return json(200, { ok: true }, { "set-cookie": cookie(request, "", 0) });
       case "reset":
         await deps.service.requestReset(String(body["email"] ?? ""), new URL(request.url).origin);
         return json(200, { ok: true });

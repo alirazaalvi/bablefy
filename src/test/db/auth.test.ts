@@ -120,6 +120,43 @@ describe.skipIf(!hasDb)("authentication", () => {
     expect((await rejects(service().refresh(c.refreshToken)))?.status).toBe(401);
   });
 
+  it("exports a person's data, and deletes their account only after the password is confirmed again", async () => {
+    const e = email();
+    const a = await service().signUp({ email: e, password: "password123" });
+    await db.org(a.user.id, "Leaving Co");
+    const exported = await service().exportAccount(a.user.id);
+    expect(JSON.stringify(exported)).toContain(e);
+    expect(JSON.stringify(exported)).not.toMatch(/password_hash|refresh/i);
+    expect(
+      (await rejects(service().deleteAccount(a.user.id, { password: "wrong-wrong" })))?.code,
+    ).toBe("invalid_credentials");
+    expect(await db.admin.q("select 1 from auth.users where id = $1", [a.user.id])).toHaveLength(1);
+    await service().deleteAccount(a.user.id, { password: "password123" });
+    expect(await db.admin.q("select 1 from auth.users where id = $1", [a.user.id])).toEqual([]);
+    expect((await rejects(service().signIn({ email: e, password: "password123" })))?.code).toBe(
+      "invalid_credentials",
+    );
+    expect((await rejects(service().refresh(a.refreshToken)))?.status).toBe(401);
+  });
+
+  it("tells a person who is a shared organization's only owner to hand it over first (409)", async () => {
+    const e = email();
+    const a = await service().signUp({ email: e, password: "password123" });
+    const org = await db.org(a.user.id, "Shared Leaving Co");
+    const other = await service().signUp({ email: email(), password: "password123" });
+    await db.member(org, other.user.id, "translator");
+    const err = (await rejects(
+      service().deleteAccount(a.user.id, { password: "password123" }),
+    )) as {
+      code: string;
+      status: number;
+      message: string;
+    };
+    expect(err).toMatchObject({ code: "account_blocked", status: 409 });
+    expect(err.message).toContain("Shared Leaving Co");
+    expect(await db.admin.q("select 1 from auth.users where id = $1", [a.user.id])).toHaveLength(1);
+  });
+
   it("changes the password after checking the current one and keeps only the current session", async () => {
     const e = email();
     const a = await service().signUp({ email: e, password: "password123" });

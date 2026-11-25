@@ -3,10 +3,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDbClient } from "@/lib/db/client";
 import { getDatabase } from "@/server/db/instance";
+import { withErrorReport } from "@/server/db/report";
 import type { Database } from "./types";
 
 export function createServiceClient() {
-  return createDbClient((req) => getDatabase().execute({ role: "service_role" }, req));
+  return createDbClient(
+    withErrorReport((req) => getDatabase().execute({ role: "service_role" }, req)),
+  );
 }
 
 let admin: ReturnType<typeof createServiceClient> | undefined;

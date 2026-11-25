@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenant } from "@/lib/tenant";
-import { updateDisplayName } from "@/lib/auth/flows";
+import { deleteMyAccount, exportMyData, updateDisplayName } from "@/lib/auth/flows";
+import { downloadText } from "@/lib/glossary/api";
 
 /** Lets a user view their email and edit their display name (AUTH-6). */
 export function ProfileDialog({
@@ -41,6 +42,10 @@ export function ProfileDialog({
   });
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [deleteProblem, setDeleteProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (data?.display_name != null) setName(data.display_name);
   }, [data]);
@@ -58,8 +63,43 @@ export function ProfileDialog({
     onOpenChange(false);
   }
 
+  async function download() {
+    setBusy(true);
+    const r = await exportMyData();
+    setBusy(false);
+    if (!r.ok) {
+      toast.error(r.message);
+      return;
+    }
+    downloadText("bablefy-my-data.json", r.json, "application/json");
+    toast.success("Your data was downloaded");
+  }
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await deleteMyAccount(password);
+    setBusy(false);
+    if (!r.ok) {
+      setDeleteProblem(r.message);
+      return;
+    }
+    toast.success("Your account was deleted");
+    onOpenChange(false);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setDeleting(false);
+          setPassword("");
+          setDeleteProblem(null);
+        }
+        onOpenChange(o);
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Your profile</DialogTitle>
@@ -79,6 +119,58 @@ export function ProfileDialog({
             <Button type="submit">Save</Button>
           </DialogFooter>
         </form>
+        <section aria-label="Your data" className="space-y-3 border-t border-border pt-4">
+          <h3 className="text-sm font-medium">Your data</h3>
+          <p className="text-xs text-muted-foreground">
+            Download everything Bablefy holds about you as a JSON file, or delete your account.
+          </p>
+          <Button type="button" variant="outline" disabled={busy} onClick={download}>
+            Download my data
+          </Button>
+          {!deleting ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="ml-2 text-danger"
+              onClick={() => setDeleting(true)}
+            >
+              Delete my account…
+            </Button>
+          ) : (
+            <form
+              onSubmit={remove}
+              noValidate
+              className="space-y-2 rounded border border-border p-3"
+            >
+              <p className="text-xs">
+                This permanently deletes your account, and any organization you are the only member
+                of. Organizations that have other members stay; if you are their only owner, make
+                someone else an owner first. This cannot be undone.
+              </p>
+              <Label htmlFor="delete-password">Confirm your password</Label>
+              <Input
+                id="delete-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              {deleteProblem && (
+                <p role="alert" className="text-xs text-danger">
+                  {deleteProblem}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Button type="submit" variant="destructive" disabled={busy || !password}>
+                  Delete my account permanently
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setDeleting(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
       </DialogContent>
     </Dialog>
   );

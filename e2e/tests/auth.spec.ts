@@ -1,11 +1,14 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import {
+  createProject,
   hydrated,
   linkIn,
   PASSWORD,
   signIn,
   signUp,
   signUpWithOrg,
+  sql,
   uniqueEmail,
   verifyEmailFromMailbox,
   waitForMail,
@@ -183,5 +186,79 @@ test.describe("email verification", () => {
     await page.getByRole("button", { name: "Resend email" }).click();
     await expect(page.getByText(/Wait \d+ seconds/)).toBeVisible();
     void request;
+  });
+});
+
+test.describe("your data", () => {
+  test("downloads everything held about you, then deletes the account after confirming the password", async ({
+    page,
+  }) => {
+    const email = uniqueEmail("leaver");
+    await signUpWithOrg(page, email, "Leaving Co");
+    await createProject(page, "leaving-app", "es");
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Profile" }).click();
+    const dialog = page.getByRole("dialog", { name: "Your profile" });
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      dialog.getByRole("button", { name: "Download my data" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("bablefy-my-data.json");
+    const data = JSON.parse(readFileSync((await download.path())!, "utf8"));
+    expect(data.account.email).toBe(email);
+    expect(data.memberships).toEqual([
+      expect.objectContaining({ organization: "Leaving Co", role: "owner" }),
+    ]);
+    expect(JSON.stringify(data)).not.toMatch(/password|hash/i);
+
+    await dialog.getByRole("button", { name: "Delete my account…" }).click();
+    const delete_ = dialog.getByRole("button", { name: "Delete my account permanently" });
+    await expect(delete_).toBeDisabled();
+    await dialog.getByLabel("Confirm your password").fill("not-the-password-1");
+    await delete_.click();
+    await expect(dialog.getByRole("alert")).toContainText("Password is incorrect");
+    await expect(page.getByRole("dialog", { name: "Your profile" })).toBeVisible();
+
+    await dialog.getByLabel("Confirm your password").fill(PASSWORD);
+    await delete_.click();
+    await expect(page).toHaveURL(/\/auth/);
+    expect(await sql("select 1 from auth.users where lower(email) = lower($1)", [email])).toEqual(
+      [],
+    );
+    expect(await sql("select 1 from public.organizations where name = 'Leaving Co'")).toEqual([]);
+    // The account is really gone: the same credentials no longer work.
+    await signIn(page, email);
+    await expect(page.getByText("Invalid email or password")).toBeVisible();
+  });
+
+  test("an owner of an organization with other members must hand it over before leaving", async ({
+    page,
+    request,
+  }) => {
+    const email = uniqueEmail("owner");
+    await signUpWithOrg(page, email, "Hand Over Co");
+    const colleague = uniqueEmail("colleague");
+    const res = await request.post("/api/auth/signup", {
+      headers: { "x-lokalize-client": "1" },
+      data: { email: colleague, password: PASSWORD },
+    });
+    expect(res.status()).toBe(201);
+    await sql(
+      `insert into public.organization_members(org_id, user_id, role)
+       select o.id, u.id, 'translator' from public.organizations o, auth.users u
+       where o.name = 'Hand Over Co' and lower(u.email) = lower($1)`,
+      [colleague],
+    );
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Profile" }).click();
+    const dialog = page.getByRole("dialog", { name: "Your profile" });
+    await dialog.getByRole("button", { name: "Delete my account…" }).click();
+    await dialog.getByLabel("Confirm your password").fill(PASSWORD);
+    await dialog.getByRole("button", { name: "Delete my account permanently" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("only owner of Hand Over Co");
+    expect(
+      await sql("select 1 from auth.users where lower(email) = lower($1)", [email]),
+    ).toHaveLength(1);
   });
 });

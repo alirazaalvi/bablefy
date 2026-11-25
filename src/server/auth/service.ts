@@ -428,6 +428,34 @@ export function createAuthService(deps: AuthDeps) {
       ]);
     },
 
+    /** Everything personal the product holds about the person, as one JSON document (no secrets). */
+    async exportAccount(userId: string): Promise<Record<string, unknown>> {
+      const row = await one("select public.account_export($1) as d", [userId]);
+      return (row?.["d"] ?? {}) as Record<string, unknown>;
+    },
+
+    /**
+     * Deletes the account after the password is confirmed again. Refused (409) while the person is the only owner of an
+     * organization that has other members, so nobody is left locked out of theirs.
+     */
+    async deleteAccount(userId: string, input: { password: string }): Promise<void> {
+      const info = await userInfo(userId);
+      const cred = await one("select * from auth.find_credentials($1)", [info.email]);
+      if (
+        !cred ||
+        !(await verifyPassword(String(input.password ?? ""), String(cred["password_hash"])))
+      )
+        throw new AuthError(400, "invalid_credentials", "Password is incorrect.");
+      try {
+        await deps.sql("select public.account_delete($1)", [userId]);
+      } catch (e) {
+        const err = e as { code?: string; message?: string };
+        if (err.code === "22023")
+          throw new AuthError(409, "account_blocked", err.message ?? "Cannot delete");
+        throw e;
+      }
+    },
+
     /** Always resolves; the caller shows the same message whether or not the account exists. */
     async requestReset(emailInput: string, origin: string): Promise<void> {
       const email = String(emailInput ?? "")

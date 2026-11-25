@@ -112,6 +112,14 @@ export function createAuthApi(tokens: TokenClient): AuthApi {
       const f = await tokens.changePassword(current, next);
       return f ? { error: asError(f) } : { error: null };
     },
+    async exportAccount() {
+      const r = await tokens.exportAccount();
+      return "error" in r ? { data: null, error: asError(r.error) } : { data: r.data, error: null };
+    },
+    async deleteAccount(password: string) {
+      const f = await tokens.deleteAccount(password);
+      return f ? { error: asError(f) } : { error: null };
+    },
     // Email confirmation is not used: accounts are active as soon as they are created.
     /** Sends another verification email to the signed-in user. */
     async resend() {

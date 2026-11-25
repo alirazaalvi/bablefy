@@ -31,6 +31,19 @@ function fakeDb(
       return Promise.resolve(h ? settle(h(args)) : { data: null, error: null });
     },
     from: (table: string) => {
+      // The caller is a member of the organization unless a test says otherwise; this check is not what tests look at.
+      if (table === "organization_members" && !opts.tables?.["organization_members"]) {
+        const m: Record<string, unknown> = new Proxy(
+          {},
+          {
+            get: (_t, prop: string) =>
+              prop === "maybeSingle"
+                ? () => Promise.resolve({ data: { user_id: USER }, error: null })
+                : () => m,
+          },
+        );
+        return m;
+      }
       const q = { table, ops: [] as [string, unknown[]][] };
       queries.push(q);
       const result = () => settle(opts.tables?.[table] ?? []);
@@ -152,6 +165,30 @@ describe("authentication", () => {
 });
 
 describe("user calls run as the caller", () => {
+  it("treats a caller who is not a member of the organization as not finding it", async () => {
+    const { db, queries } = fakeDb({ tables: { organization_members: [] } });
+    const res = await call(req("GET", `/orgs/${ORG}/projects`), deps({ userDb: db }));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Organization not found" });
+    expect(queries.map((q) => q.table)).toEqual(["organization_members"]);
+  });
+
+  it("turns validation errors thrown by a route into a 400, not a 500", async () => {
+    const { db } = fakeDb({
+      tables: {
+        projects: [
+          { id: PROJECT, org_id: ORG, name: "p", source_locale: "en-US", archived_at: null },
+        ],
+      },
+    });
+    const res = await call(
+      req("GET", `/orgs/${ORG}/projects/${PROJECT}/environments/diff`),
+      deps({ userDb: db, adminDb: db }),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("Invalid request");
+  });
+
   it("lists organizations through the user client", async () => {
     const { db, queries } = fakeDb({ tables: { organizations: [{ id: ORG, name: "Acme" }] } });
     const res = await call(req("GET", "/orgs"), deps({ userDb: db }));
