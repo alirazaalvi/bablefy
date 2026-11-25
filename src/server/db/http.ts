@@ -109,5 +109,6 @@ export async function handleDb(request: Request, deps: DbHttpDeps): Promise<Resp
     };
     return json(401, r);
   }
-  return json(200, await deps.database.execute(who, parsed as DbRequest));
+  const result = await deps.database.execute(who, parsed as DbRequest);
+  return json(result.error?.code === "PGRST301" ? 401 : 200, result);
 }

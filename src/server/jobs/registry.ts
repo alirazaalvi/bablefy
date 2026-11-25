@@ -103,6 +103,7 @@ jobHandlers["workflow_run"] = async () => {
         },
       },
       runId,
+      job.org_id,
     );
     return { result: { run_id: runId } };
   };

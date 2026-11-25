@@ -5,6 +5,8 @@ export interface Identity {
   role: Role;
   sub?: string | undefined;
   email?: string | undefined;
+  /** The sign-in session behind an access token; when set, it must still be active. */
+  sid?: string | undefined;
 }
 
 export interface Statement {

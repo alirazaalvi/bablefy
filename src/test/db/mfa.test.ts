@@ -43,7 +43,7 @@ describe.skipIf(!hasDb)("two-factor authentication", () => {
   async function enrolled() {
     const e = email();
     const t = await service().signUp({ email: e, password: "password123" });
-    const { secret } = await service().mfaSetup(t.user.id);
+    const { secret } = await service().mfaSetup(t.user.id, "password123");
     const { recoveryCodes } = await service().mfaEnable(t.user.id, await code(secret));
     return { e, id: t.user.id, secret, recoveryCodes };
   }
@@ -52,7 +52,7 @@ describe.skipIf(!hasDb)("two-factor authentication", () => {
     const e = email();
     const t = await service().signUp({ email: e, password: "password123" });
     expect(t.user.mfa_enabled).toBe(false);
-    const { secret, uri } = await service().mfaSetup(t.user.id);
+    const { secret, uri } = await service().mfaSetup(t.user.id, "password123");
     expect(uri).toContain(`secret=${secret}`);
     const [row] = await db.admin.q<{ secret_ciphertext: string }>(
       "select secret_ciphertext from auth.mfa",
@@ -66,7 +66,9 @@ describe.skipIf(!hasDb)("two-factor authentication", () => {
     expect(r.recoveryCodes).toHaveLength(10);
     expect(await service().mfaStatus(t.user.id)).toEqual({ enabled: true, recoveryLeft: 10 });
     expect((await service().me(t.user.id)).mfa_enabled).toBe(true);
-    expect((await rejects(service().mfaSetup(t.user.id)))?.code).toBe("mfa_already_enabled");
+    expect((await rejects(service().mfaSetup(t.user.id, "password123")))?.code).toBe(
+      "mfa_already_enabled",
+    );
     const hashes = await db.admin.q<{ code_hash: string }>(
       "select code_hash from auth.mfa_recovery_codes",
     );

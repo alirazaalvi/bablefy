@@ -171,3 +171,30 @@ describe("registry", () => {
     expect(() => parseOrThrow("json", '{"a": 1}')).toThrow(/must be a string/);
   });
 });
+
+describe("CSV opened in a spreadsheet", () => {
+  const opts = { locale: "es", sourceLocale: "en-US" };
+  const entries = [
+    { key: "a", value: '=HYPERLINK("http://evil.test","x")' },
+    { key: "b", value: "-5" },
+    { key: "c", value: "@home" },
+    { key: "d", value: "'=already quoted" },
+    { key: "e", value: "plain" },
+  ];
+
+  it("starts no cell like a formula in a download meant for people", () => {
+    const text = getAdapter("csv").serialize(entries, { ...opts, spreadsheetSafe: true });
+    for (const line of text.trim().split("\n").slice(1))
+      expect(line.replace(/^[^,]*,"?/, "")).not.toMatch(/^[=+\-@]/);
+  });
+
+  it("keeps values exactly for programs, and either file imports unchanged", () => {
+    const machine = getAdapter("csv").serialize(entries, opts);
+    expect(machine).toContain("b,-5");
+    for (const text of [
+      machine,
+      getAdapter("csv").serialize(entries, { ...opts, spreadsheetSafe: true }),
+    ])
+      expect(getAdapter("csv").parse(text).entries).toEqual(entries);
+  });
+});

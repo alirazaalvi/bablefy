@@ -112,7 +112,10 @@ export async function handleAuth(
       if (!d.allowed) return tooMany(d.retryAfter);
     }
     const refreshToken = readCookie(request, REFRESH_COOKIE);
-    const who = await identityFromRequest(request, deps.secret);
+    const claimed = await identityFromRequest(request, deps.secret);
+    // A signed token outlives its session by up to 15 minutes; ask whether the session still stands.
+    const who =
+      claimed && (await deps.service.sessionActive(claimed.sub, claimed.sid)) ? claimed : null;
     const setSession = (t: Tokens, status = 200) =>
       json(status, sessionBody(t), {
         "set-cookie": cookie(request, t.refreshToken, COOKIE_MAX_AGE),
@@ -159,7 +162,7 @@ export async function handleAuth(
         return json(200, await deps.service.mfaStatus(who.sub));
       case "mfa/setup":
         if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
-        return json(200, await deps.service.mfaSetup(who.sub));
+        return json(200, await deps.service.mfaSetup(who.sub, String(body["password"] ?? "")));
       case "mfa/enable":
         if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
         return json(200, await deps.service.mfaEnable(who.sub, String(body["code"] ?? "")));

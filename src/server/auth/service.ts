@@ -331,10 +331,16 @@ export function createAuthService(deps: AuthDeps) {
       return { enabled: !!s?.["enabled"], recoveryLeft: Number(s?.["recovery_left"] ?? 0) };
     },
 
-    /** Creates a pending secret. Nothing is enforced until the user proves they can generate a code. */
-    async mfaSetup(userId: string): Promise<{ secret: string; uri: string }> {
+    /**
+     * Creates a pending secret. Nothing is enforced until the user proves they can generate a code. The password is
+     * asked again so that a stolen access token cannot enrol someone else's authenticator.
+     */
+    async mfaSetup(userId: string, password: string): Promise<{ secret: string; uri: string }> {
       const { encrypt } = needCrypto();
       const info = await userInfo(userId);
+      const cred = await one("select * from auth.find_credentials($1)", [info.email]);
+      if (!cred || !(await verifyPassword(String(password ?? ""), String(cred["password_hash"]))))
+        throw new AuthError(400, "invalid_credentials", "Password is incorrect.");
       const secret = newSecret();
       try {
         await deps.sql("select auth.mfa_begin($1, $2)", [userId, await encrypt(secret)]);
@@ -417,6 +423,12 @@ export function createAuthService(deps: AuthDeps) {
         await deps.sql("select auth.revoke_token($1)", [await hashToken(input.refreshToken)]);
       if (input.everywhere && input.userId)
         await deps.sql("select auth.revoke_all($1, null)", [input.userId]);
+    },
+
+    /** False once the session behind an access token was signed out, revoked or deleted. */
+    async sessionActive(userId: string, sessionId: string): Promise<boolean> {
+      const row = await one("select auth.session_active($1, $2) as ok", [sessionId, userId]);
+      return !!row?.["ok"];
     },
 
     me: userInfo,

@@ -1,4 +1,6 @@
 // Implements AIW-7: signed inbound webhooks, repository push events and scheduled runs start workflow runs.
+import { BodyTooLarge, readLimitedText } from "@/server/http/body";
+import { clientIp, tooMany, type Limiter } from "@/server/ratelimit";
 import { verifySignature } from "@/server/webhooks/delivery";
 
 type Resp<T = unknown> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
@@ -17,6 +19,25 @@ export interface TriggerDeps {
   admin: TriggerAdmin;
   decrypt: (c: string) => Promise<string>;
   now?: () => number;
+  /** Per-address budget and one-time use of signatures; omitted in local development. */
+  limiter?: Limiter | undefined;
+}
+
+const MAX_HOOK_BODY = 5 * 1024 * 1024;
+
+/** The body of an inbound hook, or the response that refuses it. Generous: providers share their addresses. */
+async function hookBody(request: Request, deps: TriggerDeps): Promise<string | Response> {
+  if (deps.limiter) {
+    const d = await deps.limiter.check(`hook:${clientIp(request)}`, 600, 60);
+    if (!d.allowed) return tooMany(d.retryAfter);
+  }
+  try {
+    return await readLimitedText(request, MAX_HOOK_BODY);
+  } catch (e) {
+    if (e instanceof BodyTooLarge)
+      return Response.json({ error: "Request body is too large" }, { status: 413 });
+    throw e;
+  }
 }
 
 interface Trigger {
@@ -86,7 +107,8 @@ export async function handleWorkflowWebhook(
   const t = data as Trigger | null;
   if (!t || !t.enabled || t.kind !== "webhook" || !t.secret_ciphertext)
     return Response.json({ error: "Not found" }, { status: 404 });
-  const body = await request.text();
+  const body = await hookBody(request, deps);
+  if (body instanceof Response) return body;
   const secret = await deps.decrypt(t.secret_ciphertext);
   if (
     !(await verifySignature(
@@ -98,12 +120,21 @@ export async function handleWorkflowWebhook(
     ))
   )
     return Response.json({ error: "Invalid signature" }, { status: 401 });
+  // A signature is valid for five minutes; it starts a run only the first time it is seen.
+  const once = await deps.limiter?.check(
+    `hook-once:${t.id}:${request.headers.get("x-lokalize-signature")}`,
+    1,
+    600,
+  );
+  if (once && !once.allowed)
+    return Response.json({ error: "This request was already received" }, { status: 409 });
   return start(deps, t, "webhook");
 }
 
 /** GitHub (`X-Hub-Signature-256`) and GitLab (`X-Gitlab-Token`) push events for the connected repository and branch. */
 export async function handleRepoPush(request: Request, deps: TriggerDeps): Promise<Response> {
-  const body = await request.text();
+  const body = await hookBody(request, deps);
+  if (body instanceof Response) return body;
   let payload: Record<string, unknown>;
   try {
     payload = JSON.parse(body);

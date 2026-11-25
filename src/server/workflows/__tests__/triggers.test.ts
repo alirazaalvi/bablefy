@@ -306,3 +306,53 @@ describe("schedules", () => {
     expect(await runDueSchedules(deps())).toEqual({ started: 0, skipped: 1 });
   });
 });
+
+describe("inbound hook limits", () => {
+  const limiter = () => {
+    const seen = new Map<string, number>();
+    return {
+      check: async (bucket: string, limit: number) => {
+        const n = (seen.get(bucket) ?? 0) + 1;
+        seen.set(bucket, n);
+        return { allowed: n <= limit, remaining: Math.max(0, limit - n), retryAfter: 60 };
+      },
+    };
+  };
+
+  it("accepts a signed workflow webhook once", async () => {
+    const d = { ...deps(), limiter: limiter() };
+    const send = async () =>
+      (await handleWorkflowWebhook(await webhookRequest('{"n":1}'), "tr1", d)).status;
+    expect(await send()).toBe(202);
+    expect(await send()).toBe(409);
+    expect(starts()).toHaveLength(1);
+  });
+
+  it("refuses an oversized body before doing any work", async () => {
+    const huge = "x".repeat(5 * 1024 * 1024 + 1);
+    expect((await handleWorkflowWebhook(await webhookRequest(huge), "tr1", deps())).status).toBe(
+      413,
+    );
+    expect(
+      (
+        await handleRepoPush(
+          new Request("https://x", {
+            method: "POST",
+            body: huge,
+            headers: { "x-github-event": "push" },
+          }),
+          deps(),
+        )
+      ).status,
+    ).toBe(413);
+    expect(starts()).toEqual([]);
+  });
+
+  it("limits how often one address may call", async () => {
+    const d = {
+      ...deps(),
+      limiter: { check: async () => ({ allowed: false, remaining: 0, retryAfter: 30 }) },
+    };
+    expect((await handleWorkflowWebhook(await webhookRequest("{}"), "tr1", d)).status).toBe(429);
+  });
+});

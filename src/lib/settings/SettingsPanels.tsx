@@ -1427,15 +1427,18 @@ export function TwoFactorSection() {
   const [code, setCode] = useState("");
   const [codes, setCodes] = useState<string[] | null>(null);
   const [disabling, setDisabling] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const failed = (r: unknown): r is { message: string } =>
     !!r && typeof r === "object" && "message" in r;
   const start = useMutation({
-    mutationFn: () => mfaApi().mfaSetup(),
+    mutationFn: () => mfaApi().mfaSetup(password),
     onSuccess: (r) => {
       if (failed(r)) setProblem(r.message);
       else {
+        setConfirming(false);
+        setPassword("");
         setSetup(r);
         setProblem(null);
       }
@@ -1478,7 +1481,14 @@ export function TwoFactorSection() {
             Turn off
           </Button>
         ) : (
-          <Button variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setProblem(null);
+              setPassword("");
+              setConfirming(true);
+            }}
+          >
             Set up
           </Button>
         )
@@ -1494,11 +1504,59 @@ export function TwoFactorSection() {
       >
         <Pill className={on ? "text-success" : ""}>{on ? "Protected" : "Not set up"}</Pill>
       </Row>
-      {problem && !setup && !disabling && (
+      {problem && !setup && !disabling && !confirming && (
         <p role="alert" className="px-4 py-3 text-xs text-danger">
           {problem}
         </p>
       )}
+      <Dialog
+        open={confirming}
+        onOpenChange={(o) => {
+          if (!o) {
+            setConfirming(false);
+            setPassword("");
+            setProblem(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm your password</DialogTitle>
+            <DialogDescription>
+              Enter your password to set up two-factor authentication.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            noValidate
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              start.mutate();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-start-password">Password</Label>
+              <Input
+                id="mfa-start-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            {problem && (
+              <p role="alert" className="text-xs text-danger">
+                {problem}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="submit" disabled={start.isPending || !password}>
+                Continue
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={!!setup}
         onOpenChange={(o) => {

@@ -54,6 +54,13 @@ export async function requirePermission(
     throw new ForbiddenError(`You do not have permission to ${what}.`);
 }
 
+/** Free-text AI spends the organization's credits, so it is for people who work on strings, not for viewers. */
+export async function requireContributor(deps: AiDeps, orgId: string) {
+  for (const permission of ["translations.ai", "translations.edit", "translations.approve"])
+    if (await deps.can(orgId, permission)) return;
+  throw new ForbiddenError("You do not have permission to use AI translation.");
+}
+
 export async function requireMember(deps: AiDeps, orgId: string) {
   const { data } = await deps.admin
     .from("organization_members")

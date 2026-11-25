@@ -273,6 +273,8 @@ export async function handleRest(
         .eq("org_id", orgId)
         .eq("user_id", actor.userId)
         .maybeSingle();
+      // A signed-out session says so (401), rather than looking like a missing organization.
+      if (member.error?.code === "PGRST301") must(member);
       if (!member.data) throw new HttpError(404, "Organization not found");
     }
 

@@ -31,6 +31,8 @@ export interface SerializeOptions {
   sourceLocale: string;
   /** Source text per key; used by formats that carry both sides (XLIFF). */
   sourceByKey?: Record<string, string>;
+  /** CSV only: the file is a download for a person, so no cell may start like a formula. */
+  spreadsheetSafe?: boolean;
 }
 
 /** One adapter per project file format; round-tripping serialize(parse(x)) preserves keys and values (CNT-12). */

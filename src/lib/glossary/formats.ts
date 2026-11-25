@@ -1,5 +1,6 @@
 // Pure parsers/serializers for glossary (CSV, TBX) and translation memory (TMX) interchange (GLS-2, TM-3).
 // They run in the browser and under test; XML uses DOMParser.
+import { guardCell, unguardCell } from "@/lib/spreadsheet";
 
 export interface GlossaryRow {
   line: number;
@@ -81,10 +82,13 @@ export function parseCsv(input: string): { line: number; cells: string[] }[] {
   return out;
 }
 
-const csvCell = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+const csvCell = (raw: string) => {
+  const v = guardCell(raw, true);
+  return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+};
 
 export function parseGlossaryCsv(text: string): GlossaryParse {
-  const rows = parseCsv(text);
+  const rows = parseCsv(text).map((r) => ({ ...r, cells: r.cells.map(unguardCell) }));
   if (rows.length === 0) return { rows: [], errors: [{ row: 1, reason: "The file is empty" }] };
   const header = rows[0]!.cells.map((h) => h.trim());
   const col = (name: string) => header.findIndex((h) => h.toLowerCase() === name);

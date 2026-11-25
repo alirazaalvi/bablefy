@@ -68,7 +68,7 @@ export async function signInWithPassword(
 type MfaApi = {
   signInWithMfa(t: string, c: string): Promise<{ error: { message: string } | null }>;
   mfaStatus(): Promise<{ enabled: boolean; recoveryLeft: number }>;
-  mfaSetup(): Promise<{ secret: string; uri: string } | { message: string }>;
+  mfaSetup(password: string): Promise<{ secret: string; uri: string } | { message: string }>;
   mfaEnable(c: string): Promise<{ recoveryCodes: string[] } | { message: string }>;
   mfaDisable(p: string, c: string): Promise<{ message: string } | null>;
 };

@@ -58,7 +58,10 @@ export const exportFileFn = createServerFn({ method: "POST" })
     try {
       return {
         ok: true as const,
-        file: await exportProject(context.supabase as never, context.userId, data),
+        file: await exportProject(context.supabase as never, context.userId, {
+          ...data,
+          spreadsheetSafe: true,
+        }),
       };
     } catch (e) {
       if (e instanceof FileError) return { ok: false as const, message: e.message };

@@ -272,4 +272,19 @@ describe("executeRun", () => {
     supabaseMock.onTable("workflow_runs", () => null);
     await expect(executeRun(deps(), "nope")).rejects.toThrow("Run not found");
   });
+
+  it("refuses a run that belongs to another organization than the job asking for it", async () => {
+    supabaseMock.onTable("workflow_runs", () => ({
+      id: "r1",
+      org_id: "org1",
+      workflow_id: "wf1",
+      project_id: "p1",
+      status: "queued",
+      retry_of: null,
+      triggered_by: null,
+      created_at: "2026-01-01",
+    }));
+    await expect(executeRun(deps(), "r1", "another-org")).rejects.toThrow("Run not found");
+    expect(supabaseMock.rpcCalls.filter((c) => c.name === "advance_run_step")).toEqual([]);
+  });
 });

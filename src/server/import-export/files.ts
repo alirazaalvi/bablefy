@@ -112,6 +112,8 @@ export async function exportProject(
     includeAll?: boolean | undefined;
     /** Export the source strings pseudo-localized (accented, longer) instead of a translation, to test layouts. */
     pseudo?: boolean | undefined;
+    /** A download for a person (see SerializeOptions.spreadsheetSafe). */
+    spreadsheetSafe?: boolean | undefined;
   },
 ): Promise<ExportResult> {
   const { data: project } = await supabase
@@ -172,7 +174,12 @@ export async function exportProject(
     }
   }
   if (input.pseudo) for (const e of entries) e.value = pseudoLocalize(e.value);
-  const text = adapter.serialize(entries, { locale: input.locale, sourceLocale, sourceByKey });
+  const text = adapter.serialize(entries, {
+    locale: input.locale,
+    sourceLocale,
+    sourceByKey,
+    spreadsheetSafe: !!input.spreadsheetSafe,
+  });
   return {
     filename: `${String(project["name"])}.${input.locale}.${adapter.extension}`,
     mime: adapter.mime,

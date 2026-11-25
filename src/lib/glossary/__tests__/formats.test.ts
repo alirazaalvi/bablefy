@@ -144,3 +144,18 @@ describe("TMX", () => {
     ).toEqual([{ row: 1, reason: "Missing source segment" }]);
   });
 });
+
+describe("glossary CSV opened in a spreadsheet", () => {
+  it("never starts a cell like a formula and imports back unchanged", () => {
+    const text = serializeGlossaryCsv(
+      [{ term: "=1+1", pos: "", dnt: false, notes: "@cmd", translations: { es: "-menos" } }],
+      ["es"],
+    );
+    expect(text.split("\n")[1]).toBe("'=1+1,,false,'@cmd,'-menos");
+    expect(parseGlossaryCsv(text).rows[0]).toMatchObject({
+      term: "=1+1",
+      notes: "@cmd",
+      translations: { es: "-menos" },
+    });
+  });
+});

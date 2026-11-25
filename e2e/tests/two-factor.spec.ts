@@ -26,6 +26,9 @@ test.describe("two-factor authentication", () => {
     await signUpWithOrg(page, email, "Mfa Co");
     await page.goto("/settings");
     await page.getByRole("button", { name: "Set up" }).click();
+    const confirm = page.getByRole("dialog", { name: "Confirm your password" });
+    await confirm.getByLabel("Password").fill(PASSWORD);
+    await confirm.getByRole("button", { name: "Continue" }).click();
     const setup = page.getByRole("dialog", { name: "Set up two-factor authentication" });
     const secret = await setup.getByLabel("Setup key").inputValue();
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);

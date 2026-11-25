@@ -12,6 +12,7 @@ export const Route = createFileRoute("/api/public/hooks/repo-push")({
         return handleRepoPush(request, {
           admin: supabaseAdmin as never,
           decrypt: (c) => decryptSecret(c),
+          limiter: (await import("@/server/ratelimit/instance")).getLimiter(),
         });
       },
     },

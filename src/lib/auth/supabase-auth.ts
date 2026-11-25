@@ -91,7 +91,7 @@ export function createAuthApi(tokens: TokenClient): AuthApi {
         : { data: { user: asUser(r.session), session: asSession(r.session) }, error: null };
     },
     mfaStatus: () => tokens.mfaStatus(),
-    mfaSetup: () => tokens.mfaSetup(),
+    mfaSetup: (password: string) => tokens.mfaSetup(password),
     mfaEnable: (code: string) => tokens.mfaEnable(code),
     mfaDisable: (password: string, code: string) => tokens.mfaDisable(password, code),
     async signOut(opts?: { scope?: string }) {

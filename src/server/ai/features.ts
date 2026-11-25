@@ -5,7 +5,7 @@ import { defaultEnvironment } from "@/server/environments";
 import { z } from "zod";
 import {
   openLlm,
-  requireMember,
+  requireContributor,
   requirePermission,
   AiUnavailableError,
   type AiDeps,
@@ -901,7 +901,7 @@ export async function translateText(
   deps: AiDeps,
   req: { orgId: string; text: string; targetLocale: string; context?: string | undefined },
 ): Promise<string> {
-  await requireMember(deps, req.orgId);
+  await requireContributor(deps, req.orgId);
   const text = req.text.trim();
   if (!text) throw new Error("There is nothing to translate");
   if (text.length > 2000) throw new Error("That text is too long to translate here");
@@ -1273,7 +1273,7 @@ export async function translateDocument(
   deps: AiDeps,
   req: { orgId: string; text: string; targetLocale: string; format: "text" | "markdown" | "html" },
 ): Promise<{ text: string; chunks: number }> {
-  await requireMember(deps, req.orgId);
+  await requireContributor(deps, req.orgId);
   if (!req.text.trim()) throw new Error("There is nothing to translate");
   if (req.text.length > 20_000) throw new Error("Documents are limited to 20,000 characters here.");
   const chunks = chunkDocument(req.text);

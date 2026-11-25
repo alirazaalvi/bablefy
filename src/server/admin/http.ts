@@ -16,6 +16,8 @@ export interface AdminDeps {
 }
 
 const uuid = z.string().uuid();
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const json = (status: number, body: unknown) =>
   new Response(body === null ? null : JSON.stringify(body), {
     status,
@@ -210,7 +212,8 @@ const routes: Route[] = [
         to: org.owner_email,
         subject: t.subject,
         text,
-        html: `<p>${text.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`,
+        // The organization's name is its own text, so the whole message is escaped before it becomes markup.
+        html: `<p>${escapeHtml(text).replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`,
       });
       await fn(c, "public.admin_record_nudge($1::uuid, $2::uuid, $3, $4)", [
         c.actor,
@@ -390,11 +393,13 @@ export async function handleAdmin(
   deps: AdminDeps,
 ): Promise<Response> {
   try {
-    const who: (Identity & { sub: string; email: string }) | null = await identityFromRequest(
-      request,
-      deps.secret,
-    );
+    const who: (Identity & { sub: string; email: string; sid: string }) | null =
+      await identityFromRequest(request, deps.secret);
     if (!who) return json(401, { error: "Not signed in" });
+    const active = (
+      await deps.sql("select auth.session_active($1, $2) as data", [who.sid, who.sub])
+    )[0]?.["data"];
+    if (!active) return json(401, { error: "Not signed in" });
     const isAdmin = (
       await deps.sql("select public.admin_is_platform_admin($1::uuid) as data", [who.sub])
     )[0]?.["data"];

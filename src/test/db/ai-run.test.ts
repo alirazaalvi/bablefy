@@ -447,13 +447,31 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("translates text for members only, enforces report permission, and validates memory decisions", async () => {
+  it("translates text for those who work on strings, enforces report permission, and validates memory decisions", async () => {
     const s = await setup();
-    const out = await runAction(
-      s.deps(s.viewer, () => "  Hola  "),
-      { action: "translate_text", orgId: s.org, text: "Hello", targetLocale: "es" },
-    );
-    expect(out).toBe("Hola");
+    const ask = (who: string) =>
+      runAction(
+        s.deps(who, () => "  Hola  "),
+        { action: "translate_text", orgId: s.org, text: "Hello", targetLocale: "es" },
+      );
+    expect(await ask(s.translator)).toBe("Hola");
+    const reviewer = await db.user();
+    await db.member(s.org, reviewer, "reviewer");
+    expect(await ask(reviewer)).toBe("Hola");
+    // Viewers cannot spend the organization's AI credits.
+    await expect(ask(s.viewer)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      runAction(
+        s.deps(s.viewer, () => "x"),
+        {
+          action: "translate_document",
+          orgId: s.org,
+          text: "Hello",
+          targetLocale: "es",
+          format: "text",
+        },
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     const stranger = await db.user();
     await expect(
       runAction(
@@ -897,7 +915,7 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
       "\n\n",
     );
     const r = (await runAction(
-      s.deps(s.viewer, (_s, u) => `T:${u.length}`),
+      s.deps(s.translator, (_s, u) => `T:${u.length}`),
       {
         action: "translate_document",
         orgId: s.org,

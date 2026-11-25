@@ -1,3 +1,4 @@
+import { guardCell, unguardCell } from "@/lib/spreadsheet";
 import { EntryCollector, type FormatAdapter } from "./types";
 
 /** RFC 4180 rows with their starting line; handles quoted fields, doubled quotes, embedded newlines and CRLF. */
@@ -62,14 +63,17 @@ export const csv: FormatAdapter = {
         c.errors.push({ line: r.line, message: "Expected two columns: key,value" });
         return;
       }
-      c.add(r.cells[0]!, r.cells[1]!, r.line);
+      c.add(unguardCell(r.cells[0]!), unguardCell(r.cells[1]!), r.line);
     });
     return c.result();
   },
   serialize(entries, opts) {
     const body = [...entries]
       .sort((a, b) => a.key.localeCompare(b.key))
-      .map((e) => `${cell(e.key)},${cell(e.value)}`);
+      .map((e) => {
+        const safe = (v: string) => cell(guardCell(v, !!opts.spreadsheetSafe));
+        return `${safe(e.key)},${safe(e.value)}`;
+      });
     return `${["key," + cell(opts.locale), ...body].join("\n")}\n`;
   },
 };

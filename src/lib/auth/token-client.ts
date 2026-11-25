@@ -130,8 +130,12 @@ export function createTokenClient(post: Post, now: () => number = () => Date.now
         recoveryLeft: Number(r.body["recoveryLeft"] ?? 0),
       };
     },
-    async mfaSetup(): Promise<{ secret: string; uri: string } | AuthFailure> {
-      const r = await post("/api/auth/mfa/setup", {}, (await getSession())?.accessToken ?? null);
+    async mfaSetup(password: string): Promise<{ secret: string; uri: string } | AuthFailure> {
+      const r = await post(
+        "/api/auth/mfa/setup",
+        { password },
+        (await getSession())?.accessToken ?? null,
+      );
       return r.status === 200
         ? { secret: String(r.body["secret"]), uri: String(r.body["uri"]) }
         : failure(r);

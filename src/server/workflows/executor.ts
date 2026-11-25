@@ -263,6 +263,8 @@ const STEPS: Record<string, (ctx: Ctx) => Promise<StepCounts>> = {
 export async function executeRun(
   deps: ExecutorDeps,
   runId: string,
+  /** The organization of whoever asked (a job row); its run id comes from a payload anyone can write. */
+  orgId?: string,
 ): Promise<{ finished: boolean }> {
   const { admin } = deps;
   const run = must(
@@ -273,7 +275,7 @@ export async function executeRun(
       .maybeSingle(),
     "Loading run",
   ) as (Ctx["run"] & { status: string; retry_of: string | null }) | null;
-  if (!run) throw new Error("Run not found");
+  if (!run || (orgId !== undefined && run.org_id !== orgId)) throw new Error("Run not found");
   if (["succeeded", "failed", "canceled"].includes(run.status)) return { finished: true };
   const project = must(
     await admin

@@ -353,6 +353,16 @@ describe.skipIf(!hasDb)("platform administration", () => {
     const as = await db.as(owner.user.id);
     await as.q("select public.create_project($1, 'proj', '', 'json', 'en-US', array['es'])", [org]);
     expect((await get(a.accessToken, `/tenants/${org}`)).body.onboarding.project).toBe(true);
+
+    // An organization's name is its own text: it must not become markup in an email we send.
+    await db.admin.q("update public.organizations set name = $2 where id = $1", [
+      org,
+      '<a href="http://evil.test">Stalled</a>',
+    ]);
+    emails.length = 0;
+    await post(a.accessToken, `/tenants/${org}/nudge`, { template: "next" });
+    expect(emails[0]!.html).not.toContain('<a href="http://evil.test');
+    expect(emails[0]!.html).toContain("&lt;a href=");
   });
 
   it("edits plan limits and keeps a platform audit trail", async () => {

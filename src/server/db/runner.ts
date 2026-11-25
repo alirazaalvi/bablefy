@@ -21,6 +21,10 @@ export function prelude(identity: Identity, statementTimeoutMs = 8000): Statemen
       params: [identity.sub ?? "", identity.email ?? "", identity.role],
     },
     { sql: `set local statement_timeout = ${Math.max(1000, Math.floor(statementTimeoutMs))}` },
+    // Runs before the role switch, so it costs no extra round trip and callers cannot reach it themselves.
+    ...(identity.sid !== undefined
+      ? [{ sql: "select auth.require_session($1, $2)", params: [identity.sid, identity.sub ?? ""] }]
+      : []),
     { sql: `set local role ${identity.role}` },
   ];
 }
@@ -76,6 +80,8 @@ export function createDatabase(runner: Runner): Database {
       } catch (e) {
         if (e instanceof DbError) return { data: null, error: e.toBody() };
         const pgErr = e as { code?: string; message?: string; detail?: string };
+        if (pgErr.code === "28000" && /JWT expired/.test(pgErr.message ?? ""))
+          return { data: null, error: { message: "JWT expired or missing", code: "PGRST301" } };
         if (pgErr.code && /^[0-9A-Z]{5}$/.test(pgErr.code))
           return {
             data: null,

@@ -11,6 +11,11 @@ export const sendInvitationEmailFn = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { createEmailSender } = await import("@/server/email/sender");
     const { sendInvitationEmail } = await import("@/server/email/invitation");
+    // Invitations send mail to any address, so they have a much smaller budget than other actions.
+    const { getLimiter } = await import("@/server/ratelimit/instance");
+    const budget = await getLimiter()?.check(`invite:${context.userId}`, 20, 3600);
+    if (budget && !budget.allowed)
+      throw new Error("Too many invitation emails. Try again later, or share the link yourself.");
     const origin = new URL(getRequest().url).origin;
     const sender = createEmailSender({
       EMAIL_API_KEY: process.env["EMAIL_API_KEY"],
