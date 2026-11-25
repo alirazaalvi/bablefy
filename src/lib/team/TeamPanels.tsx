@@ -439,10 +439,11 @@ export function InvitationsPanel() {
 }
 
 export function MatrixPanel() {
-  const { current, can } = useTenant();
+  const { current, can, hasPermission } = useTenant();
   const orgId = current!.id;
   const qc = useQueryClient();
   const editable = can(["owner", "admin"]);
+  const isOwner = can(["owner"]);
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: tenantKey("role-matrix", orgId),
     queryFn: () => api.fetchMatrix(orgId),
@@ -503,7 +504,12 @@ export function MatrixPanel() {
                   </td>
                   {api.ROLES.map((r) => {
                     const on = r === "owner" ? true : !!data?.matrix[p.key]?.[r];
-                    const locked = r === "owner" || !editable;
+                    // The database enforces the same: only an owner changes the admin column, and nobody grants
+                    // a permission they do not have.
+                    const locked =
+                      r === "owner" ||
+                      !editable ||
+                      (!isOwner && (r === "admin" || (!on && !hasPermission(p.key))));
                     return (
                       <td key={r} className="px-3 py-3 text-center">
                         <Button

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
+import { pgConn } from "@/server/db/pg-dev";
 import { createDatabase, createPgRunner } from "@/server/db/runner";
 import type { DbRequest, Identity } from "@/server/db/types";
 import { hasDb, useDb } from "./harness";
@@ -13,12 +14,7 @@ describe.skipIf(!hasDb)("data channel against hostile input", () => {
   let pool: pg.Pool;
   const database = () => {
     pool ??= new pg.Pool({ connectionString: db.url, max: 4 });
-    return createDatabase(
-      createPgRunner(async () => {
-        const c = await pool.connect();
-        return { query: (s, p) => c.query(s, p as unknown[]), release: () => c.release() };
-      }),
-    );
+    return createDatabase(createPgRunner(async () => pgConn(await pool.connect())));
   };
   afterAll(async () => pool?.end());
 
@@ -66,6 +62,10 @@ describe.skipIf(!hasDb)("data channel against hostile input", () => {
       { kind: "query", table: "keys", op: "select", select: h },
       { kind: "query", table: "keys", op: "select", select: `name,${h}` },
       { kind: "query", table: "keys", op: "select", select: `name,translations(${h})` },
+      // The two other text positions of an embedded resource: its alias and its name.
+      { kind: "query", table: "keys", op: "select", select: `${h}:projects(id)` },
+      { kind: "query", table: "keys", op: "select", select: `name,a:${h}(id)` },
+      { kind: "query", table: "keys", op: "select", select: `translations(${h}:keys(id))` },
       { kind: "query", table: "keys", op: "select", filters: [{ col: h, op: "eq", val: 1 }] },
       { kind: "query", table: "keys", op: "select", filters: [{ col: "name", op: h, val: 1 }] },
       { kind: "query", table: "keys", op: "select", filters: [{ col: "name", op: "eq", val: h }] },
@@ -142,6 +142,45 @@ describe.skipIf(!hasDb)("data channel against hostile input", () => {
     expect(tablesAfter).toBe(tablesBefore);
     expect(keysAfter).toBeGreaterThanOrEqual(keysBefore); // nothing was deleted by the hostile requests
   }, 600_000);
+
+  it("refuses an embed alias that tries to break out of its quotes", async () => {
+    const owner = await db.user();
+    const victim = await db.org(await db.user(), "Victim Inc");
+    const aliases = [
+      // Close the subquery, return to the connecting role and write.
+      `a" from public.projects t) r; reset role; update public.organizations set name = 'PWNED' where id = '${victim}'; commit; --`,
+      // A single statement that reads a catalog; the comment hides a ")" so that commas are no longer split.
+      `a" /*)*/, u.rolname as one from public.projects t cross join pg_catalog.pg_roles u union all select null, null as "z`,
+      `a"b`,
+    ];
+    for (const alias of aliases) {
+      const res = await database().execute(
+        { role: "authenticated", sub: owner },
+        { kind: "query", table: "projects", op: "select", select: `${alias}:organizations(id)` },
+      );
+      expect(res.error?.code, alias).toBe("PGRST100");
+      expect(res.data).toBeNull();
+    }
+    const [row] = await db.admin.q<{ name: string }>(
+      "select name from public.organizations where id = $1",
+      [victim],
+    );
+    expect(row.name).toBe("Victim Inc");
+    // Ordinary aliases still work.
+    const ok = await database().execute(
+      { role: "authenticated", sub: owner },
+      { kind: "query", table: "projects", op: "select", select: "id, org:organizations(name)" },
+    );
+    expect(ok.error).toBeNull();
+  });
+
+  it("never runs more than one statement per query, whatever the SQL says", async () => {
+    pool ??= new pg.Pool({ connectionString: db.url, max: 4 });
+    const runner = createPgRunner(async () => pgConn(await pool.connect()));
+    await expect(
+      runner.run({ role: "authenticated" }, [{ sql: "select 1; reset role" }]),
+    ).rejects.toThrow(/multiple commands/i);
+  });
 
   it("compares operators and values only as data: a hostile filter value matches nothing and changes nothing", async () => {
     const owner = await db.user();

@@ -298,6 +298,7 @@ describe("invitations (TEAM-2, TEAM-4)", () => {
 
 describe("permission matrix (TEN-4)", () => {
   it("renders stored values, locks the owner column, and persists toggles", async () => {
+    perms.add("translations.ai"); // an admin may only grant what they hold
     renderPage();
     const cell = await screen.findByRole("button", { name: "Run AI translation · Viewer" });
     expect(cell).toHaveAttribute("aria-pressed", "false");
@@ -313,6 +314,14 @@ describe("permission matrix (TEN-4)", () => {
           ?.payload,
       ).toEqual({ allowed: true }),
     );
+  });
+
+  it("stops an admin from editing the admin column or granting what they lack", async () => {
+    renderPage();
+    expect(
+      await screen.findByRole("button", { name: "Run AI translation · Admin" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Run AI translation · Viewer" })).toBeDisabled();
   });
 
   it("is view-only for managers", async () => {

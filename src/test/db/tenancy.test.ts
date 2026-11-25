@@ -151,6 +151,41 @@ describe.skipIf(!hasDb)("tenancy", () => {
       ).toBe(false);
     });
 
+    it("does not let an admin grant what they do not hold, or edit the admin role", async () => {
+      const owner = await db.user();
+      const org = await db.org(owner);
+      const admin = await db.user();
+      await db.member(org, admin, "admin");
+      const sa = await db.as(admin);
+      const grant = (role: string, perm: string, allowed = true) =>
+        sa.err(
+          `update public.role_permissions set allowed = ${allowed} where org_id = $1 and role = '${role}' and permission = '${perm}'`,
+          [org],
+        );
+      for (const perm of ["billing.manage", "sso.manage"]) {
+        expect(await grant("admin", perm)).toMatch(/only an owner/i);
+        expect(await grant("manager", perm)).toMatch(/do not have/i);
+      }
+      expect(await grant("admin", "keys.manage", false)).toMatch(/only an owner/i);
+      expect(await grant("manager", "audit.read")).toBeNull(); // admins hold this one
+      expect(
+        (
+          await db.admin.q<{ r: boolean }>(
+            "select public.has_permission($1, $2, 'sso.manage') as r",
+            [org, admin],
+          )
+        )[0].r,
+      ).toBe(false);
+
+      // The owner decides what admins may do, and an admin may then pass that on.
+      const so = await db.as(owner);
+      await so.q(
+        "update public.role_permissions set allowed = true where org_id = $1 and role = 'admin' and permission = 'sso.manage'",
+        [org],
+      );
+      expect(await grant("manager", "sso.manage")).toBeNull();
+    });
+
     it("rejects matrix edits by non-admins", async () => {
       const owner = await db.user();
       const org = await db.org(owner);
@@ -192,6 +227,38 @@ describe.skipIf(!hasDb)("tenancy", () => {
           )
         )[0].r,
       ).toBe(true);
+    });
+  });
+
+  describe("suspension", () => {
+    it("cannot be lifted or changed by the organization itself", async () => {
+      const owner = await db.user();
+      const admin = await db.user();
+      const org = await db.org(owner);
+      await db.member(org, admin, "admin");
+      await db.admin.q(
+        "update public.organizations set suspended_at = now(), suspended_reason = 'abuse' where id = $1",
+        [org],
+      );
+      for (const who of [owner, admin]) {
+        const s = await db.as(who);
+        for (const set of [
+          "suspended_at = null",
+          "suspended_reason = null",
+          "suspended_at = now()",
+        ])
+          expect(
+            await s.err(`update public.organizations set ${set} where id = $1`, [org]),
+          ).toMatch(/platform administrator/i);
+      }
+      const [row] = await db.admin.q<{ ok: boolean }>(
+        "select suspended_at is not null and suspended_reason = 'abuse' as ok from public.organizations where id = $1",
+        [org],
+      );
+      expect(row.ok).toBe(true);
+      // Platform tooling still can.
+      const service = await db.service();
+      await service.q("update public.organizations set suspended_at = null where id = $1", [org]);
     });
   });
 

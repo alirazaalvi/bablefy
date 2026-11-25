@@ -53,8 +53,10 @@ export function parseSelect(spec: string): SelectItem[] {
     let alias = "";
     const colon = head.indexOf(":");
     if (colon >= 0) {
-      alias = head.slice(0, colon);
-      head = head.slice(colon + 1);
+      alias = head.slice(0, colon).trim();
+      head = head.slice(colon + 1).trim();
+      // The alias is written into the SQL as a quoted name, so it must be a plain identifier like every other name.
+      if (!IDENT.test(alias)) throw bad(`Unsupported alias "${alias}"`);
     }
     const [rel = "", ...hints] = head.split("!");
     if (!IDENT.test(rel)) throw bad(`Unsupported relationship "${rel}"`);
