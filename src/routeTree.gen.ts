@@ -43,6 +43,8 @@ import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
 import { Route as ApiAiRunRouteImport } from './routes/api/ai/run'
 import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiPublicClientErrorRouteImport } from './routes/api/public/client-error'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicMcpRouteImport } from './routes/api/public/mcp'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
 import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
@@ -228,6 +230,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicClientErrorRoute = ApiPublicClientErrorRouteImport.update({
+  id: '/api/public/client-error',
+  path: '/api/public/client-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicMcpRoute = ApiPublicMcpRouteImport.update({
   id: '/api/public/mcp',
   path: '/api/public/mcp',
@@ -329,6 +341,8 @@ export interface FileRoutesByFullPath {
   '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/client-error': typeof ApiPublicClientErrorRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
@@ -376,6 +390,8 @@ export interface FileRoutesByTo {
   '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/client-error': typeof ApiPublicClientErrorRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants': typeof AdminTenantsIndexRoute
@@ -426,6 +442,8 @@ export interface FileRoutesById {
   '/api/ai/run': typeof ApiAiRunRoute
   '/api/ai/translate': typeof ApiAiTranslateRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/client-error': typeof ApiPublicClientErrorRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
@@ -476,6 +494,8 @@ export interface FileRouteTypes {
     | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/api/public/client-error'
+    | '/api/public/health'
     | '/api/public/mcp'
     | '/tasks/'
     | '/admin/tenants/'
@@ -523,6 +543,8 @@ export interface FileRouteTypes {
     | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/api/public/client-error'
+    | '/api/public/health'
     | '/api/public/mcp'
     | '/tasks'
     | '/admin/tenants'
@@ -572,6 +594,8 @@ export interface FileRouteTypes {
     | '/api/ai/run'
     | '/api/ai/translate'
     | '/api/auth/$'
+    | '/api/public/client-error'
+    | '/api/public/health'
     | '/api/public/mcp'
     | '/_authenticated/tasks/'
     | '/admin/tenants/'
@@ -602,6 +626,8 @@ export interface RootRouteChildren {
   ApiAiRunRoute: typeof ApiAiRunRoute
   ApiAiTranslateRoute: typeof ApiAiTranslateRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiPublicClientErrorRoute: typeof ApiPublicClientErrorRoute
+  ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicMcpRoute: typeof ApiPublicMcpRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
@@ -857,6 +883,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/client-error': {
+      id: '/api/public/client-error'
+      path: '/api/public/client-error'
+      fullPath: '/api/public/client-error'
+      preLoaderRoute: typeof ApiPublicClientErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/mcp': {
       id: '/api/public/mcp'
       path: '/api/public/mcp'
@@ -1026,6 +1066,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiRunRoute: ApiAiRunRoute,
   ApiAiTranslateRoute: ApiAiTranslateRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiPublicClientErrorRoute: ApiPublicClientErrorRoute,
+  ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicMcpRoute: ApiPublicMcpRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,

@@ -45,6 +45,8 @@ Server-only environment variables (never exposed to the browser):
 | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_API_URL` (optional) | Invitation email delivery (Resend-compatible API); without them the invite link is shown for manual sharing                                                |
 | `CRON_SECRET`                                             | Bearer secret for scheduler calls                                                                                                                          |
 
+Monitoring with Azure Application Insights or Grafana (`APPLICATIONINSIGHTS_CONNECTION_STRING`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`) and the health check are described in [docs/observability.md](docs/observability.md).
+
 Schedule these endpoints with `Authorization: Bearer $CRON_SECRET` (every minute is fine): `POST /api/public/jobs/repo_sync`, `POST /api/public/jobs/workflow_run`, `POST /api/public/jobs/ai_autopilot`, `POST /api/public/jobs/ai_digest`, `POST /api/public/jobs/ai_embed`, `POST /api/public/jobs/ai_learn`, `POST /api/public/jobs/maintenance`, `POST /api/public/webhooks/deliver`, `POST /api/public/hooks/schedule`.
 
 ## Deploying to Cloudflare Workers

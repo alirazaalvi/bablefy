@@ -3,6 +3,10 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { withSecurityHeaders } from "./lib/security-headers";
+import { telemetry } from "./server/telemetry";
+
+// After error-capture, so errors arrive here as objects before they are turned into text.
+telemetry.captureConsole();
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -46,25 +50,29 @@ function isH3SwallowedErrorBody(body: string): boolean {
 }
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
-    try {
-      const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(
-        request,
-        await normalizeCatastrophicSsrResponse(response),
-        import.meta.env.PROD,
-      );
-    } catch (error) {
-      console.error(error);
-      return withSecurityHeaders(
-        request,
-        new Response(renderErrorPage(), {
-          status: 500,
-          headers: { "content-type": "text/html; charset=utf-8" },
-        }),
-        import.meta.env.PROD,
-      );
-    }
+  fetch(request: Request, env: unknown, ctx: unknown) {
+    return telemetry.handle(request, () => respond(request, env, ctx));
   },
 };
+
+async function respond(request: Request, env: unknown, ctx: unknown): Promise<Response> {
+  try {
+    const handler = await getServerEntry();
+    const response = await handler.fetch(request, env, ctx);
+    return withSecurityHeaders(
+      request,
+      await normalizeCatastrophicSsrResponse(response),
+      import.meta.env.PROD,
+    );
+  } catch (error) {
+    console.error(error);
+    return withSecurityHeaders(
+      request,
+      new Response(renderErrorPage(), {
+        status: 500,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }),
+      import.meta.env.PROD,
+    );
+  }
+}

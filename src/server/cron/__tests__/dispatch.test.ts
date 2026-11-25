@@ -21,6 +21,19 @@ describe("runScheduled", () => {
     expect(out.every((o) => o.status === 200)).toBe(true);
   });
 
+  it("reads each response, so the call is not logged as canceled", async () => {
+    const bodies: Response[] = [];
+    const SELF = {
+      fetch: async () => {
+        const r = new Response("done");
+        bodies.push(r);
+        return r;
+      },
+    };
+    await runScheduled({ CRON_SECRET: "x", SELF });
+    expect(bodies.every((r) => r.bodyUsed)).toBe(true);
+  });
+
   it("keeps going when one endpoint fails", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const SELF = {

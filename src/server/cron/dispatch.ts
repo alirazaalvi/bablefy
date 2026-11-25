@@ -35,6 +35,8 @@ export async function runScheduled(env: CronEnv, origin = "https://self.internal
             headers: { authorization: `Bearer ${secret}` },
           }),
         );
+        // Read the answer to the end: an unread body shows the call as "canceled", which hides real failures.
+        await res.arrayBuffer();
         if (!res.ok) console.error(`[cron] ${path} returned ${res.status}`);
         return { path, status: res.status };
       } catch (e) {

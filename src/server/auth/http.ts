@@ -220,8 +220,11 @@ export async function handleAuth(
         return json(404, { error: "Not found" });
     }
   } catch (e) {
-    if (e instanceof AuthError)
+    if (e instanceof AuthError) {
+      // Lockouts are the sign of someone guessing; they are worth an alert. No address or account is logged.
+      if (e.status === 429) console.warn(`[auth] too many attempts on ${path}`);
       return json(e.status, { error: e.message, code: e.code, ...e.extra });
+    }
     console.error("[auth] unexpected error", e);
     return json(500, { error: "Internal error", code: "internal" });
   }
