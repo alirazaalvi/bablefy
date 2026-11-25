@@ -12,7 +12,15 @@ export type FileFormat =
   | "arb"
   | "csv"
   | "resx";
-export type EnvironmentName = "production" | "staging" | "dev";
+/** An environment's identifier; each organization defines its own. */
+export type EnvironmentName = string;
+export interface Environment {
+  id: string;
+  key: EnvironmentName;
+  name: string;
+  position: number;
+  is_default: boolean;
+}
 
 export const FORMAT_OPTIONS: { value: FileFormat; label: string }[] = [
   { value: "json", label: "JSON" },
@@ -165,12 +173,22 @@ export interface PromotionSummary {
 export const promoteEnvironment = (projectId: string, from: EnvironmentName, to: EnvironmentName) =>
   rpc<PromotionSummary>("promote_environment", { _project: projectId, _from: from, _to: to });
 
-export const MERGE_PATHS: { from: EnvironmentName; to: EnvironmentName; label: string }[] = [
-  { from: "dev", to: "staging", label: "Dev → Staging" },
-  { from: "staging", to: "production", label: "Staging → Production" },
-  { from: "production", to: "staging", label: "Production → Staging (sync down)" },
-  { from: "staging", to: "dev", label: "Staging → Dev (sync down)" },
-];
+/** Comparing and merging works between neighbours in the release order: upwards first, then syncing back down. */
+export function mergePaths(environments: Environment[]) {
+  const steps = environments.slice(1).map((to, i) => ({ from: environments[i]!, to }));
+  return [
+    ...steps.map(({ from, to }) => ({
+      from: from.key,
+      to: to.key,
+      label: `${from.name} → ${to.name}`,
+    })),
+    ...[...steps].reverse().map(({ from, to }) => ({
+      from: to.key,
+      to: from.key,
+      label: `${to.name} → ${from.name} (sync down)`,
+    })),
+  ];
+}
 export interface EnvDiffItem {
   name: string;
   change: "added" | "source_changed" | "translations_changed";
@@ -298,3 +316,38 @@ export const createDistribution = (
     _include_unapproved: includeUnapproved,
   });
 export const revokeDistribution = (id: string) => rpc("revoke_distribution", { _id: id });
+
+export async function fetchEnvironments(orgId: string): Promise<Environment[]> {
+  const { data, error } = await supabase
+    .from("environments")
+    .select("id, key, name, position, is_default")
+    .eq("org_id", orgId)
+    .order("position");
+  if (error) throw new Error(errorMessage(error));
+  return (data ?? []) as Environment[];
+}
+export interface EnvironmentUsage {
+  key: EnvironmentName;
+  strings: number;
+  tasks: number;
+  distributions: number;
+}
+export async function environmentUsage(orgId: string): Promise<EnvironmentUsage[]> {
+  const rows = await rpc<EnvironmentUsage[]>("environment_usage", { _org: orgId });
+  // Counts can arrive as strings (64-bit integers).
+  return (rows ?? []).map((r) => ({
+    key: r.key,
+    strings: Number(r.strings),
+    tasks: Number(r.tasks),
+    distributions: Number(r.distributions),
+  }));
+}
+export const createEnvironment = (orgId: string, key: string, name: string) =>
+  rpc<string>("create_environment", { _org: orgId, _key: key, _name: name });
+export const updateEnvironment = (id: string, name: string, key: string) =>
+  rpc("update_environment", { _id: id, _name: name, _key: key });
+export const moveEnvironment = (id: string, step: -1 | 1) =>
+  rpc("move_environment", { _id: id, _step: step });
+export const setDefaultEnvironment = (id: string) => rpc("set_default_environment", { _id: id });
+export const deleteEnvironment = (id: string, deleteContent: boolean) =>
+  rpc("delete_environment", { _id: id, _delete_content: deleteContent });

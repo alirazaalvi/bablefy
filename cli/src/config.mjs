@@ -47,7 +47,7 @@ export function resolveSettings({ flags, env, config }) {
   const apiUrl = flags["api-url"] ?? env.BABLEFY_API_URL ?? v.apiUrl ?? DEFAULT_API_URL;
   const key = flags.key ?? env.BABLEFY_API_KEY ?? null;
   const project = flags.project ?? env.BABLEFY_PROJECT ?? v.project ?? null;
-  const environment = flags.env ?? v.environment ?? "production";
+  const environment = flags.env ?? v.environment ?? null; // none: the server's default
   const files = flags.files ?? v.files ?? null;
   const format = flags.format ?? v.format ?? null;
   const sourceLocale = flags.source ?? v.sourceLocale ?? null;

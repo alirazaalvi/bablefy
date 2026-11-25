@@ -112,7 +112,7 @@ const storedProject = (orgId: string) => {
 
 function StringsPage() {
   const { current, hasPermission } = useTenant();
-  const { env } = useEnvironment();
+  const { env, isDefault } = useEnvironment();
   const qc = useQueryClient();
   const orgId = current!.id;
   const initial = Route.useSearch();
@@ -342,7 +342,7 @@ function StringsPage() {
         title="Strings"
         subtitle={
           project
-            ? `${project.name} · ${env}${env === "production" ? ` · ${project.key_count.toLocaleString()} keys` : ""}`
+            ? `${project.name} · ${env}${isDefault ? ` · ${project.key_count.toLocaleString()} keys` : ""}`
             : "Choose a project"
         }
         actions={

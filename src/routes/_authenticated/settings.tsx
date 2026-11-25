@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef } from "react";
+import { EnvironmentsPanel } from "@/lib/settings/EnvironmentsPanel";
 import { SettingsIndex } from "@/lib/settings/SettingsIndex";
 import { PageHeader } from "@/components/tms/status";
 import { useTenant } from "@/lib/tenant";
@@ -44,6 +45,7 @@ function SettingsPage() {
         <div ref={sections} className="min-w-0 max-w-4xl flex-1 [&>section]:scroll-mt-4">
           <TwoFactorSection />
           <OrganizationSection />
+          <EnvironmentsPanel />
           <PlanUsageSection />
           <SsoSection />
           <ProvidersSection />

@@ -1,3 +1,4 @@
+import { ENV_KEY } from "@/lib/projects/env-key";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -14,7 +15,7 @@ const format = z.enum([
   "csv",
   "resx",
 ]);
-const env = z.enum(["production", "staging", "dev"]);
+const env = z.string().regex(ENV_KEY);
 
 // Thin wrappers: logic and tests live in src/server/import-export/files.ts.
 export const importFileFn = createServerFn({ method: "POST" })

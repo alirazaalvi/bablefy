@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { exportProject, FileError, importFile } from "@/server/import-export/files";
 import type { FileFormat } from "@/server/formats";
+import { ENV_KEY } from "@/lib/projects/env-key";
 import { created, HttpError, must, noContent, rpc, type Ctx, type Route } from "./core";
 
 const uuid = z.string().uuid();
 const locale = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "Invalid locale code");
-const env = z.enum(["production", "staging", "dev"]);
+const env = z.string().regex(ENV_KEY, "Invalid environment identifier");
+const ENV_QUERY = "Environment identifier (default: your default environment)";
 const role = z.enum(["owner", "admin", "manager", "translator", "reviewer", "viewer"]);
 const FORMATS = [
   "json",
@@ -20,11 +22,21 @@ const FORMATS = [
   "resx",
 ] as const;
 
-const envParam = (ctx: Ctx) => {
-  const r = env.safeParse(ctx.query.get("environment") ?? "production");
-  if (!r.success) throw new HttpError(400, "environment must be production, staging or dev");
-  return r.data;
-};
+/** The requested environment, or the organization's default one when none is named. */
+async function environmentFor(ctx: Ctx, requested?: string | null): Promise<string> {
+  const { data, error } = await ctx.db
+    .from("environments")
+    .select("key, is_default, position")
+    .eq("org_id", ctx.orgId)
+    .order("position");
+  if (error) must({ data: null, error });
+  const all = (data ?? []) as { key: string; is_default: boolean }[];
+  const found = requested ? all.find((e) => e.key === requested) : all.find((e) => e.is_default);
+  if (!found)
+    throw new HttpError(400, `environment must be one of: ${all.map((e) => e.key).join(", ")}`);
+  return found.key;
+}
+const envParam = (ctx: Ctx) => environmentFor(ctx, ctx.query.get("environment"));
 const intParam = (ctx: Ctx, name: string, def: number, min: number, max: number) => {
   const raw = ctx.query.get(name);
   if (raw === null) return def;
@@ -79,6 +91,20 @@ async function keyInProject(ctx: Ctx, p: ProjectRow): Promise<KeyRow> {
   return data as KeyRow;
 }
 
+/** The environment named in the path, only if it belongs to the organization in the path. */
+async function environmentRow(ctx: Ctx): Promise<{ id: string; key: string; name: string }> {
+  const id = validId(ctx.params["environmentId"]!, "environment");
+  const { data, error } = await ctx.db
+    .from("environments")
+    .select("id, key, name")
+    .eq("id", id)
+    .eq("org_id", ctx.orgId)
+    .maybeSingle();
+  if (error) must({ data: null, error });
+  if (!data) throw new HttpError(404, "Environment not found");
+  return data as { id: string; key: string; name: string };
+}
+
 const encodeCursor = (name: string, id: string) =>
   btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify([name, id]))))
     .replace(/\+/g, "-")
@@ -104,7 +130,7 @@ const KEY_COLS = "id, name, source_text, max_length, plural, tags, context, upda
 const TR_COLS = "id, locale, status, value, version, outdated, updated_at";
 
 const keyBody = z.object({
-  environment: env.default("production"),
+  environment: env.optional(),
   name: z.string().min(1).max(255),
   source_text: z.string().default(""),
   max_length: z.number().int().positive().nullable().optional(),
@@ -331,10 +357,81 @@ export const routes: Route[] = [
       return noContent();
     },
   },
+  // Environments --------------------------------------------------------------------------------------
+  {
+    method: "GET",
+    pattern: "/orgs/:orgId/environments",
+    summary: "List environments in release order; one is the default",
+    key: true,
+    id: "listEnvironments",
+    async run(ctx) {
+      return {
+        environments: must(
+          await ctx.db
+            .from("environments")
+            .select("id, key, name, position, is_default")
+            .eq("org_id", ctx.orgId)
+            .order("position"),
+        ),
+      };
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/environments",
+    summary: "Add an environment (it joins the pipeline just before the default one)",
+    body: z.object({ key: env, name: z.string().trim().min(1).max(40) }),
+    async run(ctx) {
+      const b = ctx.body as { key: string; name: string };
+      return created({
+        id: await rpc(ctx, "create_environment", { _org: ctx.orgId, _key: b.key, _name: b.name }),
+      });
+    },
+  },
+  {
+    method: "PATCH",
+    pattern: "/orgs/:orgId/environments/:environmentId",
+    summary: "Rename an environment, move it one step (move: -1 or 1) or make it the default",
+    body: z.object({
+      key: env.optional(),
+      name: z.string().trim().min(1).max(40).optional(),
+      move: z.union([z.literal(-1), z.literal(1)]).optional(),
+      is_default: z.literal(true).optional(),
+    }),
+    async run(ctx) {
+      const e = await environmentRow(ctx);
+      const b = ctx.body as { key?: string; name?: string; move?: number; is_default?: true };
+      if (b.key !== undefined || b.name !== undefined)
+        await rpc(ctx, "update_environment", {
+          _id: e.id,
+          _name: b.name ?? e.name,
+          _key: b.key ?? e.key,
+        });
+      if (b.move) await rpc(ctx, "move_environment", { _id: e.id, _step: b.move });
+      if (b.is_default) await rpc(ctx, "set_default_environment", { _id: e.id });
+      return noContent();
+    },
+  },
+  {
+    method: "DELETE",
+    pattern: "/orgs/:orgId/environments/:environmentId",
+    summary:
+      "Remove an environment (body: delete_content true to also delete its strings, tasks and delivery URLs)",
+    body: z.object({ delete_content: z.boolean().default(false) }),
+    async run(ctx) {
+      const e = await environmentRow(ctx);
+      const b = ctx.body as { delete_content?: boolean };
+      await rpc(ctx, "delete_environment", {
+        _id: e.id,
+        _delete_content: b.delete_content === true,
+      });
+      return noContent();
+    },
+  },
   {
     method: "POST",
     pattern: "/orgs/:orgId/projects/:projectId/promote",
-    summary: "Promote keys between environments (dev→staging→production)",
+    summary: "Promote keys between environments (one step up the pipeline)",
     body: z.object({ from: env, to: env }),
     async run(ctx) {
       const p = await project(ctx);
@@ -386,7 +483,7 @@ export const routes: Route[] = [
       return {
         counts: await rpc(ctx, "status_counts", {
           _project: p.id,
-          _env: envParam(ctx),
+          _env: await envParam(ctx),
           ...(locales ? { _locales: locales.split(",") } : {}),
         }),
       };
@@ -404,7 +501,7 @@ export const routes: Route[] = [
       {
         name: "environment",
         type: "string",
-        description: "dev, staging or production (default production)",
+        description: ENV_QUERY,
       },
       { name: "limit", type: "integer", description: "Page size, 1-200 (default 50)" },
       { name: "cursor", type: "string", description: "next_cursor from the previous page" },
@@ -413,7 +510,7 @@ export const routes: Route[] = [
       const p = await project(ctx);
       const limit = intParam(ctx, "limit", 50, 1, 200);
       const after = decodeCursor(ctx.query.get("cursor"));
-      const environment = envParam(ctx);
+      const environment = await envParam(ctx);
       let rows: { name: string; id?: string | undefined; key_id?: string }[];
       if (ctx.actor.kind === "user") {
         const status = ctx.query.get("status");
@@ -458,10 +555,16 @@ export const routes: Route[] = [
     body: keyBody,
     async run(ctx) {
       const p = await project(ctx, true);
+      const body = ctx.body as { environment?: string };
       const row = must<{ id: string }>(
         await ctx.db
           .from("keys")
-          .insert({ ...(ctx.body as object), org_id: ctx.orgId, project_id: p.id })
+          .insert({
+            ...body,
+            environment: await environmentFor(ctx, body.environment),
+            org_id: ctx.orgId,
+            project_id: p.id,
+          })
           .select("id")
           .single(),
       );
@@ -546,16 +649,16 @@ export const routes: Route[] = [
     key: true,
     id: "preTranslate",
     body: z.object({
-      environment: env.default("production"),
+      environment: env.optional(),
       locales: z.array(locale).max(100).optional(),
       threshold: z.number().int().min(50).max(100).default(100),
     }),
     async run(ctx) {
       const p = await project(ctx, true);
-      const b = ctx.body as { environment: string; locales?: string[]; threshold: number };
+      const b = ctx.body as { environment?: string; locales?: string[]; threshold: number };
       return rpc(ctx, "pre_translate_from_tm", {
         _project: p.id,
-        _env: b.environment,
+        _env: await environmentFor(ctx, b.environment),
         _threshold: b.threshold,
         ...(b.locales?.length ? { _locales: b.locales } : {}),
       });
@@ -569,7 +672,7 @@ export const routes: Route[] = [
     key: true,
     id: "replaceInTranslations",
     body: z.object({
-      environment: env.default("production"),
+      environment: env.optional(),
       locale,
       find: z.string().min(1).max(200),
       replace: z.string().max(2000).default(""),
@@ -581,7 +684,7 @@ export const routes: Route[] = [
     async run(ctx) {
       const p = await project(ctx, true);
       const b = ctx.body as {
-        environment: string;
+        environment?: string;
         locale: string;
         find: string;
         replace: string;
@@ -592,7 +695,7 @@ export const routes: Route[] = [
       };
       return rpc(ctx, "bulk_replace_translations", {
         _project: p.id,
-        _env: b.environment,
+        _env: await environmentFor(ctx, b.environment),
         _locale: b.locale,
         _find: b.find,
         _replace: b.replace,
@@ -672,7 +775,7 @@ export const routes: Route[] = [
     key: true,
     id: "importFile",
     body: z.object({
-      environment: env.default("production"),
+      environment: env.optional(),
       locale,
       format: z.enum(FORMATS),
       filename: z.string().min(1),
@@ -682,7 +785,7 @@ export const routes: Route[] = [
     async run(ctx) {
       const p = await project(ctx, true);
       const b = ctx.body as {
-        environment: string;
+        environment?: string;
         locale: string;
         format: FileFormat;
         filename: string;
@@ -692,7 +795,7 @@ export const routes: Route[] = [
       try {
         return await importFile(ctx.db as never, {
           projectId: p.id,
-          env: b.environment,
+          env: await environmentFor(ctx, b.environment),
           locale: b.locale,
           format: b.format,
           filename: b.filename,
@@ -717,7 +820,7 @@ export const routes: Route[] = [
       {
         name: "environment",
         type: "string",
-        description: "dev, staging or production (default production)",
+        description: ENV_QUERY,
       },
       { name: "all", type: "boolean", description: "Include unapproved translations" },
       { name: "pseudo", type: "boolean", description: "Pseudo-localize the output" },
@@ -735,7 +838,7 @@ export const routes: Route[] = [
           ctx.actor.kind === "user" ? ctx.actor.userId : null,
           {
             projectId: p.id,
-            env: envParam(ctx),
+            env: await envParam(ctx),
             locale: l.data,
             format: (fmt as FileFormat | null) ?? undefined,
             includeAll: ctx.query.get("all") === "true",
@@ -1060,7 +1163,7 @@ export const routes: Route[] = [
     summary: "Create a translate or review task over the matching strings",
     body: z.object({
       project_id: uuid,
-      environment: env.default("production"),
+      environment: env.optional(),
       kind: z.enum(["translate", "review"]),
       locale,
       title: z.string().min(1).max(120),
@@ -1076,7 +1179,7 @@ export const routes: Route[] = [
     async run(ctx) {
       const b = ctx.body as {
         project_id: string;
-        environment: string;
+        environment?: string;
         kind: string;
         locale: string;
         title: string;
@@ -1087,7 +1190,7 @@ export const routes: Route[] = [
       };
       const id = await rpc(ctx, "create_task", {
         _project: b.project_id,
-        _env: b.environment,
+        _env: await environmentFor(ctx, b.environment),
         _kind: b.kind,
         _locale: b.locale,
         _title: b.title,
@@ -1165,7 +1268,7 @@ export const routes: Route[] = [
       {
         name: "environment",
         type: "string",
-        description: "dev, staging or production (default production)",
+        description: ENV_QUERY,
       },
       { name: "from", type: "string", description: "Start date (YYYY-MM-DD)" },
       { name: "to", type: "string", description: "End date (YYYY-MM-DD)" },
@@ -1182,7 +1285,7 @@ export const routes: Route[] = [
       return rpc(ctx, "report_summary", {
         _org: ctx.orgId,
         ...(pid ? { _project: validId(pid, "project") } : {}),
-        _env: envParam(ctx),
+        _env: await envParam(ctx),
         ...date("from"),
         ...date("to"),
       });
@@ -1202,7 +1305,7 @@ export const routes: Route[] = [
       {
         name: "environment",
         type: "string",
-        description: "dev, staging or production (default production)",
+        description: ENV_QUERY,
       },
     ],
     async run(ctx) {
@@ -1218,7 +1321,7 @@ export const routes: Route[] = [
       return rpc(ctx, "report_cost_estimate", {
         _org: ctx.orgId,
         ...(pid ? { _project: validId(pid, "project") } : {}),
-        _env: envParam(ctx),
+        _env: await envParam(ctx),
         _rate_translate: rate("rate_translate"),
         _rate_review: rate("rate_review"),
       });
@@ -1253,7 +1356,7 @@ export const routes: Route[] = [
       return rpc(ctx, `dashboard_${name}`, {
         _org: ctx.orgId,
         ...(pid ? { _project: validId(pid, "project") } : {}),
-        _env: envParam(ctx),
+        _env: await envParam(ctx),
         ...(name === "throughput" ? { _weeks: intParam(ctx, "weeks", 8, 1, 52) } : {}),
       });
     },

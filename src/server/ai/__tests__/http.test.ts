@@ -72,9 +72,9 @@ describe("POST /api/ai/translate", () => {
         )
       ).status,
     ).toBe(400);
-    expect((await handleTranslate(post({ ...valid, environment: "prod" }), deps())).status).toBe(
-      400,
-    );
+    expect(
+      (await handleTranslate(post({ ...valid, environment: "Not A Key" }), deps())).status,
+    ).toBe(400);
   });
 
   it("maps permission, quota, missing and archived projects to 403, 402, 404 and 409", async () => {

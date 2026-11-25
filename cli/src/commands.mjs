@@ -65,7 +65,7 @@ export async function init({ settings, io, flags, config }) {
   const out = {
     ...(settings.apiUrl === DEFAULT_API_URL ? {} : { apiUrl: settings.apiUrl }),
     project: settings.project,
-    environment: settings.environment,
+    ...(settings.environment ? { environment: settings.environment } : {}),
     sourceLocale: p.sourceLocale,
     format: p.format,
     files: settings.files ?? DEFAULT_FILES[p.format] ?? "locales/{locale}.json",
@@ -98,7 +98,8 @@ export async function pull({ settings, io, flags, config }) {
       throw new CliError(
         `"${locale}" is not a locale of this project (${[p.sourceLocale, ...p.targets].join(", ")}).`,
       );
-    const qs = new URLSearchParams({ locale, environment: settings.environment });
+    const qs = new URLSearchParams({ locale });
+    if (settings.environment) qs.set("environment", settings.environment);
     if (settings.format) qs.set("format", settings.format);
     if (flags.all) qs.set("all", "true");
     if (flags.pseudo) qs.set("pseudo", "true");
@@ -176,7 +177,7 @@ export async function push({ settings, io, flags, config }) {
     }
     const text = readFileSync(file, "utf8");
     const r = await api.post(`/projects/${settings.project}/import`, {
-      environment: settings.environment,
+      ...(settings.environment ? { environment: settings.environment } : {}),
       locale,
       format: p.format,
       filename: path.basename(file),
@@ -203,7 +204,7 @@ export async function pretranslate({ settings, io, flags }) {
     throw new CliError("--threshold must be a whole number from 50 to 100.");
   const locales = list(flags.locale);
   const r = await api.post(`/projects/${settings.project}/pre-translate`, {
-    environment: settings.environment,
+    ...(settings.environment ? { environment: settings.environment } : {}),
     threshold,
     ...(locales ? { locales } : {}),
   });

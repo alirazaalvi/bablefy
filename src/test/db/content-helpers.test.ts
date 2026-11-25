@@ -28,7 +28,7 @@ describe.skipIf(!hasDb)("content helpers", () => {
     strategy = "keep",
     env = "production",
   ) =>
-    s.q("select public.import_entries($1, $2::public.environment, $3, $4::jsonb, $5) as r", [
+    s.q("select public.import_entries($1, $2, $3, $4::jsonb, $5) as r", [
       project,
       env,
       locale,

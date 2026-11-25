@@ -28,7 +28,7 @@ describe.skipIf(!hasDb)("content", () => {
     ) =>
       (
         await s.q<{ id: string }>(
-          `insert into public.keys(org_id, project_id, environment, name, source_text ${extra ? ", " + extra.split("=")[0] : ""}) values ($1, $2, $3::public.environment, $4, $5 ${extra ? ", " + extra.split("=")[1] : ""}) returning id`,
+          `insert into public.keys(org_id, project_id, environment, name, source_text ${extra ? ", " + extra.split("=")[0] : ""}) values ($1, $2, $3, $4, $5 ${extra ? ", " + extra.split("=")[1] : ""}) returning id`,
           [org, project, env, name, source],
         )
       )[0].id;

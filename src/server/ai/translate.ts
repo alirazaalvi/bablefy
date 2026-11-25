@@ -24,7 +24,7 @@ export interface TranslateItem {
 }
 export interface TranslateRequest {
   projectId: string;
-  environment: string;
+  environment?: string | undefined;
   items: TranslateItem[];
   overwrite: boolean;
   /** Optional context for the whole request (where the text appears, tone, audience). Needs a chat model. */

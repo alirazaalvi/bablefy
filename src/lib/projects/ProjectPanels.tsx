@@ -1,3 +1,4 @@
+import { useEnvironments } from "@/lib/projects/environment";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -259,7 +260,12 @@ export function DistributionPanel({ project }: { project: ProjectRow }) {
   const key = tenantKey("distributions", current!.id, project.id);
   const list = useQuery({ queryKey: key, queryFn: () => fetchDistributions(project.id) });
   const [name, setName] = useState("");
-  const [env, setEnv] = useState<"production" | "staging" | "dev">("production");
+  const { environments } = useEnvironments();
+  const [picked, setEnv] = useState<string | null>(null);
+  const env =
+    environments.find((e) => e.key === picked)?.key ??
+    environments.find((e) => e.is_default)?.key ??
+    "production";
   const [drafts, setDrafts] = useState(false);
   const [issued, setIssued] = useState<string | null>(null);
   const create = useMutation({
@@ -346,11 +352,13 @@ export function DistributionPanel({ project }: { project: ProjectRow }) {
             id="dist-env"
             className="h-10 rounded-md border border-input bg-background px-3 text-sm"
             value={env}
-            onChange={(e) => setEnv(e.target.value as typeof env)}
+            onChange={(e) => setEnv(e.target.value)}
           >
-            <option value="production">production</option>
-            <option value="staging">staging</option>
-            <option value="dev">dev</option>
+            {[...environments].reverse().map((e) => (
+              <option key={e.key} value={e.key}>
+                {e.name}
+              </option>
+            ))}
           </select>
         </div>
         <label className="flex items-center gap-2 pb-2 text-sm">
@@ -399,8 +407,14 @@ export function PromotePanel({ project }: { project: ProjectRow }) {
   const { hasPermission } = useTenant();
   const [summary, setSummary] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
+  const { environments } = useEnvironments();
+  // One step up the release order each, the step into the last environment first.
+  const steps = environments
+    .slice(1)
+    .map((to, i) => ({ from: environments[i]!, to }))
+    .reverse();
   const run = useMutation({
-    mutationFn: ({ from, to }: { from: "staging" | "dev"; to: "production" | "staging" }) =>
+    mutationFn: ({ from, to }: { from: string; to: string }) =>
       promoteEnvironment(project.id, from, to),
     onSuccess: (s) =>
       setSummary(`${s.created} created, ${s.updated} updated, ${s.unchanged} unchanged`),
@@ -413,23 +427,25 @@ export function PromotePanel({ project }: { project: ProjectRow }) {
       description="Promote keys and approved translations between environments. Existing target keys are updated; nothing is deleted."
     >
       <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          disabled={run.isPending}
-          onClick={() => run.mutate({ from: "staging", to: "production" })}
-        >
-          Promote Staging → Production
-        </Button>
-        <Button
-          variant="outline"
-          disabled={run.isPending}
-          onClick={() => run.mutate({ from: "dev", to: "staging" })}
-        >
-          Promote Dev → Staging
-        </Button>
-        <Button variant="outline" onClick={() => setMerging(true)}>
-          Compare and merge…
-        </Button>
+        {steps.map(({ from, to }) => (
+          <Button
+            key={from.key}
+            variant="outline"
+            disabled={run.isPending}
+            onClick={() => run.mutate({ from: from.key, to: to.key })}
+          >
+            Promote {from.name} → {to.name}
+          </Button>
+        ))}
+        {steps.length > 0 ? (
+          <Button variant="outline" onClick={() => setMerging(true)}>
+            Compare and merge…
+          </Button>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Add a second environment in Settings to promote between them.
+          </p>
+        )}
         <MergeDialog project={project} open={merging} onOpenChange={setMerging} />
       </div>
       {summary && (

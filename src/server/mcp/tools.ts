@@ -1,6 +1,7 @@
 // The tools an AI agent sees over MCP. Every tool is scoped to the API key's organization in its own queries (the
 // database client is the service role, so nothing here may rely on row-level security), and each declares the key
 // scope it needs: reading, proposing (suggestions a person must accept) or writing.
+import { defaultEnvironment } from "@/server/environments";
 import { z } from "zod";
 import type { ApiPrincipal, Scope } from "@/server/api-keys/auth";
 import { hasScope } from "@/server/api-keys/auth";
@@ -153,13 +154,14 @@ export const TOOLS = [
         return { results: rows };
       }
       const pat = `%${likeEscape(a.query ?? "")}%`;
+      const environment = await defaultEnvironment(admin, ctx.principal.orgId);
       const base = () =>
         admin
           .from("keys")
           .select("id, name, source_text, context")
           .eq("project_id", p.id)
           .eq("org_id", ctx.principal.orgId)
-          .eq("environment", "production");
+          .eq("environment", environment);
       const [byName, bySource] = await Promise.all([
         base().ilike("name", pat).limit(a.limit),
         base().ilike("source_text", pat).limit(a.limit),
@@ -408,7 +410,6 @@ export const TOOLS = [
         },
         {
           projectId: p.id,
-          environment: "production",
           items: a.items,
           overwrite: false,
           ...(a.context ? { context: a.context } : {}),

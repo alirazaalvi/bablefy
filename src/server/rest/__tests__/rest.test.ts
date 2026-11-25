@@ -352,7 +352,10 @@ describe("user calls run as the caller", () => {
       name: `k${n}`,
     }));
     const { db, rpcCalls } = fakeDb({
-      tables: { projects: [{ id: PROJECT, org_id: ORG, source_locale: "en", archived_at: null }] },
+      tables: {
+        environments: [{ key: "production", is_default: true, position: 1 }],
+        projects: [{ id: PROJECT, org_id: ORG, source_locale: "en", archived_at: null }],
+      },
       rpc: { list_keys: () => rows },
     });
     const res = await call(
@@ -416,6 +419,7 @@ describe("user calls run as the caller", () => {
 });
 
 describe("API keys", () => {
+  const environments = [{ key: "production", is_default: true, position: 1 }];
   const projectRow = { id: PROJECT, org_id: ORG, source_locale: "en", archived_at: null };
 
   it("treats /projects as shorthand for the key's own organization", async () => {
@@ -506,7 +510,7 @@ describe("API keys", () => {
 
   it("lists keys for a key by querying within the organization", async () => {
     const admin = fakeDb({
-      tables: { projects: [projectRow], keys: [{ id: KEY, name: "a" }] },
+      tables: { environments, projects: [projectRow], keys: [{ id: KEY, name: "a" }] },
     });
     const res = await call(
       req("GET", `/projects/${PROJECT}/keys`, "lk_read"),

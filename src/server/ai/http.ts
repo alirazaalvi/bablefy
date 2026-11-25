@@ -1,3 +1,4 @@
+import { ENV_KEY } from "@/lib/projects/env-key";
 import { readLimitedJson } from "@/server/http/body";
 import { z } from "zod";
 import {
@@ -12,7 +13,7 @@ import type { Translator } from "@/server/ai/providers";
 
 const bodySchema = z.object({
   projectId: z.string().uuid(),
-  environment: z.enum(["production", "staging", "dev"]),
+  environment: z.string().regex(ENV_KEY),
   items: z
     .array(z.object({ keyId: z.string().uuid(), locale: z.string().min(2).max(35) }))
     .min(1)

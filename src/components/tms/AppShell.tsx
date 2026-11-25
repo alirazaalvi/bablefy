@@ -41,7 +41,7 @@ import { ThemeSwitcher } from "@/components/tms/shell/ThemeSwitcher";
 import { ProfileDialog } from "@/lib/auth/ProfileDialog";
 import { signOutEverywhere } from "@/lib/auth/session";
 import { resendConfirmation } from "@/lib/auth/flows";
-import { ENVIRONMENTS, useEnvironment } from "@/lib/projects/environment";
+import { useEnvironment } from "@/lib/projects/environment";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -81,7 +81,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [bannerHidden, setBannerHidden] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { env, setEnv } = useEnvironment();
+  const { env, setEnv, environments } = useEnvironment();
+  // Shown latest stage first, as in "Production, Staging, Dev".
+  const stages = [...environments].reverse();
   const path = useRouterState({ select: (s) => s.location.pathname });
   async function signOut() {
     await signOutEverywhere(qc);
@@ -187,7 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   else toast.error(r.message);
                 }}
               >
-                Resend<span className="hidden sm:inline">&nbsp;email</span>
+                Resend<span className="hidden sm:inline">email</span>
               </Button>
               <Button
                 variant="ghost"
@@ -244,27 +246,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <div
-              role="group"
-              className="hidden items-center rounded-md bg-secondary p-1 md:flex"
-              aria-label="Environment"
-            >
-              {ENVIRONMENTS.map((e) => (
-                <Button
-                  key={e.value}
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={env === e.value}
-                  onClick={() => setEnv(e.value)}
-                  className={cn(
-                    "h-7 px-2.5 text-xs",
-                    env === e.value ? "bg-card text-primary" : "text-muted-foreground",
-                  )}
-                >
-                  {e.label}
-                </Button>
-              ))}
-            </div>
+            {stages.length > 4 ? (
+              <select
+                aria-label="Environment"
+                value={env}
+                onChange={(e) => setEnv(e.target.value)}
+                className="hidden h-9 max-w-44 rounded-md border border-border bg-background px-2 text-xs md:block"
+              >
+                {stages.map((e) => (
+                  <option key={e.key} value={e.key}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div
+                role="group"
+                className="hidden items-center rounded-md bg-secondary p-1 md:flex"
+                aria-label="Environment"
+              >
+                {stages.map((e) => (
+                  <Button
+                    key={e.key}
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={env === e.key}
+                    onClick={() => setEnv(e.key)}
+                    className={cn(
+                      "h-7 max-w-32 truncate px-2.5 text-xs",
+                      env === e.key ? "bg-card text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    {e.name}
+                  </Button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2 xl:gap-3">
             <SearchBox />

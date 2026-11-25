@@ -68,13 +68,12 @@ module Bablefy
     #   rate_translate: Price per word to translate
     #   rate_review: Price per word to review
     #   project_id: Limit to one project
-    #   environment: dev, staging or production (default production)
+    #   environment: Environment identifier (default: your default environment)
     def cost_estimate(rate_translate: nil, rate_review: nil, project_id: nil, environment: nil)
       request(:get, "/reports/cost-estimate", query: compact({ "rate_translate" => rate_translate, "rate_review" => rate_review, "project_id" => project_id, "environment" => environment }))
     end
 
     # Create a key.
-    #   environment: One of: production, staging, dev.
     def create_key(project_id, name:, environment: nil, source_text: nil, max_length: nil, plural: nil, context: nil, tags: nil)
       request(:post, "/projects/#{enc(project_id)}/keys", body: compact({ "environment" => environment, "name" => name, "source_text" => source_text, "max_length" => max_length, "plural" => plural, "context" => context, "tags" => tags }))
     end
@@ -82,7 +81,7 @@ module Bablefy
     # Export a locale as a localization file (approved translations unless all=true).
     #   locale: Language to export
     #   format: File format (default: the project's)
-    #   environment: dev, staging or production (default production)
+    #   environment: Environment identifier (default: your default environment)
     #   all: Include unapproved translations
     #   pseudo: Pseudo-localize the output
     def export_file(project_id, locale:, format: nil, environment: nil, all: nil, pseudo: nil)
@@ -95,11 +94,15 @@ module Bablefy
     end
 
     # Import a localization file for one locale (API keys: write scope; creates drafts only).
-    #   environment: One of: production, staging, dev.
     #   format: One of: json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx.
     #   strategy: One of: keep, overwrite.
     def import_file(project_id, locale:, format:, filename:, text:, environment: nil, strategy: nil)
       request(:post, "/projects/#{enc(project_id)}/import", body: compact({ "environment" => environment, "locale" => locale, "format" => format, "filename" => filename, "text" => text, "strategy" => strategy }))
+    end
+
+    # List environments in release order; one is the default.
+    def list_environments()
+      request(:get, "/environments")
     end
 
     # List glossary terms with translations.
@@ -109,7 +112,7 @@ module Bablefy
     end
 
     # List keys with translations (cursor pagination).
-    #   environment: dev, staging or production (default production)
+    #   environment: Environment identifier (default: your default environment)
     #   limit: Page size, 1-200 (default 50)
     #   cursor: next_cursor from the previous page
     def list_keys(project_id, environment: nil, limit: nil, cursor: nil)
@@ -138,20 +141,18 @@ module Bablefy
     end
 
     # Fill untranslated strings from translation memory as drafts.
-    #   environment: One of: production, staging, dev.
     def pre_translate(project_id, environment: nil, locales: nil, threshold: nil)
       request(:post, "/projects/#{enc(project_id)}/pre-translate", body: compact({ "environment" => environment, "locales" => locales, "threshold" => threshold }))
     end
 
     # Find and replace in one language's translations (dry_run defaults to true: preview first).
-    #   environment: One of: production, staging, dev.
     def replace_in_translations(project_id, locale:, find:, environment: nil, replace: nil, match_case: nil, whole_word: nil, dry_run: nil, include_approved: nil)
       request(:post, "/projects/#{enc(project_id)}/replace", body: compact({ "environment" => environment, "locale" => locale, "find" => find, "replace" => replace, "match_case" => match_case, "whole_word" => whole_word, "dry_run" => dry_run, "include_approved" => include_approved }))
     end
 
     # Progress in words per language, contributors and daily activity (query: project_id, environment, from, to).
     #   project_id: Limit to one project
-    #   environment: dev, staging or production (default production)
+    #   environment: Environment identifier (default: your default environment)
     #   from: Start date (YYYY-MM-DD)
     #   to: End date (YYYY-MM-DD)
     def report_summary(project_id: nil, environment: nil, from: nil, to: nil)

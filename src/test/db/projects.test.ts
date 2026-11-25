@@ -243,15 +243,6 @@ describe.skipIf(!hasDb)("projects", () => {
     });
   });
 
-  describe("PRJ-6 environments", () => {
-    it("defines production, staging and dev", async () => {
-      const rows = await db.admin.q<{ e: string }>(
-        "select unnest(enum_range(null::public.environment))::text as e",
-      );
-      expect(rows.map((r) => r.e)).toEqual(["production", "staging", "dev"]);
-    });
-  });
-
   describe("PRJ-7 repository sync configuration", () => {
     it("validates the path pattern and never exposes the token", async () => {
       const { org, u } = await setup();

@@ -1,4 +1,5 @@
 // Implements PRJ-8: a repo_sync job pulls source strings into keys, or pushes approved translations as a pull request.
+import { defaultEnvironment } from "@/server/environments";
 import type { JobRow } from "@/server/jobs/runner";
 import { ProviderError, type RepoProvider } from "@/server/repo-sync/providers";
 
@@ -117,12 +118,13 @@ async function pull(
   const text = await provider.readFile(sourcePath);
   if (text === null) throw new Error(`Source file ${sourcePath} was not found in the repository.`);
   const incoming = formats.parse(project["format"]!, text);
+  const environment = await defaultEnvironment(admin, project["org_id"]!);
   const existing = must(
     await admin
       .from("keys")
       .select("id, name, source_text")
       .eq("project_id", project["id"])
-      .eq("environment", "production"),
+      .eq("environment", environment),
     "Loading keys",
   ) as { id: string; name: string; source_text: string }[];
   const byName = new Map(existing.map((k) => [k.name, k]));
@@ -135,7 +137,7 @@ async function pull(
       toCreate.push({
         org_id: project["org_id"],
         project_id: project["id"],
-        environment: "production",
+        environment,
         name: e.key,
         source_text: e.value,
       });
@@ -160,6 +162,7 @@ async function push(
   formats: FormatPort,
   now: Date,
 ): Promise<SyncResult> {
+  const environment = await defaultEnvironment(admin, project["org_id"]!);
   const rows = must(
     await admin
       .from("translations")
@@ -170,7 +173,7 @@ async function push(
   ) as { locale: string; value: string; keys: { name: string; environment: string } }[];
   const byLocale = new Map<string, Entry[]>();
   for (const r of rows)
-    if (r.keys.environment === "production")
+    if (r.keys.environment === environment)
       (byLocale.get(r.locale) ?? byLocale.set(r.locale, []).get(r.locale)!).push({
         key: r.keys.name,
         value: r.value,

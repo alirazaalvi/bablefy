@@ -1,4 +1,5 @@
 // Implements AIW-4 / AIW-5: executes a persisted workflow run step by step on the job runner.
+import { defaultEnvironment } from "@/server/environments";
 import { QuotaExceededError, type ItemResult, type TranslateItem } from "@/server/ai/translate";
 
 type Resp<T = unknown> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
@@ -89,13 +90,14 @@ export function routeStatus(
 }
 
 async function untranslated(ctx: Ctx, limit: number) {
+  const environment = await defaultEnvironment(ctx.deps.admin, ctx.project.org_id);
   const trs = must(
     await ctx.deps.admin
       .from("translations")
       .select("id, key_id, locale, keys!inner(environment)")
       .eq("project_id", ctx.project.id)
       .eq("status", "untranslated")
-      .eq("keys.environment", "production")
+      .eq("keys.environment", environment)
       .limit(limit),
     "Loading untranslated strings",
   ) as unknown as { id: string; key_id: string; locale: string }[];

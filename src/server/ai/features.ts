@@ -1,6 +1,7 @@
 // AI features beyond plain translation. The model only ever returns structured data; nothing it says is executed.
 // Anything that would change a translation is either applied by the caller as the signed-in user (so permissions and
 // review rules still hold) or gated by a score, an unchanged text and the absence of blocking QA findings.
+import { defaultEnvironment } from "@/server/environments";
 import { z } from "zod";
 import {
   openLlm,
@@ -556,7 +557,7 @@ export async function extractGlossary(
     .from("keys")
     .select("source_text")
     .eq("project_id", req.projectId)
-    .eq("environment", "production")
+    .eq("environment", await defaultEnvironment(deps.admin, project.org_id))
     .order("created_at", { ascending: false })
     .limit(150);
   const texts = ((ks ?? []) as { source_text: string }[])
@@ -775,7 +776,7 @@ export async function askAssistant(
       .from("keys")
       .select("id")
       .eq("project_id", project.id)
-      .eq("environment", "production")
+      .eq("environment", await defaultEnvironment(deps.admin, project.org_id))
       .ilike("name", `${likeEscape(s.keyPrefix)}%`)
       .limit(500);
     keyIds = ((data ?? []) as { id: string }[]).map((k) => k.id);
@@ -811,7 +812,7 @@ export async function askAssistant(
   const { data: kd } = await admin
     .from("keys")
     .select("id, name, source_text, max_length")
-    .eq("environment", "production")
+    .eq("environment", await defaultEnvironment(deps.admin, project.org_id))
     .in("id", [...new Set(page.map((r) => r.key_id))]);
   const keys = new Map(
     (
@@ -1134,7 +1135,7 @@ export async function checkConsistency(
   const { data: ks } = await admin
     .from("keys")
     .select("id, name, source_text")
-    .eq("environment", "production")
+    .eq("environment", await defaultEnvironment(deps.admin, project.org_id))
     .in(
       "id",
       rows.map((r) => r.key_id),

@@ -13,11 +13,12 @@ import {
 import { errorMessage } from "@/lib/errors";
 import {
   diffEnvironments,
-  MERGE_PATHS,
+  mergePaths,
   mergeEnvironments,
   type EnvDiff,
   type ProjectRow,
 } from "@/lib/projects/api";
+import { useEnvironments } from "@/lib/projects/environment";
 
 const CHANGE_LABEL = {
   added: "New string",
@@ -39,14 +40,16 @@ export function MergeDialog({
   const [diff, setDiff] = useState<EnvDiff | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [done, setDone] = useState<string | null>(null);
-  const p = MERGE_PATHS[path]!;
+  const { environments } = useEnvironments();
+  const paths = mergePaths(environments);
+  const p = paths[path] ?? paths[0];
   const reset = () => {
     setDiff(null);
     setPicked(new Set());
     setDone(null);
   };
   const compare = useMutation({
-    mutationFn: () => diffEnvironments(project.id, p.from, p.to),
+    mutationFn: () => diffEnvironments(project.id, p!.from, p!.to),
     onSuccess: (d) => {
       setDiff(d);
       setPicked(new Set(d.items.map((i) => i.name)));
@@ -55,7 +58,7 @@ export function MergeDialog({
     onError: (e) => toast.error(errorMessage(e)),
   });
   const merge = useMutation({
-    mutationFn: () => mergeEnvironments(project.id, p.from, p.to, [...picked]),
+    mutationFn: () => mergeEnvironments(project.id, p!.from, p!.to, [...picked]),
     onSuccess: (r) => {
       setDone(`Merged: ${r.created} created, ${r.updated} updated.`);
       setDiff(null);
@@ -100,14 +103,18 @@ export function MergeDialog({
                 reset();
               }}
             >
-              {MERGE_PATHS.map((m, i) => (
+              {paths.map((m, i) => (
                 <option key={m.label} value={i}>
                   {m.label}
                 </option>
               ))}
             </select>
           </div>
-          <Button variant="outline" disabled={compare.isPending} onClick={() => compare.mutate()}>
+          <Button
+            variant="outline"
+            disabled={compare.isPending || !p}
+            onClick={() => compare.mutate()}
+          >
             Compare
           </Button>
         </div>
@@ -125,7 +132,7 @@ export function MergeDialog({
                     diff.total > diff.items.length ? ` (showing ${diff.items.length})` : ""
                   }.`}
               {diff.only_in_target > 0 &&
-                ` ${diff.only_in_target} exist only in ${p.to} and will be left alone.`}
+                ` ${diff.only_in_target} exist only in ${p?.to} and will be left alone.`}
             </p>
             {diff.items.length > 0 && (
               <>
@@ -155,8 +162,8 @@ export function MergeDialog({
                 </ul>
                 {overwrites > 0 && (
                   <p role="alert" className="text-xs text-danger">
-                    {overwrites} approved translation{overwrites === 1 ? "" : "s"} in {p.to} will be
-                    replaced.
+                    {overwrites} approved translation{overwrites === 1 ? "" : "s"} in {p?.to} will
+                    be replaced.
                   </p>
                 )}
                 <div className="flex justify-end">

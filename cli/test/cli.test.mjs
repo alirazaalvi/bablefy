@@ -249,9 +249,10 @@ describe("pull", () => {
     expect(first.stdout).toMatch(/no approved translations yet/);
     const second = await run(["pull"], { cwd: dir });
     expect(second.stdout).toMatch(/unchanged/);
-    expect(requests.find((r) => r.path.endsWith("/export")).query).toMatchObject({
-      environment: "production",
-    });
+    // No environment named: the server uses the organization's default.
+    expect(requests.find((r) => r.path.endsWith("/export")).query).not.toHaveProperty(
+      "environment",
+    );
   });
 
   it("supports --all, --locale, --include-source and --dry-run", async () => {
@@ -300,7 +301,6 @@ describe("push", () => {
       format: "json",
       filename: "en-US.json",
       strategy: "keep",
-      environment: "production",
       text: '{"a":"A","b":"B"}',
     });
     expect(requests.filter((q) => q.method === "POST")).toHaveLength(1);
@@ -361,7 +361,6 @@ describe("pretranslate and pseudo-localization", () => {
     expect(r.stdout).toMatch(/Filled 3 strings/);
     expect(r.stdout).toMatch(/1 skipped for placeholder mismatch/);
     expect(requests.find((q) => q.method === "POST").body).toEqual({
-      environment: "production",
       threshold: 90,
       locales: ["es", "de"],
     });

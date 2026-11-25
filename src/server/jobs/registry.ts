@@ -76,7 +76,7 @@ jobHandlers["workflow_run"] = async () => {
               useGlossary: o.useGlossary,
               modelOverride: o.model,
             },
-            { projectId, environment: "production", items, overwrite: false },
+            { projectId, items, overwrite: false },
           ),
         repoSync: async (projectId, direction) => {
           const { data: cfg } = await supabaseAdmin

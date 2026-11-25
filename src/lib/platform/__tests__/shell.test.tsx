@@ -46,7 +46,7 @@ vi.mock("@/lib/tenant", async (orig) => ({
 
 import { toast } from "sonner";
 import { AppShell } from "@/components/tms/AppShell";
-import { getEnvironment } from "@/lib/projects/environment";
+import { storedEnvironment } from "@/lib/projects/environment";
 
 const renderShell = () =>
   render(
@@ -186,7 +186,7 @@ describe("top bar (UX-5, PRJ-6)", () => {
       "aria-pressed",
       "false",
     );
-    expect(getEnvironment("org1")).toBe("staging");
+    expect(storedEnvironment("org1")).toBe("staging");
   });
 
   it("shows Add Key only to roles that can manage keys, and opens the dialog", () => {

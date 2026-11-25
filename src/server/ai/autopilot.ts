@@ -72,7 +72,6 @@ async function processProject(
       },
       {
         projectId: w.project_id,
-        environment: "production",
         items: w.translate.map(({ keyId, locale }) => ({ keyId, locale })),
         overwrite: false,
       },

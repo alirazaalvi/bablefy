@@ -199,7 +199,7 @@ class Client
      * query.rate_translate: Price per word to translate
      * query.rate_review: Price per word to review
      * query.project_id: Limit to one project
-     * query.environment: dev, staging or production (default production)
+     * query.environment: Environment identifier (default: your default environment)
      */
     public function costEstimate(array $query = []): mixed
     {
@@ -209,7 +209,7 @@ class Client
     /**
      * Create a key.
      *
-     * body.environment One of: production, staging, dev.
+     * body.environment
      * body.name (required)
      * body.source_text
      * body.max_length
@@ -227,7 +227,7 @@ class Client
      *
      * query.locale (required): Language to export
      * query.format: File format (default: the project's)
-     * query.environment: dev, staging or production (default production)
+     * query.environment: Environment identifier (default: your default environment)
      * query.all: Include unapproved translations
      * query.pseudo: Pseudo-localize the output
      */
@@ -247,7 +247,7 @@ class Client
     /**
      * Import a localization file for one locale (API keys: write scope; creates drafts only).
      *
-     * body.environment One of: production, staging, dev.
+     * body.environment
      * body.locale (required)
      * body.format (required) One of: json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx.
      * body.filename (required)
@@ -257,6 +257,14 @@ class Client
     public function importFile(string $projectId, array $body = []): mixed
     {
         return $this->request('POST', "/projects/" . self::enc($projectId) . "/import", [], $body);
+    }
+
+    /**
+     * List environments in release order; one is the default.
+     */
+    public function listEnvironments(): mixed
+    {
+        return $this->request('GET', "/environments", [], null);
     }
 
     /**
@@ -272,7 +280,7 @@ class Client
     /**
      * List keys with translations (cursor pagination).
      *
-     * query.environment: dev, staging or production (default production)
+     * query.environment: Environment identifier (default: your default environment)
      * query.limit: Page size, 1-200 (default 50)
      * query.cursor: next_cursor from the previous page
      */
@@ -317,7 +325,7 @@ class Client
     /**
      * Fill untranslated strings from translation memory as drafts.
      *
-     * body.environment One of: production, staging, dev.
+     * body.environment
      * body.locales
      * body.threshold
      */
@@ -329,7 +337,7 @@ class Client
     /**
      * Find and replace in one language's translations (dry_run defaults to true: preview first).
      *
-     * body.environment One of: production, staging, dev.
+     * body.environment
      * body.locale (required)
      * body.find (required)
      * body.replace
@@ -347,7 +355,7 @@ class Client
      * Progress in words per language, contributors and daily activity (query: project_id, environment, from, to).
      *
      * query.project_id: Limit to one project
-     * query.environment: dev, staging or production (default production)
+     * query.environment: Environment identifier (default: your default environment)
      * query.from: Start date (YYYY-MM-DD)
      * query.to: End date (YYYY-MM-DD)
      */

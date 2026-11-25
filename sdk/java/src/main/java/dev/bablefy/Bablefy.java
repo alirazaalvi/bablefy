@@ -266,7 +266,7 @@ public final class Bablefy {
      * <p>query rate_translate: Price per word to translate
      * <p>query rate_review: Price per word to review
      * <p>query project_id: Limit to one project
-     * <p>query environment: dev, staging or production (default production)
+     * <p>query environment: Environment identifier (default: your default environment)
      */
     public JsonNode costEstimate() {
         return costEstimate(null);
@@ -278,7 +278,7 @@ public final class Bablefy {
 
     /**
      * Create a key.
-     * <p>body environment One of: production, staging, dev.
+     * <p>body environment
      * <p>body name (required)
      * <p>body source_text
      * <p>body max_length
@@ -294,7 +294,7 @@ public final class Bablefy {
      * Export a locale as a localization file (approved translations unless all=true).
      * <p>query locale (required): Language to export
      * <p>query format: File format (default: the project's)
-     * <p>query environment: dev, staging or production (default production)
+     * <p>query environment: Environment identifier (default: your default environment)
      * <p>query all: Include unapproved translations
      * <p>query pseudo: Pseudo-localize the output
      */
@@ -311,7 +311,7 @@ public final class Bablefy {
 
     /**
      * Import a localization file for one locale (API keys: write scope; creates drafts only).
-     * <p>body environment One of: production, staging, dev.
+     * <p>body environment
      * <p>body locale (required)
      * <p>body format (required) One of: json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx.
      * <p>body filename (required)
@@ -320,6 +320,13 @@ public final class Bablefy {
      */
     public JsonNode importFile(String projectId, Map<String, ?> body) {
         return request("POST", "/projects/" + enc(projectId) + "/import", null, body);
+    }
+
+    /**
+     * List environments in release order; one is the default.
+     */
+    public JsonNode listEnvironments() {
+        return request("GET", "/environments", null, null);
     }
 
     /**
@@ -336,7 +343,7 @@ public final class Bablefy {
 
     /**
      * List keys with translations (cursor pagination).
-     * <p>query environment: dev, staging or production (default production)
+     * <p>query environment: Environment identifier (default: your default environment)
      * <p>query limit: Page size, 1-200 (default 50)
      * <p>query cursor: next_cursor from the previous page
      */
@@ -389,7 +396,7 @@ public final class Bablefy {
 
     /**
      * Fill untranslated strings from translation memory as drafts.
-     * <p>body environment One of: production, staging, dev.
+     * <p>body environment
      * <p>body locales
      * <p>body threshold
      */
@@ -399,7 +406,7 @@ public final class Bablefy {
 
     /**
      * Find and replace in one language's translations (dry_run defaults to true: preview first).
-     * <p>body environment One of: production, staging, dev.
+     * <p>body environment
      * <p>body locale (required)
      * <p>body find (required)
      * <p>body replace
@@ -415,7 +422,7 @@ public final class Bablefy {
     /**
      * Progress in words per language, contributors and daily activity (query: project_id, environment, from, to).
      * <p>query project_id: Limit to one project
-     * <p>query environment: dev, staging or production (default production)
+     * <p>query environment: Environment identifier (default: your default environment)
      * <p>query from: Start date (YYYY-MM-DD)
      * <p>query to: End date (YYYY-MM-DD)
      */

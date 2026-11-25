@@ -335,14 +335,14 @@ func sleep(ctx context.Context, retryAfter string, attempt int) bool {
 //	query rate_translate: Price per word to translate
 //	query rate_review: Price per word to review
 //	query project_id: Limit to one project
-//	query environment: dev, staging or production (default production)
+//	query environment: Environment identifier (default: your default environment)
 func (c *Client) CostEstimate(ctx context.Context, query Params) (any, error) {
 	return c.do(ctx, "GET", "/reports/cost-estimate", query, nil)
 }
 
 // CreateKey: Create a key.
 //
-//	body environment One of: production, staging, dev.
+//	body environment
 //	body name (required)
 //	body source_text
 //	body max_length
@@ -357,7 +357,7 @@ func (c *Client) CreateKey(ctx context.Context, projectId string, body Params) (
 //
 //	query locale (required): Language to export
 //	query format: File format (default: the project's)
-//	query environment: dev, staging or production (default production)
+//	query environment: Environment identifier (default: your default environment)
 //	query all: Include unapproved translations
 //	query pseudo: Pseudo-localize the output
 func (c *Client) ExportFile(ctx context.Context, projectId string, query Params) (any, error) {
@@ -371,7 +371,7 @@ func (c *Client) GetProject(ctx context.Context, projectId string) (any, error) 
 
 // ImportFile: Import a localization file for one locale (API keys: write scope; creates drafts only).
 //
-//	body environment One of: production, staging, dev.
+//	body environment
 //	body locale (required)
 //	body format (required) One of: json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx.
 //	body filename (required)
@@ -379,6 +379,11 @@ func (c *Client) GetProject(ctx context.Context, projectId string) (any, error) 
 //	body strategy One of: keep, overwrite.
 func (c *Client) ImportFile(ctx context.Context, projectId string, body Params) (any, error) {
 	return c.do(ctx, "POST", "/projects/"+enc(projectId)+"/import", nil, body)
+}
+
+// ListEnvironments: List environments in release order; one is the default.
+func (c *Client) ListEnvironments(ctx context.Context) (any, error) {
+	return c.do(ctx, "GET", "/environments", nil, nil)
 }
 
 // ListGlossaryTerms: List glossary terms with translations.
@@ -390,7 +395,7 @@ func (c *Client) ListGlossaryTerms(ctx context.Context, query Params) (any, erro
 
 // ListKeys: List keys with translations (cursor pagination).
 //
-//	query environment: dev, staging or production (default production)
+//	query environment: Environment identifier (default: your default environment)
 //	query limit: Page size, 1-200 (default 50)
 //	query cursor: next_cursor from the previous page
 func (c *Client) ListKeys(ctx context.Context, projectId string, query Params) (any, error) {
@@ -423,7 +428,7 @@ func (c *Client) ListTmSegments(ctx context.Context, query Params) (any, error) 
 
 // PreTranslate: Fill untranslated strings from translation memory as drafts.
 //
-//	body environment One of: production, staging, dev.
+//	body environment
 //	body locales
 //	body threshold
 func (c *Client) PreTranslate(ctx context.Context, projectId string, body Params) (any, error) {
@@ -432,7 +437,7 @@ func (c *Client) PreTranslate(ctx context.Context, projectId string, body Params
 
 // ReplaceInTranslations: Find and replace in one language's translations (dry_run defaults to true: preview first).
 //
-//	body environment One of: production, staging, dev.
+//	body environment
 //	body locale (required)
 //	body find (required)
 //	body replace
@@ -447,7 +452,7 @@ func (c *Client) ReplaceInTranslations(ctx context.Context, projectId string, bo
 // ReportSummary: Progress in words per language, contributors and daily activity (query: project_id, environment, from, to).
 //
 //	query project_id: Limit to one project
-//	query environment: dev, staging or production (default production)
+//	query environment: Environment identifier (default: your default environment)
 //	query from: Start date (YYYY-MM-DD)
 //	query to: End date (YYYY-MM-DD)
 func (c *Client) ReportSummary(ctx context.Context, query Params) (any, error) {

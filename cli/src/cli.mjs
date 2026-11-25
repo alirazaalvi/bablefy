@@ -20,7 +20,7 @@ Commands
 
 Options
   --project <id>     Project id (or BABLEFY_PROJECT)
-  --env <name>       production (default), staging or dev
+  --env <name>       Environment identifier (default: your organization's default)
   --files <pattern>  Where files live, e.g. "locales/{locale}.json"
   --format <name>    json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx (default: the project's)
   --api-url <url>    API base URL (or BABLEFY_API_URL)

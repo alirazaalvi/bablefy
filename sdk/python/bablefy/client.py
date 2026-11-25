@@ -193,19 +193,18 @@ class Bablefy:
         rate_translate: Price per word to translate
         rate_review: Price per word to review
         project_id: Limit to one project
-        environment: dev, staging or production (default production)"""
+        environment: Environment identifier (default: your default environment)"""
         return self._request("GET", f"/reports/cost-estimate", query=_clean({"rate_translate": rate_translate, "rate_review": rate_review, "project_id": project_id, "environment": environment}))
 
     def create_key(self, project_id: str, *, name: str, environment: Optional[str] = None, source_text: Optional[str] = None, max_length: Optional[Dict[str, Any]] = None, plural: Optional[bool] = None, context: Optional[str] = None, tags: Optional[List[Any]] = None) -> Any:
-        """Create a key.
-        environment: One of: production, staging, dev."""
+        """Create a key."""
         return self._request("POST", f"/projects/{_q(project_id)}/keys", body=_clean({"environment": environment, "name": name, "source_text": source_text, "max_length": max_length, "plural": plural, "context": context, "tags": tags}))
 
     def export_file(self, project_id: str, *, locale: str, format: Optional[str] = None, environment: Optional[str] = None, all: Optional[bool] = None, pseudo: Optional[bool] = None) -> Any:
         """Export a locale as a localization file (approved translations unless all=true).
         locale: Language to export
         format: File format (default: the project's)
-        environment: dev, staging or production (default production)
+        environment: Environment identifier (default: your default environment)
         all: Include unapproved translations
         pseudo: Pseudo-localize the output"""
         return self._request("GET", f"/projects/{_q(project_id)}/export", query=_clean({"locale": locale, "format": format, "environment": environment, "all": all, "pseudo": pseudo}))
@@ -216,10 +215,13 @@ class Bablefy:
 
     def import_file(self, project_id: str, *, locale: str, format: str, filename: str, text: str, environment: Optional[str] = None, strategy: Optional[str] = None) -> Any:
         """Import a localization file for one locale (API keys: write scope; creates drafts only).
-        environment: One of: production, staging, dev.
         format: One of: json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx.
         strategy: One of: keep, overwrite."""
         return self._request("POST", f"/projects/{_q(project_id)}/import", body=_clean({"environment": environment, "locale": locale, "format": format, "filename": filename, "text": text, "strategy": strategy}))
+
+    def list_environments(self) -> Any:
+        """List environments in release order; one is the default."""
+        return self._request("GET", f"/environments")
 
     def list_glossary_terms(self, *, project_id: Optional[str] = None) -> Any:
         """List glossary terms with translations.
@@ -228,7 +230,7 @@ class Bablefy:
 
     def list_keys(self, project_id: str, *, environment: Optional[str] = None, limit: Optional[int] = None, cursor: Optional[str] = None) -> Any:
         """List keys with translations (cursor pagination).
-        environment: dev, staging or production (default production)
+        environment: Environment identifier (default: your default environment)
         limit: Page size, 1-200 (default 50)
         cursor: next_cursor from the previous page"""
         return self._request("GET", f"/projects/{_q(project_id)}/keys", query=_clean({"environment": environment, "limit": limit, "cursor": cursor}))
@@ -252,19 +254,17 @@ class Bablefy:
         return self._request("GET", f"/tm/segments", query=_clean({"q": q, "source_locale": source_locale, "target_locale": target_locale, "page": page}))
 
     def pre_translate(self, project_id: str, *, environment: Optional[str] = None, locales: Optional[List[Any]] = None, threshold: Optional[int] = None) -> Any:
-        """Fill untranslated strings from translation memory as drafts.
-        environment: One of: production, staging, dev."""
+        """Fill untranslated strings from translation memory as drafts."""
         return self._request("POST", f"/projects/{_q(project_id)}/pre-translate", body=_clean({"environment": environment, "locales": locales, "threshold": threshold}))
 
     def replace_in_translations(self, project_id: str, *, locale: str, find: str, environment: Optional[str] = None, replace: Optional[str] = None, match_case: Optional[bool] = None, whole_word: Optional[bool] = None, dry_run: Optional[bool] = None, include_approved: Optional[bool] = None) -> Any:
-        """Find and replace in one language's translations (dry_run defaults to true: preview first).
-        environment: One of: production, staging, dev."""
+        """Find and replace in one language's translations (dry_run defaults to true: preview first)."""
         return self._request("POST", f"/projects/{_q(project_id)}/replace", body=_clean({"environment": environment, "locale": locale, "find": find, "replace": replace, "match_case": match_case, "whole_word": whole_word, "dry_run": dry_run, "include_approved": include_approved}))
 
     def report_summary(self, *, project_id: Optional[str] = None, environment: Optional[str] = None, from_: Optional[str] = None, to: Optional[str] = None) -> Any:
         """Progress in words per language, contributors and daily activity (query: project_id, environment, from, to).
         project_id: Limit to one project
-        environment: dev, staging or production (default production)
+        environment: Environment identifier (default: your default environment)
         from_: Start date (YYYY-MM-DD)
         to: End date (YYYY-MM-DD)"""
         return self._request("GET", f"/reports/summary", query=_clean({"project_id": project_id, "environment": environment, "from": from_, "to": to}))

@@ -230,12 +230,12 @@ public sealed class BablefyClient : IDisposable
     /// <remarks>query <c>rate_translate</c>: Price per word to translate</remarks>
     /// <remarks>query <c>rate_review</c>: Price per word to review</remarks>
     /// <remarks>query <c>project_id</c>: Limit to one project</remarks>
-    /// <remarks>query <c>environment</c>: dev, staging or production (default production)</remarks>
+    /// <remarks>query <c>environment</c>: Environment identifier (default: your default environment)</remarks>
     public Task<JsonElement> CostEstimateAsync(IDictionary<string, object?>? query = null, CancellationToken ct = default) =>
         RequestAsync("GET", $"/reports/cost-estimate", query, null, ct);
 
     /// <summary>Create a key.</summary>
-    /// <remarks>body <c>environment</c> One of: production, staging, dev.</remarks>
+    /// <remarks>body <c>environment</c></remarks>
     /// <remarks>body <c>name</c> (required)</remarks>
     /// <remarks>body <c>source_text</c></remarks>
     /// <remarks>body <c>max_length</c></remarks>
@@ -248,7 +248,7 @@ public sealed class BablefyClient : IDisposable
     /// <summary>Export a locale as a localization file (approved translations unless all=true).</summary>
     /// <remarks>query <c>locale</c> (required): Language to export</remarks>
     /// <remarks>query <c>format</c>: File format (default: the project's)</remarks>
-    /// <remarks>query <c>environment</c>: dev, staging or production (default production)</remarks>
+    /// <remarks>query <c>environment</c>: Environment identifier (default: your default environment)</remarks>
     /// <remarks>query <c>all</c>: Include unapproved translations</remarks>
     /// <remarks>query <c>pseudo</c>: Pseudo-localize the output</remarks>
     public Task<JsonElement> ExportFileAsync(string projectId, IDictionary<string, object?>? query = null, CancellationToken ct = default) =>
@@ -259,7 +259,7 @@ public sealed class BablefyClient : IDisposable
         RequestAsync("GET", $"/projects/{Enc(projectId)}", null, null, ct);
 
     /// <summary>Import a localization file for one locale (API keys: write scope; creates drafts only).</summary>
-    /// <remarks>body <c>environment</c> One of: production, staging, dev.</remarks>
+    /// <remarks>body <c>environment</c></remarks>
     /// <remarks>body <c>locale</c> (required)</remarks>
     /// <remarks>body <c>format</c> (required) One of: json, yaml, xliff, po, android_xml, ios_strings, properties, arb, csv, resx.</remarks>
     /// <remarks>body <c>filename</c> (required)</remarks>
@@ -268,13 +268,17 @@ public sealed class BablefyClient : IDisposable
     public Task<JsonElement> ImportFileAsync(string projectId, IDictionary<string, object?>? body = null, CancellationToken ct = default) =>
         RequestAsync("POST", $"/projects/{Enc(projectId)}/import", null, body, ct);
 
+    /// <summary>List environments in release order; one is the default.</summary>
+    public Task<JsonElement> ListEnvironmentsAsync(CancellationToken ct = default) =>
+        RequestAsync("GET", $"/environments", null, null, ct);
+
     /// <summary>List glossary terms with translations.</summary>
     /// <remarks>query <c>project_id</c>: Only this project's terms</remarks>
     public Task<JsonElement> ListGlossaryTermsAsync(IDictionary<string, object?>? query = null, CancellationToken ct = default) =>
         RequestAsync("GET", $"/glossary/terms", query, null, ct);
 
     /// <summary>List keys with translations (cursor pagination).</summary>
-    /// <remarks>query <c>environment</c>: dev, staging or production (default production)</remarks>
+    /// <remarks>query <c>environment</c>: Environment identifier (default: your default environment)</remarks>
     /// <remarks>query <c>limit</c>: Page size, 1-200 (default 50)</remarks>
     /// <remarks>query <c>cursor</c>: next_cursor from the previous page</remarks>
     public Task<JsonElement> ListKeysAsync(string projectId, IDictionary<string, object?>? query = null, CancellationToken ct = default) =>
@@ -299,14 +303,14 @@ public sealed class BablefyClient : IDisposable
         RequestAsync("GET", $"/tm/segments", query, null, ct);
 
     /// <summary>Fill untranslated strings from translation memory as drafts.</summary>
-    /// <remarks>body <c>environment</c> One of: production, staging, dev.</remarks>
+    /// <remarks>body <c>environment</c></remarks>
     /// <remarks>body <c>locales</c></remarks>
     /// <remarks>body <c>threshold</c></remarks>
     public Task<JsonElement> PreTranslateAsync(string projectId, IDictionary<string, object?>? body = null, CancellationToken ct = default) =>
         RequestAsync("POST", $"/projects/{Enc(projectId)}/pre-translate", null, body, ct);
 
     /// <summary>Find and replace in one language's translations (dry_run defaults to true: preview first).</summary>
-    /// <remarks>body <c>environment</c> One of: production, staging, dev.</remarks>
+    /// <remarks>body <c>environment</c></remarks>
     /// <remarks>body <c>locale</c> (required)</remarks>
     /// <remarks>body <c>find</c> (required)</remarks>
     /// <remarks>body <c>replace</c></remarks>
@@ -319,7 +323,7 @@ public sealed class BablefyClient : IDisposable
 
     /// <summary>Progress in words per language, contributors and daily activity (query: project_id, environment, from, to).</summary>
     /// <remarks>query <c>project_id</c>: Limit to one project</remarks>
-    /// <remarks>query <c>environment</c>: dev, staging or production (default production)</remarks>
+    /// <remarks>query <c>environment</c>: Environment identifier (default: your default environment)</remarks>
     /// <remarks>query <c>from</c>: Start date (YYYY-MM-DD)</remarks>
     /// <remarks>query <c>to</c>: End date (YYYY-MM-DD)</remarks>
     public Task<JsonElement> ReportSummaryAsync(IDictionary<string, object?>? query = null, CancellationToken ct = default) =>
