@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addKey, createProject, signUpWithOrg, uniqueEmail } from "../support/app";
+import {
+  addKey,
+  createProject,
+  signUpVerifiedWithOrg,
+  signUpWithOrg,
+  uniqueEmail,
+} from "../support/app";
 
 const row = (page: Page, key: string) =>
   page.getByRole("row", { name: new RegExp(`^${key.replace(/\./g, "\\.")}\\b`) });
@@ -89,7 +95,7 @@ test.describe("working through strings", () => {
   test("offers AI right where the empty translation is, and writes it into the box", async ({
     page,
   }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Inline Ai Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Inline Ai Co");
     await createProject(page, "inline-app", "es");
     await addKey(page, "inline.one", "Hello");
     await page.goto("/strings");

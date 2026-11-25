@@ -75,6 +75,7 @@ export type AiRunRequest = z.infer<typeof body>;
 export interface AiCaller {
   userId: string;
   can: (orgId: string, permission: string) => Promise<boolean>;
+  canLocale: (orgId: string, projectId: string, locale: string) => Promise<boolean>;
 }
 export interface AiRunDeps extends Omit<AiDeps, "userId" | "can"> {
   authenticate: (request: Request) => Promise<AiCaller | null>;
@@ -136,7 +137,7 @@ export async function handleAiRun(request: Request, deps: AiRunDeps): Promise<Re
     );
   try {
     const result = await runAction(
-      { ...deps, userId: caller.userId, can: caller.can },
+      { ...deps, userId: caller.userId, can: caller.can, canLocale: caller.canLocale },
       parsed.data,
     );
     return Response.json({ result });

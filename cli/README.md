@@ -50,7 +50,7 @@ Downloads are cached the way HTTP says, so a repeat `pull` of unchanged files co
 }
 ```
 
-Precedence is flags, then environment (`BABLEFY_API_KEY`, `BABLEFY_API_URL`, `BABLEFY_PROJECT`), then the file. `files` must contain `{locale}` and stay inside the project directory. `environment` is optional: without it (or `--env`) your organization's default environment is used. The default API URL is `https://bablefy.aliraza432.workers.dev`; set `apiUrl` or `BABLEFY_API_URL` to use another deployment.
+Precedence is flags, then environment (`BABLEFY_API_KEY`, `BABLEFY_API_URL`, `BABLEFY_PROJECT`), then the file. `files` must contain `{locale}` and stay inside the project directory. `environment` is optional: without it (or `--env`) your organization's default environment is used. The default API URL is `https://bablefy.aliraza432.workers.dev`; to use another deployment, set `BABLEFY_API_URL` (or pass `--api-url`). The address must use https (plain http only for localhost). An `apiUrl` in `bablefy.json` alone is refused, so a changed config file cannot redirect your API key.
 
 Formats: `json`, `yaml`, `xliff`, `po`, `android_xml`, `ios_strings`, `properties`, `arb`, `csv`, `resx` (the project's format by default).
 

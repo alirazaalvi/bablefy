@@ -29,6 +29,8 @@ export interface AiDeps {
   /** Null for the autopilot, which acts as the system. */
   userId: string | null;
   can: (orgId: string, permission: string) => Promise<boolean>;
+  /** Language assignments of the person asking; absent for the system, which has none. */
+  canLocale?: ((orgId: string, projectId: string, locale: string) => Promise<boolean>) | undefined;
   decrypt: (ciphertext: string) => Promise<string>;
   platformKey?: string | undefined;
   makeLlm: (cfg: LlmConfig) => Llm;
@@ -201,7 +203,12 @@ export async function openLlm(
           _needed: credits(inChars + 2000),
           _source: "platform",
         });
-        if (q.error) throw new QuotaExceededError(q.error.message);
+        if (q.error) {
+          // Not a spent quota: say what to do instead.
+          if (/verify your email/i.test(q.error.message))
+            throw new AiUnavailableError(q.error.message);
+          throw new QuotaExceededError(q.error.message);
+        }
         if (projectId) {
           const over = await deps.admin.rpc("ai_project_over_budget", {
             _project: projectId,

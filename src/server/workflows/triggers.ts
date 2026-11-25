@@ -121,39 +121,47 @@ export async function handleRepoPush(request: Request, deps: TriggerDeps): Promi
           ?.path_with_namespace ?? ""),
   );
   const branch = String(payload["ref"] ?? "").replace(/^refs\/heads\//, "");
-  const { data: cfg } = await deps.admin
+  // Anyone can register any repository name, so several projects may claim this one. The signature decides: only the
+  // trigger whose secret verifies the delivery is started, and another organization's claim changes nothing.
+  const { data: configs } = await deps.admin
     .from("repo_sync_configs")
     .select("project_id, branch")
     .eq("repo", repo)
-    .eq("provider", github ? "github" : "gitlab")
-    .maybeSingle();
-  if (!cfg || (cfg as { branch: string }).branch !== branch)
-    return Response.json({ ignored: true }, { status: 202 });
-  const { data: wf } = await deps.admin
-    .from("workflows")
-    .select("id")
-    .eq("project_id", (cfg as { project_id: string }).project_id)
-    .maybeSingle();
-  if (!wf) return Response.json({ ignored: true }, { status: 202 });
-  const { data } = await deps.admin
-    .from("workflow_triggers")
-    .select(TRIGGER_COLS)
-    .eq("workflow_id", (wf as { id: string }).id)
-    .eq("kind", "repo_push")
-    .maybeSingle();
-  const t = data as Trigger | null;
-  if (!t || !t.enabled || !t.secret_ciphertext)
-    return Response.json({ ignored: true }, { status: 202 });
-  const secret = await deps.decrypt(t.secret_ciphertext);
-  const ok = github
-    ? safeEqual(
-        request.headers.get("x-hub-signature-256") ?? "",
-        `sha256=${await hmacHex(secret, body)}`,
-      )
-    : safeEqual(request.headers.get("x-gitlab-token") ?? "", secret);
-  if (!ok) return Response.json({ error: "Invalid signature" }, { status: 401 });
-  return start(deps, t, "repo_push");
+    .eq("provider", github ? "github" : "gitlab");
+  let rejected = false;
+  for (const cfg of rows<{ project_id: string; branch: string }>(configs)) {
+    if (cfg.branch !== branch) continue;
+    const { data: workflows } = await deps.admin
+      .from("workflows")
+      .select("id")
+      .eq("project_id", cfg.project_id);
+    for (const wf of rows<{ id: string }>(workflows)) {
+      const { data: triggers } = await deps.admin
+        .from("workflow_triggers")
+        .select(TRIGGER_COLS)
+        .eq("workflow_id", wf.id)
+        .eq("kind", "repo_push");
+      for (const t of rows<Trigger>(triggers)) {
+        if (!t.enabled || !t.secret_ciphertext) continue;
+        const secret = await deps.decrypt(t.secret_ciphertext);
+        const ok = github
+          ? safeEqual(
+              request.headers.get("x-hub-signature-256") ?? "",
+              `sha256=${await hmacHex(secret, body)}`,
+            )
+          : safeEqual(request.headers.get("x-gitlab-token") ?? "", secret);
+        if (ok) return start(deps, t, "repo_push");
+        rejected = true;
+      }
+    }
+  }
+  return rejected
+    ? Response.json({ error: "Invalid signature" }, { status: 401 })
+    : Response.json({ ignored: true }, { status: 202 });
 }
+
+/** A list result; test doubles may answer a single row. */
+const rows = <T>(data: unknown): T[] => (Array.isArray(data) ? data : data ? [data] : []) as T[];
 
 /** Start of the schedule period containing `now` (UTC): the hour, or the day at `hour`. */
 export function periodStart(config: { every?: string; hour?: number }, now: number): number {

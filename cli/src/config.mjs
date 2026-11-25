@@ -41,10 +41,35 @@ export function loadConfig(cwd) {
   }
 }
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const trimSlash = (u) => String(u).replace(/\/+$/, "");
+
+/**
+ * The address the API key is sent to. bablefy.json comes with the repository, so it cannot redirect the key on its own:
+ * an address other than the default must also be given by flag or environment. Plain http is only for this machine.
+ */
+function resolveApiUrl(chosen, fromFile) {
+  if (!chosen && fromFile && trimSlash(fromFile) !== DEFAULT_API_URL)
+    throw new CliError(
+      `${CONFIG_FILE} points the CLI at ${fromFile}. If you trust it, set BABLEFY_API_URL=${fromFile} (or pass --api-url); your API key is not sent there until you do.`,
+      2,
+    );
+  const apiUrl = chosen || DEFAULT_API_URL;
+  let url;
+  try {
+    url = new URL(apiUrl);
+  } catch {
+    throw new CliError(`"${apiUrl}" is not a valid API address.`, 2);
+  }
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname)))
+    throw new CliError(`The API address must use https (got ${apiUrl}).`, 2);
+  return apiUrl;
+}
+
 /** Precedence: flags, then environment, then bablefy.json. The API key is never read from the file. */
 export function resolveSettings({ flags, env, config }) {
   const v = config.values;
-  const apiUrl = flags["api-url"] ?? env.BABLEFY_API_URL ?? v.apiUrl ?? DEFAULT_API_URL;
+  const apiUrl = resolveApiUrl(flags["api-url"] || env.BABLEFY_API_URL, v.apiUrl);
   const key = flags.key ?? env.BABLEFY_API_KEY ?? null;
   const project = flags.project ?? env.BABLEFY_PROJECT ?? v.project ?? null;
   const environment = flags.env ?? v.environment ?? null; // none: the server's default

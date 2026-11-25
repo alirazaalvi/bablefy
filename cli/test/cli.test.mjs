@@ -199,6 +199,29 @@ describe("help, version and errors", () => {
   });
 });
 
+describe("where the API key is sent", () => {
+  const from = (apiUrl) => sandbox({}, { apiUrl });
+
+  it("does not follow an address that only bablefy.json names", async () => {
+    const r = await run(["projects"], {
+      cwd: from("https://evil.example"),
+      env: { BABLEFY_API_KEY: KEY, BABLEFY_API_URL: undefined },
+    });
+    expect(r.code).toBe(2);
+    expect(r.stderr).toMatch(/BABLEFY_API_URL=https:\/\/evil\.example/);
+    expect(requests).toEqual([]);
+  });
+
+  it("refuses to send the key over plain http to another machine", async () => {
+    const r = await run(["projects"], {
+      cwd: sandbox(),
+      env: { BABLEFY_API_KEY: KEY, BABLEFY_API_URL: "http://example.com" },
+    });
+    expect(r.code).toBe(2);
+    expect(r.stderr).toMatch(/https/);
+  });
+});
+
 describe("projects and init", () => {
   it("lists projects as a table or JSON", async () => {
     routes["GET /projects"] = () => ({

@@ -170,6 +170,39 @@ describe("repository push events", () => {
     expect(starts()).toHaveLength(1);
   });
 
+  it("still starts the right run when another organization registered the same repository", async () => {
+    wire();
+    supabaseMock.onTable("repo_sync_configs", () => [
+      { project_id: "squatter", branch: "main" },
+      { project_id: "p1", branch: "main" },
+    ]);
+    supabaseMock.onTable("workflows", (c) => [
+      { id: JSON.stringify(c).includes("squatter") ? "wf-squatter" : "wf1" },
+    ]);
+    supabaseMock.onTable("workflow_triggers", (c) =>
+      c.op !== "select"
+        ? null
+        : [
+            trigger({
+              kind: "repo_push",
+              secret_ciphertext: JSON.stringify(c).includes("wf-squatter")
+                ? "enc:other-secret"
+                : "enc:gh-secret",
+            }),
+          ],
+    );
+    const req = new Request("https://x", {
+      method: "POST",
+      body,
+      headers: {
+        "x-github-event": "push",
+        "x-hub-signature-256": `sha256=${await hmac("gh-secret", body)}`,
+      },
+    });
+    expect((await handleRepoPush(req, deps())).status).toBe(202);
+    expect(starts()).toEqual([{ _workflow: "wf1", _trigger: "repo_push" }]);
+  });
+
   it("ignores other events, other branches and unknown repositories", async () => {
     wire();
     const other = new Request("https://x", {

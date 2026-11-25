@@ -31,16 +31,19 @@ export const Route = createFileRoute("/api/ai/run")({
           authenticate: async (req) => {
             const who = await identityFromRequest(req, jwtSecret());
             if (!who) return null;
+            const ask = async (name: string, args: Record<string, unknown>) =>
+              !!(await getDatabase().execute(who, { kind: "rpc", name, args })).data;
             return {
               userId: who.sub,
-              can: async (orgId, permission) =>
-                !!(
-                  await getDatabase().execute(who, {
-                    kind: "rpc",
-                    name: "has_permission",
-                    args: { _org: orgId, _user: who.sub, _perm: permission },
-                  })
-                ).data,
+              can: (orgId, permission) =>
+                ask("has_permission", { _org: orgId, _user: who.sub, _perm: permission }),
+              canLocale: (orgId, projectId, locale) =>
+                ask("can_edit_locale", {
+                  _org: orgId,
+                  _user: who.sub,
+                  _project: projectId,
+                  _target: locale,
+                }),
             };
           },
         });

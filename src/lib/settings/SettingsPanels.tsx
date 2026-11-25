@@ -442,8 +442,9 @@ export function SsoSection() {
                   checked={f.requireSso}
                   onCheckedChange={(v) => set({ requireSso: v })}
                   aria-label="Require SSO"
+                  disabled
                 />
-                Require SSO (disables password sign-in for these domains)
+                Require SSO (not available yet: password sign-in stays on)
               </label>
               <label className="flex items-center gap-2">
                 <Switch

@@ -405,7 +405,7 @@ describe.skipIf(!hasDb)("platform services", () => {
       ).toBeTruthy();
     });
 
-    it("looks up domains publicly, provisions members, enforces SSO and rejects overlapping domains", async () => {
+    it("looks up domains publicly, provisions members, never blocks passwords and rejects overlapping domains", async () => {
       const t = await setup("Enterprise");
       const cfg = cfgFor("acme2.com");
       await (await db.as(t.owner)).q(cfg, [t.org, true]);
@@ -413,7 +413,8 @@ describe.skipIf(!hasDb)("platform services", () => {
       const [l] = await anon.q<{ org_id: string; protocol: string; require_sso: boolean }>(
         "select * from public.sso_lookup('person@ACME2.com')",
       );
-      expect(l).toMatchObject({ org_id: t.org, protocol: "saml", require_sso: true });
+      // "Require SSO" is saved but not applied until SSO sign-in exists and domains are verified.
+      expect(l).toMatchObject({ org_id: t.org, protocol: "saml", require_sso: false });
       expect(await anon.q("select * from public.sso_lookup('x@other.org')")).toEqual([]);
       expect(
         (
@@ -421,7 +422,7 @@ describe.skipIf(!hasDb)("platform services", () => {
             "select public.password_signin_allowed('person@acme2.com') as ok",
           )
         )[0].ok,
-      ).toBe(false);
+      ).toBe(true);
       expect(
         (
           await anon.q<{ ok: boolean }>(

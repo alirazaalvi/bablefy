@@ -144,6 +144,7 @@ export async function handleAuth(
           await deps.service.signIn(
             { email: String(body["email"] ?? ""), password: String(body["password"] ?? "") },
             ua,
+            clientIp(request),
           ),
         );
       case "signin/mfa":

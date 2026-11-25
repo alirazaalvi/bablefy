@@ -18,7 +18,11 @@ const valid = {
 
 function deps(over: Partial<HttpDeps> = {}): HttpDeps {
   return {
-    authenticate: async () => ({ userId: "u1", can: async () => true }),
+    authenticate: async () => ({
+      userId: "u1",
+      can: async () => true,
+      canLocale: async () => true,
+    }),
     admin: supabaseMock.client as never,
     translator: { translate: vi.fn(async () => "Hola") },
     decrypt: async (c) => c,
@@ -48,6 +52,26 @@ describe("POST /api/ai/translate", () => {
       provider: "platform",
       model: "m",
     }));
+  });
+
+  it("does not translate into a language the caller is not assigned to", async () => {
+    const translate = vi.fn(async () => "Hola");
+    const res = await handleTranslate(
+      post(valid),
+      deps({
+        translator: { translate },
+        authenticate: async () => ({
+          userId: "u1",
+          can: async () => true,
+          canLocale: async (_org, _project, locale) => locale !== "es",
+        }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).results).toEqual([
+      expect.objectContaining({ status: "error", error: "You are not assigned to this language" }),
+    ]);
+    expect(translate).not.toHaveBeenCalled();
   });
 
   it("returns per-item results for a valid authenticated request", async () => {
@@ -82,7 +106,13 @@ describe("POST /api/ai/translate", () => {
       (
         await handleTranslate(
           post(valid),
-          deps({ authenticate: async () => ({ userId: "u1", can: async () => false }) }),
+          deps({
+            authenticate: async () => ({
+              userId: "u1",
+              can: async () => false,
+              canLocale: async () => true,
+            }),
+          }),
         )
       ).status,
     ).toBe(403);

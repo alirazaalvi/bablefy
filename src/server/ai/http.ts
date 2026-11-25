@@ -25,6 +25,8 @@ const bodySchema = z.object({
 export interface Caller {
   userId: string;
   can: (orgId: string, permission: string) => Promise<boolean>;
+  /** The team's language assignments: whether this person may write this language in this project. */
+  canLocale: (orgId: string, projectId: string, locale: string) => Promise<boolean>;
 }
 export interface HttpDeps {
   authenticate: (request: Request) => Promise<Caller | null>;
@@ -56,6 +58,7 @@ export async function handleTranslate(request: Request, deps: HttpDeps): Promise
         admin: deps.admin,
         userId: caller.userId,
         can: caller.can,
+        canLocale: caller.canLocale,
         translator: deps.translator,
         decrypt: deps.decrypt,
         platformKey: deps.platformKey,

@@ -152,7 +152,7 @@ export async function reviewTranslations(
   const { admin } = deps;
   const { data: trs } = await admin
     .from("translations")
-    .select("id, org_id, project_id, key_id, locale, value, status")
+    .select("id, org_id, project_id, key_id, locale, value, status, author_id")
     .in("id", req.translationIds);
   const rows = (trs ?? []) as {
     id: string;
@@ -162,6 +162,7 @@ export async function reviewTranslations(
     locale: string;
     value: string;
     status: string;
+    author_id: string | null;
   }[];
   if (rows.length === 0) throw new Error("Translation not found");
   const orgId = rows[0]!.org_id;
@@ -192,6 +193,22 @@ export async function reviewTranslations(
       source: "review",
       actor: deps.userId,
     });
+  // Asking for a review must not approve what the person asking could not approve by hand: they need the right, the
+  // language, and (below owner and admin) it cannot be their own text. The system follows the project's rule alone.
+  const mayApprove = async (t: (typeof rows)[number]) => {
+    const userId = deps.userId;
+    if (userId === null) return true;
+    if (!(await deps.can(orgId, "translations.approve"))) return false;
+    if (deps.canLocale && !(await deps.canLocale(orgId, t.project_id, t.locale))) return false;
+    if (t.author_id !== userId) return true;
+    const { data } = await admin
+      .from("organization_members")
+      .select("role")
+      .eq("org_id", orgId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    return data?.role === "owner" || data?.role === "admin";
+  };
   const out: ReviewResult[] = [];
   const reviewOne = async (t: (typeof rows)[number]): Promise<ReviewResult | null> => {
     const key = keys.get(t.key_id);
@@ -288,7 +305,7 @@ export async function reviewTranslations(
         .eq("project_id", t.project_id)
         .maybeSingle();
       const min = s?.auto_approve_min as number | null | undefined;
-      if (min) {
+      if (min && (await mayApprove(t))) {
         const ok = await admin.rpc("system_auto_approve", { _translation: t.id, _min: min });
         autoApproved = ok.data === true;
         if (autoApproved) await batch.note(t.id, "approve");

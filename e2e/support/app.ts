@@ -80,6 +80,17 @@ export async function signUpWithOrg(page: Page, email: string, orgName = "Acme C
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
+/**
+ * Like signUpWithOrg, with the address already confirmed: the included AI credits need a verified owner. (The
+ * verification journey itself is covered by auth.spec.)
+ */
+export async function signUpVerifiedWithOrg(page: Page, email: string, orgName = "Acme Corp") {
+  await signUpWithOrg(page, email, orgName);
+  await sql("update auth.users set email_confirmed_at = now() where lower(email) = lower($1)", [
+    email,
+  ]);
+}
+
 export async function createProject(page: Page, name: string, targets = "es, de", format?: string) {
   await page.goto("/projects");
   await page.getByRole("button", { name: "New project" }).click();

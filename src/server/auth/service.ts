@@ -28,6 +28,9 @@ export class AuthError extends Error {
 export const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
 const MFA_CHALLENGE_SECONDS = 5 * 60;
+/** Failed sign-ins per 15 minutes: from one address for one account, and for one account from everywhere. */
+const MAX_FAILURES_PER_ADDRESS = 8;
+const MAX_FAILURES_PER_ACCOUNT = 50;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export interface AuthUser {
@@ -260,13 +263,22 @@ export function createAuthService(deps: AuthDeps) {
     async signIn(
       input: { email: string; password: string },
       userAgent: string | null = null,
+      address = "unknown",
     ): Promise<Tokens> {
       const email = String(input.email ?? "")
         .trim()
         .toLowerCase();
-      if (!email || typeof input.password !== "string")
+      // Only a real address may name a counter, so nobody can fill another one (the second factor's, say).
+      if (!EMAIL.test(email) || email.length > 254 || typeof input.password !== "string")
         throw new AuthError(400, "invalid_credentials", "Invalid login credentials");
-      if ((await one("select auth.attempts_exceeded($1) as blocked", [email]))?.["blocked"])
+      // An email cannot contain a space, so this key cannot be forged through the email field.
+      const fromHere = `${email} ${address}`;
+      const blocked = async (key: string, max: number) =>
+        !!(await one("select auth.attempts_exceeded($1, $2) as blocked", [key, max]))?.["blocked"];
+      if (
+        (await blocked(fromHere, MAX_FAILURES_PER_ADDRESS)) ||
+        (await blocked(email, MAX_FAILURES_PER_ACCOUNT))
+      )
         throw new AuthError(
           429,
           "too_many_attempts",
@@ -278,7 +290,8 @@ export function createAuthService(deps: AuthDeps) {
         input.password,
         cred ? String(cred["password_hash"]) : DUMMY_HASH,
       );
-      await deps.sql("select auth.record_attempt($1, $2)", [email, !!cred && ok]);
+      for (const key of [fromHere, email])
+        await deps.sql("select auth.record_attempt($1, $2)", [key, !!cred && ok]);
       if (!cred || !ok)
         throw new AuthError(400, "invalid_credentials", "Invalid login credentials");
       // Only revealed after the password checked out, so it cannot be used to probe for accounts.

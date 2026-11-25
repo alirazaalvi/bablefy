@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addKey, createProject, signUpWithOrg, sql, uniqueEmail } from "../support/app";
+import { addKey, createProject, signUpVerifiedWithOrg, sql, uniqueEmail } from "../support/app";
 import { createApiKey, mcpClient } from "../support/mcp";
 
 const CRON = { authorization: "Bearer e2e-cron-secret" };
@@ -21,7 +21,7 @@ async function translate(page: Page, key: string, value: string, submit = false)
 
 test.describe("AI review and the review queue", () => {
   test("scores a translation in the editor and orders the queue by risk", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Review Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Review Co");
     await createProject(page, "rev-app", "es");
     await addKey(page, "rev.good", "Hello");
     await addKey(page, "rev.risky", "Goodbye");
@@ -56,7 +56,7 @@ test.describe("AI review and the review queue", () => {
 
 test.describe("AI fixes and source checks", () => {
   test("fixes a QA finding with AI and applies it as a draft", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Fix Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Fix Co");
     await createProject(page, "fix-app", "es");
     await addKey(page, "fix.one", "Free trial");
     await page.goto("/settings");
@@ -86,7 +86,7 @@ test.describe("AI fixes and source checks", () => {
   });
 
   test("checks the source text and saves suggested context", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Source Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Source Co");
     await createProject(page, "src-app", "es");
     await addKey(page, "src.post", "Post");
     await page.goto("/strings");
@@ -105,7 +105,7 @@ test.describe("AI fixes and source checks", () => {
 
 test.describe("project AI settings, glossary and memory", () => {
   test("saves a style guide and autopilot switches", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Style Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Style Co");
     await createProject(page, "style-app", "es");
     await page.goto("/projects");
     await page.getByRole("link", { name: /style-app/ }).click();
@@ -128,7 +128,7 @@ test.describe("project AI settings, glossary and memory", () => {
   });
 
   test("finds glossary terms with AI and imports the ticked ones", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Gloss Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Gloss Co");
     await createProject(page, "gloss-app", "es");
     await addKey(page, "g.one", "Open your workspace");
     await page.goto("/glossaries");
@@ -143,7 +143,7 @@ test.describe("project AI settings, glossary and memory", () => {
 
   test("lists conflicting memory segments and removes the others", async ({ page }) => {
     const email = uniqueEmail();
-    await signUpWithOrg(page, email, "Mem Co");
+    await signUpVerifiedWithOrg(page, email, "Mem Co");
     await sql(
       `insert into public.translation_memory(org_id, source_locale, target_locale, source_text, target_text)
        select m.org_id, 'en-US', 'es', 'Save', t from public.organization_members m join auth.users u on u.id = m.user_id,
@@ -167,7 +167,7 @@ test.describe("assistant, comment translation and report summary", () => {
   test("answers a search, proposes a rewrite and applies the chosen edit as a draft", async ({
     page,
   }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Ask Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Ask Co");
     await createProject(page, "ask-app", "es");
     await addKey(page, "ask.one", "One");
     await page.goto("/strings");
@@ -192,7 +192,7 @@ test.describe("assistant, comment translation and report summary", () => {
   });
 
   test("translates a comment on demand and summarizes a report", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Talk Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Talk Co");
     await createProject(page, "talk-app", "es");
     await addKey(page, "talk.one", "One");
     await page.goto("/strings");
@@ -220,7 +220,7 @@ test.describe("autopilot runs", () => {
       page,
       request,
     }) => {
-      await signUpWithOrg(page, uniqueEmail(), "Auto Co");
+      await signUpVerifiedWithOrg(page, uniqueEmail(), "Auto Co");
       await createProject(page, "auto-app", "es");
       await addKey(page, "auto.one", "One");
       await page.goto("/projects");
@@ -258,7 +258,7 @@ test.describe("autopilot runs", () => {
       page,
       request,
     }) => {
-      await signUpWithOrg(page, uniqueEmail(), "Ask Co");
+      await signUpVerifiedWithOrg(page, uniqueEmail(), "Ask Co");
       await createProject(page, "ask-app", "es");
       await addKey(page, "ask.post", "Post");
       await addKey(page, "ask.home", "Home");
@@ -298,7 +298,7 @@ test.describe("autopilot runs", () => {
       page,
       request,
     }) => {
-      await signUpWithOrg(page, uniqueEmail(), "Ask Agent Co");
+      await signUpVerifiedWithOrg(page, uniqueEmail(), "Ask Agent Co");
       await createProject(page, "ask-agent", "es");
       await addKey(page, "ask.post", "Post");
       await page.goto("/projects");
@@ -343,7 +343,7 @@ test.describe("autopilot runs", () => {
       page,
       request,
     }) => {
-      await signUpWithOrg(page, uniqueEmail(), "Tools Co");
+      await signUpVerifiedWithOrg(page, uniqueEmail(), "Tools Co");
       await createProject(page, "tools-app", "es");
       await addKey(page, "tools.one", "Goodbye");
       await page.goto("/strings");
@@ -390,7 +390,7 @@ test.describe("autopilot runs", () => {
       page,
       request,
     }) => {
-      await signUpWithOrg(page, uniqueEmail(), "Undo Co");
+      await signUpVerifiedWithOrg(page, uniqueEmail(), "Undo Co");
       await createProject(page, "undo-app", "es");
       await addKey(page, "undo.one", "One");
       await page.goto("/projects");
@@ -418,7 +418,7 @@ test.describe("autopilot runs", () => {
     });
 
     test("saves model routing in Settings", async ({ page }) => {
-      await signUpWithOrg(page, uniqueEmail(), "Route Co");
+      await signUpVerifiedWithOrg(page, uniqueEmail(), "Route Co");
       await page.goto("/settings");
       const section = page
         .getByRole("heading", { name: "Model routing" })
@@ -440,7 +440,7 @@ test.describe("autopilot runs", () => {
 test.describe("more AI tools", () => {
   test("learns style rules from reviewer edits and keeps a monthly budget", async ({ page }) => {
     const email = uniqueEmail();
-    await signUpWithOrg(page, email, "Learn Co");
+    await signUpVerifiedWithOrg(page, email, "Learn Co");
     await createProject(page, "learn-app", "es");
     for (const k of ["l.one", "l.two", "l.three"]) await addKey(page, k, "Text " + k);
     await sql(
@@ -469,7 +469,7 @@ test.describe("more AI tools", () => {
   });
 
   test("shows AI usage by feature after use", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Usage Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Usage Co");
     await page.goto("/reports");
     await expect(page.getByRole("region", { name: "AI usage" })).toContainText("No AI usage");
     await page.getByRole("button", { name: "Summarize with AI" }).click();
@@ -487,7 +487,7 @@ test.describe("more AI tools", () => {
 
 test.describe("assistant actions, consistency and documents", () => {
   test("creates a suggested task and glossary term from the assistant", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Act Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Act Co");
     await createProject(page, "act-app", "es");
     await addKey(page, "act.one", "Hello");
     await page.goto("/assistant");
@@ -510,7 +510,7 @@ test.describe("assistant actions, consistency and documents", () => {
   });
 
   test("checks consistency and translates a document", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Doc Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Doc Co");
     await createProject(page, "doc-app", "es");
     for (const k of ["inc.one", "inc.two", "inc.three", "inc.four"])
       await addKey(page, k, "Save " + k);
@@ -531,7 +531,7 @@ test.describe("assistant actions, consistency and documents", () => {
   });
 
   test("builds a workflow from a description", async ({ page }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Flow Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Flow Co");
     await createProject(page, "flow-app", "es");
     await page.goto("/workflows");
     await page.getByRole("button", { name: "Describe a workflow" }).click();
@@ -553,7 +553,7 @@ test.describe("assistant actions, consistency and documents", () => {
 test.describe("routing and digest", () => {
   test("routes a language to another provider on the Enterprise plan", async ({ page }) => {
     const email = uniqueEmail();
-    await signUpWithOrg(page, email, "Route Co");
+    await signUpVerifiedWithOrg(page, email, "Route Co");
     await page.goto("/settings");
     await expect(page.getByText("Language routing")).toHaveCount(0);
     await sql(`update public.organizations set plan = 'Enterprise' where name = 'Route Co'`);
@@ -566,7 +566,7 @@ test.describe("routing and digest", () => {
   });
 
   test("posts the weekly digest to a subscribed chat webhook once", async ({ page, request }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Digest Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Digest Co");
     await createProject(page, "digest-app", "es");
     await page.goto("/settings");
     await page.getByRole("button", { name: "Add webhook" }).click();
@@ -597,7 +597,7 @@ test.describe("connecting your own AI account", () => {
   test("connects GitHub Models with a token on any plan, makes it the default and removes it", async ({
     page,
   }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Own Key Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Own Key Co");
     await page.goto("/settings");
     const section = page.getByRole("region", { name: "Machine translation" });
     await expect(section.getByText("Using the platform provider")).toBeVisible();
@@ -633,7 +633,7 @@ test.describe("connecting your own AI account", () => {
   test("explains that a Claude.ai plan cannot be used and points to an API key", async ({
     page,
   }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Claude Key Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Claude Key Co");
     await page.goto("/settings");
     const section = page.getByRole("region", { name: "Machine translation" });
     await expect(
@@ -647,7 +647,7 @@ test.describe("bulk AI translation", () => {
   test("translates every untranslated string in the current view with the project's context, leaving existing text alone", async ({
     page,
   }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Bulk Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Bulk Co");
     await createProject(page, "bulk-app", "es");
     for (const [k, v] of [
       ["bulk.one", "One"],

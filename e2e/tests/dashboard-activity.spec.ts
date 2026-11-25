@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addKey, createProject, signUpWithOrg, uniqueEmail } from "../support/app";
+import {
+  addKey,
+  createProject,
+  signUpVerifiedWithOrg,
+  signUpWithOrg,
+  uniqueEmail,
+} from "../support/app";
 
 const row = (page: Page, key: string) =>
   page.getByRole("row", { name: new RegExp(`^${key.replace(/\./g, "\\.")}\\b`) });
@@ -126,7 +132,7 @@ test.describe("getting started", () => {
   test("walks a new organization from nothing to its first translation, one obvious button at a time", async ({
     page,
   }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Onboard Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Onboard Co");
     await page.goto("/");
     const card = page.getByRole("region", { name: "Getting started" });
     await expect(card).toContainText("0 of 4 done");

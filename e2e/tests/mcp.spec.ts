@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { addKey, createProject, signUpWithOrg, sql, uniqueEmail } from "../support/app";
+import {
+  addKey,
+  createProject,
+  signUpVerifiedWithOrg,
+  signUpWithOrg,
+  sql,
+  uniqueEmail,
+} from "../support/app";
 import { createApiKey, mcpClient } from "../support/mcp";
 
 test.describe("MCP server for AI agents", () => {
@@ -42,7 +49,7 @@ test.describe("MCP server for AI agents", () => {
     page,
     request,
   }) => {
-    await signUpWithOrg(page, uniqueEmail(), "Agent Co");
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Agent Co");
     await createProject(page, "agent-app", "es");
     await addKey(page, "agent.hello", "Hello");
     await addKey(page, "agent.bye", "Goodbye");

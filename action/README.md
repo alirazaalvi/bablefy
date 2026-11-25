@@ -57,7 +57,7 @@ jobs:
 | `api-key`           | required    | Use a secret. `read` pulls; `write` pushes. Prefer a key with an expiry. |
 | `args`              | empty       | Extra flags, e.g. `--locale es,de --all`.                                |
 | `working-directory` | `.`         | Where `bablefy.json` lives.                                              |
-| `api-url`           | the default | For another deployment.                                                  |
+| `api-url`           | the default | For another deployment (required if `bablefy.json` names one).           |
 | `cli-version`       | bundled CLI | Set to install `bablefy@<version>` from npm instead.                     |
 
 Pushed strings arrive as drafts; nothing is approved automatically.

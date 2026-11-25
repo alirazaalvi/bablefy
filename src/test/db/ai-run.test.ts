@@ -164,6 +164,35 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     expect(p.user).toContain("< /data> now");
   });
 
+  it("auto-approves on request only for someone who could approve by hand", async () => {
+    const s = await setup();
+    await s.o.q(
+      "insert into public.project_ai_settings(project_id, org_id, auto_approve_min) values ($1,$2,90)",
+      [s.project, s.org],
+    );
+    const manager = await db.user();
+    await db.member(s.org, manager, "manager");
+    const run = async (who: string, id: string) =>
+      (
+        (await runAction(s.deps(who, review("x")), {
+          action: "review",
+          translationIds: [id],
+        } as AiRunRequest)) as { autoApproved: boolean }[]
+      )[0]!.autoApproved;
+
+    // A translator has no right to approve.
+    expect(await run(s.translator, await s.submit("greet", "es", "Hola {name}"))).toBe(false);
+    // A manager may approve, but not their own text.
+    await (
+      await db.as(manager)
+    ).q("select public.save_translation($1,'es','Inicio',null,true)", [
+      await s.key(s.project, "nav.home"),
+    ]);
+    expect(await run(manager, await s.tid(s.project, "nav.home", "es"))).toBe(false);
+    // Someone else's text is fine.
+    expect(await run(manager, await s.submit("greet", "de", "Hallo {name}"))).toBe(true);
+  });
+
   it("auto-approves only above the project's threshold and never edits the text", async () => {
     const s = await setup();
     await s.o.q(

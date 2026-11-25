@@ -62,6 +62,8 @@ export interface TranslateDeps {
   userId: string | null;
   /** Checks a permission for the calling user in the project's organization. */
   can: (orgId: string, permission: string) => Promise<boolean>;
+  /** Language assignments of the person asking; absent for system runs (workflow, autopilot, API key). */
+  canLocale?: ((orgId: string, projectId: string, locale: string) => Promise<boolean>) | undefined;
   translator: Translator;
   decrypt: (ciphertext: string) => Promise<string>;
   platformKey?: string | undefined;
@@ -265,6 +267,7 @@ export async function translateItems(
     tm: string | null;
     creds: Creds;
   }[] = [];
+  const allowedLocales = new Map<string, boolean>();
   for (const item of req.items) {
     const key = keyById.get(item.keyId);
     const t = trOf(item.keyId, item.locale);
@@ -279,6 +282,21 @@ export async function translateItems(
     if (!key || !t) {
       results.set(rid(item), { ...item, status: "error", error: "Translation not found" });
       continue;
+    }
+    if (deps.canLocale) {
+      let allowed = allowedLocales.get(item.locale);
+      if (allowed === undefined) {
+        allowed = await deps.canLocale(project.org_id, req.projectId, item.locale);
+        allowedLocales.set(item.locale, allowed);
+      }
+      if (!allowed) {
+        results.set(rid(item), {
+          ...item,
+          status: "error",
+          error: "You are not assigned to this language",
+        });
+        continue;
+      }
     }
     if (t.value !== "" && !req.overwrite) {
       results.set(rid(item), { ...item, status: "skipped" });
