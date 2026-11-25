@@ -5,7 +5,10 @@ import { supabaseMock } from "@/test/helpers/supabase-mock";
 
 let perms = new Set(["projects.create"]);
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: Record<string, unknown>) => ({ options }),
+  createFileRoute: () => (options: Record<string, unknown>) => ({
+    options,
+    useSearch: () => ({}),
+  }),
   Link: ({
     children,
     to,

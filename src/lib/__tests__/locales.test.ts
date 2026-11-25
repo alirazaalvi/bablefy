@@ -58,3 +58,12 @@ describe("locale catalog", () => {
     expect(searchLocales("", ["en-US", "es"]).map((o) => o.code)).not.toContain("es");
   });
 });
+
+describe("text direction", () => {
+  it("knows which languages are written right to left", async () => {
+    const { isRtl } = await import("@/lib/locales");
+    for (const l of ["ar", "ar-EG", "he", "fa-IR", "ur", "AR"]) expect(isRtl(l), l).toBe(true);
+    for (const l of ["en", "en-US", "es", "de", "zh-CN", "ja", "ru"])
+      expect(isRtl(l), l).toBe(false);
+  });
+});

@@ -11,6 +11,16 @@ export const ROLE_LABELS: Record<OrgRole, string> = {
   reviewer: "Reviewer",
   viewer: "Viewer",
 };
+/** What each role is for, in plain words (the defaults; an owner can change them in the table below). */
+export const ROLE_SUMMARY: Record<OrgRole, string> = {
+  owner: "Everything, including billing, single sign-on and deleting the organization.",
+  admin: "Everything except billing and single sign-on: team, settings, projects and translations.",
+  manager:
+    "Runs projects: creates them, manages strings, imports and exports, glossaries and tasks, and can approve.",
+  translator: "Writes and submits translations and can use AI. Cannot approve or change strings.",
+  reviewer: "Approves or rejects translations. Cannot write them.",
+  viewer: "Can look around and export files. Cannot change anything.",
+};
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 async function rpc<T = unknown>(name: string, args: Record<string, unknown>): Promise<T> {

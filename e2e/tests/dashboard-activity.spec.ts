@@ -26,7 +26,7 @@ test.describe("dashboard", () => {
     await signUpWithOrg(page, uniqueEmail(), "Board Co");
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
-    await expect(page.getByText("Nothing to show yet")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Getting started" })).toBeVisible();
     await expect(page.getByText("Board Co · 0 projects")).toBeVisible();
 
     await createProject(page, "board-app", "es");
@@ -119,5 +119,63 @@ test.describe("activity feed", () => {
     await page.getByLabel("Project", { exact: true }).selectOption({ label: "feed-a" });
     await expect(feed).toContainText("feed.alpha");
     await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+  });
+});
+
+test.describe("getting started", () => {
+  test("walks a new organization from nothing to its first translation, one obvious button at a time", async ({
+    page,
+  }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Onboard Co");
+    await page.goto("/");
+    const card = page.getByRole("region", { name: "Getting started" });
+    await expect(card).toContainText("0 of 4 done");
+    // Step 1: the only button is the next thing to do, and it opens the dialog.
+    await card.getByRole("link", { name: "Create a project" }).click();
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await createProject(page, "first-app", "es");
+
+    await page.goto("/");
+    await expect(card).toContainText("1 of 4 done");
+    await expect(card.getByRole("link", { name: "Import a file" })).toBeVisible();
+    await card.getByRole("link", { name: "Add a key" }).click();
+    await expect(page.getByRole("dialog", { name: "Add key" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await addKey(page, "first.key", "Hello");
+
+    await page.goto("/");
+    await expect(card).toContainText("2 of 4 done");
+    await card.getByRole("link", { name: "Translate with AI" }).click();
+    const bulk = page.getByRole("dialog", { name: "Translate with AI" });
+    await expect(bulk).toContainText("1 untranslated strings match");
+    await bulk.getByRole("button", { name: /^Translate 1/ }).click();
+    await expect(page.getByText("AI translated 1 strings")).toBeVisible();
+
+    await page.goto("/");
+    await expect(card).toContainText("3 of 4 done");
+    await card.getByRole("link", { name: "Open the review queue" }).click();
+    await expect(page).toHaveURL(/\/review/);
+  });
+
+  test("can be hidden and stays hidden on this device", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Hide Co");
+    await createProject(page, "hide-app", "es");
+    await page.goto("/");
+    const card = page.getByRole("region", { name: "Getting started" });
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Hide for now" }).click();
+    await expect(card).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Getting started" })).toHaveCount(0);
+  });
+
+  test("an empty Strings page offers the next step instead of a dead end", async ({ page }) => {
+    await signUpWithOrg(page, uniqueEmail(), "Empty Co");
+    await page.goto("/strings");
+    await page.getByRole("link", { name: "Create a project" }).click();
+    await expect(page.getByRole("dialog", { name: "New project" })).toBeVisible();
   });
 });

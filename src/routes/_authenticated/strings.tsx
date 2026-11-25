@@ -1,6 +1,6 @@
 import { SavedViews } from "@/components/tms/SavedViews";
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -50,7 +50,10 @@ const STATUSES: Status[] = ["untranslated", "draft", "ai", "review", "approved",
 export const Route = createFileRoute("/_authenticated/strings")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { status?: Status; q?: string; project?: string } => ({
+  ): { status?: Status; q?: string; project?: string; action?: "add" | "import" | "ai" } => ({
+    ...(["add", "import", "ai"].includes(search["action"] as string)
+      ? { action: search["action"] as "add" | "import" | "ai" }
+      : {}),
     ...(STATUSES.includes(search["status"] as Status)
       ? { status: search["status"] as Status }
       : {}),
@@ -238,6 +241,16 @@ function StringsPage() {
     return { ids: ids.slice(0, 1000), items: items.slice(0, 1000) };
   }
   const [aiNote, setAiNote] = useState("");
+  // A link from the getting-started checklist can ask for a dialog to be open on arrival (once, when ready).
+  const wanted = useRef(initial.action);
+  useEffect(() => {
+    if (!wanted.current || !pid || locales.isLoading) return;
+    const action = wanted.current;
+    wanted.current = undefined;
+    if (action === "ai") void openBulk("ai");
+    else setDialog(action);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the page can act on the request
+  }, [pid, locales.isLoading]);
   async function openBulk(kind: "ai" | "submit" | "approve") {
     setBulk({ count: null, items: [], ids: [], busy: false, progress: null });
     setAiNote("");
@@ -421,7 +434,16 @@ function StringsPage() {
           <DataState
             isEmpty
             emptyTitle="No projects yet"
-            emptyDescription="Create a project on the Projects page to start adding strings."
+            emptyDescription="A project holds your strings and the languages you translate them into."
+            emptyAction={
+              hasPermission("projects.create") ? (
+                <Button asChild>
+                  <Link to="/projects" search={{ new: true }}>
+                    Create a project
+                  </Link>
+                </Button>
+              ) : undefined
+            }
           >
             {null}
           </DataState>
@@ -543,14 +565,16 @@ function StringsPage() {
                 keys.refetch();
               }}
             >
-              <table className="w-full min-w-[1150px] border-collapse text-sm">
+              <table className="w-full border-collapse text-sm md:min-w-[820px]">
                 <thead className="sticky top-0 z-10 bg-background text-left text-xs uppercase text-muted-foreground">
                   <tr className="border-b border-border">
                     <th className="px-5 py-4 font-medium">Key</th>
                     <th className="px-4 py-4 font-medium">Source · {sourceLocale}</th>
-                    <th className="px-4 py-4 font-medium">Targets</th>
-                    <th className="px-4 py-4 font-medium">Modified / Tags</th>
-                    <th className="px-5 py-4 text-right font-medium">Actions</th>
+                    <th className="hidden px-4 py-4 font-medium md:table-cell">Targets</th>
+                    <th className="hidden px-4 py-4 font-medium lg:table-cell">Modified / Tags</th>
+                    <th className="hidden px-5 py-4 text-right font-medium md:table-cell">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -587,11 +611,31 @@ function StringsPage() {
                             </span>
                           )}
                         </div>
+                        {/* On a phone the progress columns are folded into the row; tapping the row opens the string. */}
+                        <div
+                          className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 md:hidden"
+                          aria-hidden
+                        >
+                          {targets.map((l) => {
+                            const st = r.translations[l]?.status ?? "untranslated";
+                            return (
+                              <span
+                                key={l}
+                                className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-muted-foreground"
+                              >
+                                <span
+                                  className={cn("size-1.5 rounded-full", STATUS_META[st].dot)}
+                                />
+                                {l} {STATUS_PROGRESS[st]}%
+                              </span>
+                            );
+                          })}
+                        </div>
                       </td>
                       <td className="max-w-xs px-4 py-4 align-top text-foreground/90">
                         <Tokenized text={r.source_text} />
                       </td>
-                      <td className="px-4 py-4 align-top">
+                      <td className="hidden px-4 py-4 align-top md:table-cell">
                         <div className="flex gap-2">
                           {targets.map((l) => {
                             const s = r.translations[l]?.status ?? "untranslated";
@@ -608,13 +652,13 @@ function StringsPage() {
                                 title={`${l}: ${m.label}`}
                                 aria-label={`${l}: ${m.label}`}
                                 className={cn(
-                                  "w-12 text-left transition-opacity",
+                                  "w-14 text-left transition-opacity",
                                   filter !== "all" && s !== filter && "opacity-30",
                                 )}
                               >
                                 <div className="flex justify-between font-mono text-xs">
                                   <span className="uppercase text-muted-foreground">{l}</span>
-                                  <span className={m.text}>{pct}</span>
+                                  <span className={m.text}>{pct}%</span>
                                 </div>
                                 <div className="mt-0.5 h-1 rounded bg-secondary">
                                   <div
@@ -627,7 +671,7 @@ function StringsPage() {
                           })}
                         </div>
                       </td>
-                      <td className="px-4 py-4 align-top">
+                      <td className="hidden px-4 py-4 align-top lg:table-cell">
                         <div className="text-xs text-muted-foreground">
                           {new Date(r.updated_at).toLocaleDateString()}
                         </div>
@@ -637,28 +681,39 @@ function StringsPage() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-5 py-4 align-top">
+                      <td className="hidden px-5 py-4 align-top md:table-cell">
                         <div
                           className="flex justify-end gap-1"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <IconBtn label="Edit" onClick={() => setOpen({ id: r.key_id })}>
+                          <IconBtn
+                            label="Edit"
+                            hint="Open this string"
+                            onClick={() => setOpen({ id: r.key_id })}
+                          >
                             <Pencil className="size-3" />
                           </IconBtn>
                           {hasPermission("translations.ai") && (
-                            <IconBtn label="AI" className="text-ai" onClick={() => rowAi(r)}>
+                            <IconBtn
+                              label="AI"
+                              hint="Translate the empty languages of this string with AI"
+                              className="text-ai"
+                              onClick={() => rowAi(r)}
+                            >
                               <Wand2 className="size-3" />
                             </IconBtn>
                           )}
-                          {hasPermission("translations.approve") && (
-                            <IconBtn
-                              label="Approve"
-                              className="text-success"
-                              onClick={() => rowApprove(r)}
-                            >
-                              <Check className="size-3" />
-                            </IconBtn>
-                          )}
+                          {hasPermission("translations.approve") &&
+                            targets.some((l) => r.translations[l]?.status === "review") && (
+                              <IconBtn
+                                label="Approve"
+                                hint="Approve the translations waiting for review"
+                                className="text-success"
+                                onClick={() => rowApprove(r)}
+                              >
+                                <Check className="size-3" />
+                              </IconBtn>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -703,6 +758,19 @@ function StringsPage() {
               locales={targets}
               env={env}
               {...(open?.locale ? { initialLocale: open.locale } : {})}
+              {...(rows.length > 1
+                ? {
+                    position: {
+                      index: rows.findIndex((r) => r.key_id === editing.key_id),
+                      total: rows.length,
+                    },
+                    onNavigate: (delta: -1 | 1, locale: string) => {
+                      const at = rows.findIndex((r) => r.key_id === editing.key_id);
+                      const next = rows[at + delta];
+                      if (next) setOpen({ id: next.key_id, locale });
+                    },
+                  }
+                : {})}
               onClose={() => setOpen(null)}
               onChanged={refresh}
             />
@@ -786,14 +854,17 @@ function StringsPage() {
   );
 }
 
+/** An action in a table row: an icon with a tooltip on laptops, icon and word on wide screens. */
 function IconBtn({
   children,
   label,
+  hint,
   onClick,
   className,
 }: {
   children: React.ReactNode;
   label: string;
+  hint?: string | undefined;
   onClick: () => void;
   className?: string | undefined;
 }) {
@@ -802,13 +873,15 @@ function IconBtn({
       variant="ghost"
       size="sm"
       onClick={onClick}
+      aria-label={label}
+      title={hint ?? label}
       className={cn(
         "flex items-center gap-1 rounded border border-border bg-card px-2 py-2 text-xs hover:bg-accent",
         className,
       )}
     >
       {children}
-      {label}
+      <span className="hidden 2xl:inline">{label}</span>
     </Button>
   );
 }

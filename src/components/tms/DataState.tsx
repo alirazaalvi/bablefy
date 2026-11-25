@@ -10,6 +10,8 @@ interface DataStateProps {
   onRetry?: (() => void) | undefined;
   emptyTitle?: string | undefined;
   emptyDescription?: string | undefined;
+  /** A button or link that takes the next step out of the empty state. */
+  emptyAction?: ReactNode;
   /** Number of placeholder rows while loading. */
   rows?: number | undefined;
   children: ReactNode;
@@ -23,6 +25,7 @@ export function DataState({
   onRetry,
   emptyTitle = "Nothing here yet",
   emptyDescription,
+  emptyAction,
   rows = 4,
   children,
 }: DataStateProps) {
@@ -57,6 +60,7 @@ export function DataState({
         {emptyDescription && (
           <p className="max-w-md text-sm text-muted-foreground">{emptyDescription}</p>
         )}
+        {emptyAction && <div className="mt-2">{emptyAction}</div>}
       </div>
     );
   }

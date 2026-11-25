@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { AlertTriangle, Check, Pencil, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Pencil, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { SheetTitle } from "@/components/ui/sheet";
 import { ReviewPanel, SourceCheckPanel } from "@/components/tms/editor/AiPanels";
@@ -28,6 +28,12 @@ import {
   type KeyRow,
 } from "@/lib/content/api";
 import type { EnvironmentName } from "@/lib/projects/api";
+import { isRtl } from "@/lib/locales";
+import { aiTranslate, summarizeAi } from "@/lib/content/ai-translate-port";
+
+/** ⌘ on Apple devices, Ctrl elsewhere, for the shortcut hints. */
+const MOD =
+  typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform) ? "⌘" : "Ctrl";
 
 interface Props {
   row: KeyRow;
@@ -36,6 +42,10 @@ interface Props {
   locales: string[];
   env: EnvironmentName;
   initialLocale?: string;
+  /** Where this string is in the list, so the editor can offer the previous and next one. */
+  position?: { index: number; total: number };
+  /** Moves to the previous (-1) or next (1) string, keeping the language being worked on. */
+  onNavigate?: (delta: -1 | 1, locale: string) => void;
   onClose: () => void;
   onChanged: () => void;
 }
@@ -48,6 +58,8 @@ export function KeyEditor({
   locales,
   env,
   initialLocale,
+  position,
+  onNavigate,
   onClose,
   onChanged,
 }: Props) {
@@ -57,8 +69,22 @@ export function KeyEditor({
   );
   const [editKey, setEditKey] = useState(false);
   const canManageKeys = hasPermission("keys.manage");
+  const go = (delta: -1 | 1) => {
+    if (!position || !onNavigate) return;
+    if (delta < 0 ? position.index > 0 : position.index < position.total - 1)
+      onNavigate(delta, locale);
+  };
   return (
-    <div className="flex flex-col">
+    <div
+      className="flex flex-col"
+      onKeyDown={(e) => {
+        // Alt + arrow moves between strings without leaving the keyboard.
+        if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+          e.preventDefault();
+          go(e.key === "ArrowDown" ? 1 : -1);
+        }
+      }}
+    >
       <div className="flex items-start gap-3 border-b border-border p-4">
         <div className="flex-1">
           <SheetTitle className="font-mono text-sm">{row.name}</SheetTitle>
@@ -85,6 +111,35 @@ export function KeyEditor({
           </div>
         </div>
         <AssetPanel keyId={row.key_id} projectId={projectId} canEdit={canManageKeys} />
+        {position && onNavigate && (
+          <div className="flex items-center gap-0.5" role="group" aria-label="Move between strings">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Previous string"
+              title={`Previous string (Alt+↑)`}
+              disabled={position.index <= 0}
+              onClick={() => go(-1)}
+              className="size-7 p-0"
+            >
+              <ChevronUp className="size-4" />
+            </Button>
+            <span className="min-w-12 text-center text-xs tabular-nums text-muted-foreground">
+              {position.index + 1} / {position.total}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Next string"
+              title={`Next string (Alt+↓)`}
+              disabled={position.index >= position.total - 1}
+              onClick={() => go(1)}
+              className="size-7 p-0"
+            >
+              <ChevronDown className="size-4" />
+            </Button>
+          </div>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -203,6 +258,24 @@ function LocalePane({
     },
     onError: fail,
   });
+  const ai = useMutation({
+    mutationFn: async () =>
+      summarizeAi(
+        await aiTranslate({
+          projectId,
+          env,
+          items: [{ keyId: row.key_id, locale }],
+          context: "",
+          onProgress: () => {},
+        }),
+      ),
+    onSuccess: (r) => {
+      if (r.failed.length) toast.error(r.failed[0]!.error ?? "AI translation failed");
+      else toast.success("Translated with AI. Review it, then submit.");
+      onChanged();
+    },
+    onError: fail,
+  });
   const decide = useMutation({
     mutationFn: (d: "approve" | "reject") =>
       reviewTranslation(cell!.id, d, d === "reject" ? reason : null, version),
@@ -266,9 +339,21 @@ function LocalePane({
         </span>
         <textarea
           rows={2}
+          dir={isRtl(locale) ? "rtl" : "ltr"}
           value={value}
           readOnly={!canEdit}
           onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (!canEdit || !(e.metaKey || e.ctrlKey)) return;
+            // Ctrl/⌘ + Enter submits for review; Ctrl/⌘ + S keeps the draft.
+            if (e.key === "Enter" && value.trim() !== "" && !save.isPending) {
+              e.preventDefault();
+              save.mutate(true);
+            } else if (e.key.toLowerCase() === "s" && !save.isPending) {
+              e.preventDefault();
+              save.mutate(false);
+            }
+          }}
           placeholder="Enter translation…"
           aria-label={`Translation (${locale})`}
           className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary read-only:opacity-70"
@@ -279,13 +364,31 @@ function LocalePane({
           {value.length}
           {row.max_length !== null ? `/${row.max_length}` : ""} chars
         </Pill>
+        {canEdit && (
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+            {MOD}+Enter submit · {MOD}+S save
+          </span>
+        )}
         <div className="flex flex-wrap justify-end gap-2">
+          {canEdit && canAi && value.trim() === "" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={ai.isPending}
+              aria-label="Translate with AI"
+              className="gap-1 rounded border border-ai/40 bg-ai/10 px-2.5 py-1 text-xs text-ai hover:bg-ai/20"
+              onClick={() => ai.mutate()}
+            >
+              <Sparkles className="size-3" /> {ai.isPending ? "Translating…" : "Translate with AI"}
+            </Button>
+          )}
           {canEdit && (
             <>
               <Button
                 variant="ghost"
                 size="sm"
                 disabled={save.isPending}
+                title={`Save draft (${MOD}+S)`}
                 className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent"
                 onClick={() => save.mutate(false)}
               >
@@ -295,6 +398,7 @@ function LocalePane({
                 variant="ghost"
                 size="sm"
                 disabled={save.isPending || value.trim() === ""}
+                title={`Submit for review (${MOD}+Enter)`}
                 className="rounded border border-border px-2.5 py-1 text-xs hover:bg-accent"
                 onClick={() => save.mutate(true)}
               >
@@ -378,7 +482,7 @@ function LocalePane({
         fix={canEdit && canAi ? { keyId: row.key_id, locale, onApplied: onChanged } : undefined}
       />
       <Tabs defaultValue="tm" className="pt-3">
-        <TabsList className="h-8 flex-wrap bg-card">
+        <TabsList className="h-8 w-full justify-start overflow-x-auto bg-card [&>button]:shrink-0">
           <TabsTrigger value="tm" className="h-6 text-xs">
             Translation Memory
           </TabsTrigger>

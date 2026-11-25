@@ -340,6 +340,7 @@ export function InviteDialog({
               <Label htmlFor="inv-role">Role</Label>
               <select
                 id="inv-role"
+                aria-describedby="inv-role-help"
                 className={cn(select, "w-full")}
                 value={role}
                 onChange={(e) => setRole(e.target.value as OrgRole)}
@@ -350,6 +351,9 @@ export function InviteDialog({
                   </option>
                 ))}
               </select>
+              <p id="inv-role-help" className="text-xs text-muted-foreground">
+                {api.ROLE_SUMMARY[role]}
+              </p>
             </div>
             {problem && (
               <p role="alert" className="text-xs text-danger">
@@ -461,7 +465,22 @@ export function MatrixPanel() {
   });
   return (
     <section className="mt-10">
-      <h2 className="mb-5 text-base font-semibold">Role permissions</h2>
+      <h2 className="mb-1 text-base font-semibold">Role permissions</h2>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Six roles cover most teams. Pick the one that matches what the person does; fine-tune any
+        permission in the table.
+      </p>
+      <dl
+        className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        aria-label="What each role is for"
+      >
+        {api.ROLES.map((r) => (
+          <div key={r} className="rounded-lg border border-border bg-card p-3">
+            <dt className="text-sm font-semibold">{api.ROLE_LABELS[r]}</dt>
+            <dd className="mt-0.5 text-xs text-muted-foreground">{api.ROLE_SUMMARY[r]}</dd>
+          </div>
+        ))}
+      </dl>
       <DataState isLoading={isLoading} error={error as Error | null} onRetry={() => refetch()}>
         <div className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full min-w-[720px] table-fixed text-sm">

@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { GettingStarted } from "@/lib/dashboard/GettingStarted";
+import { setupProgress, setupSteps } from "@/lib/dashboard/setup";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, FileText, GitCommit, Sparkles } from "lucide-react";
 import { DataState } from "@/components/tms/DataState";
@@ -61,10 +63,18 @@ function Gauge({ pct, className }: { pct: number; className: string }) {
 }
 
 function Dashboard() {
-  const { current } = useTenant();
+  const { current, hasPermission } = useTenant();
   const { env } = useEnvironment();
   const orgId = current!.id;
   const [scope, setScope] = useState<string | null>(null);
+  const dismissKey = `bablefy:setup-hidden:${orgId}`;
+  const [hiddenSetup, setHiddenSetup] = useState(() => {
+    try {
+      return localStorage.getItem(dismissKey) === "1";
+    } catch {
+      return false;
+    }
+  });
   const projects = useQuery({
     queryKey: tenantKey("projects", orgId, "active"),
     queryFn: () => fetchProjects(orgId),
@@ -118,6 +128,19 @@ function Dashboard() {
   ];
   const bars = throughputBars(throughput.data ?? []);
   const empty = !projects.isLoading && (projects.data?.length ?? 0) === 0;
+  const steps = setupSteps({
+    projects: projects.data?.length ?? 0,
+    keys: k?.totalKeys ?? 0,
+    translated:
+      (throughput.data ?? []).some((w) => w.aiWords + w.humanWords > 0) ||
+      (k?.completionPct ?? 0) > 0,
+    approved: (k?.completionPct ?? 0) > 0,
+    canCreateProject: hasPermission("projects.create"),
+    canManageKeys: hasPermission("keys.manage"),
+  });
+  // Shown until the four required steps are done; "Hide for now" remembers the choice on this device.
+  const showSetup =
+    !projects.isLoading && !kpis.isLoading && !setupProgress(steps).complete && !hiddenSetup;
   const locales = completion.data ?? [];
   return (
     <div>
@@ -152,13 +175,7 @@ function Dashboard() {
       />
       <div className="grid gap-6 p-5 lg:p-8">
         {empty ? (
-          <DataState
-            isEmpty
-            emptyTitle="Nothing to show yet"
-            emptyDescription="Create a project and add keys to see completion, throughput and activity here."
-          >
-            {null}
-          </DataState>
+          <GettingStarted steps={steps} />
         ) : (
           <DataState
             isLoading={kpis.isLoading}
@@ -169,6 +186,19 @@ function Dashboard() {
               throughput.refetch();
             }}
           >
+            {showSetup && (
+              <GettingStarted
+                steps={steps}
+                onDismiss={() => {
+                  setHiddenSetup(true);
+                  try {
+                    localStorage.setItem(dismissKey, "1");
+                  } catch {
+                    /* the choice just will not be remembered */
+                  }
+                }}
+              />
+            )}
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
               {cards.map((c) => {
                 const body = (

@@ -45,6 +45,10 @@ export const Route = createFileRoute("/_authenticated/projects")({
       },
     ],
   }),
+  validateSearch: (search: Record<string, unknown>): { new?: true } =>
+    search["new"] === true || search["new"] === "true" || search["new"] === "1"
+      ? { new: true }
+      : {},
   component: Projects,
 });
 
@@ -60,7 +64,7 @@ function Projects() {
   const { current, hasPermission } = useTenant();
   const qc = useQueryClient();
   const orgId = current!.id;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Route.useSearch().new === true);
   const [archived, setArchived] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [problem, setProblem] = useState<string | null>(null);

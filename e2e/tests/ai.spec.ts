@@ -200,7 +200,7 @@ test.describe("assistant, comment translation and report summary", () => {
     await editor.getByRole("tab", { name: "Comments" }).click();
     await editor.getByRole("textbox", { name: "Write a comment" }).fill("Is this formal enough?");
     await editor.getByRole("button", { name: "Comment", exact: true }).click();
-    await editor.getByRole("button", { name: "Translate" }).click();
+    await editor.getByRole("button", { name: "Translate", exact: true }).click();
     await expect(editor.getByRole("note")).toContainText("[traducido] Is this formal enough?");
 
     await page.goto("/reports");

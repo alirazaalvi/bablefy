@@ -19,6 +19,7 @@ import {
   Activity,
   ClipboardCheck,
   Sparkles,
+  X,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -76,6 +77,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [newOpen, setNewOpen] = useState(false);
   const [addKey, setAddKey] = useState(false);
   const [profile, setProfile] = useState(false);
+  // The reminder can be put away for this visit; it returns next time until the address is confirmed.
+  const [bannerHidden, setBannerHidden] = useState(false);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { env, setEnv } = useEnvironment();
@@ -162,26 +165,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Button>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col bg-card">
-        {emailVerified === false && (
+        {emailVerified === false && !bannerHidden && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-sm xl:px-8"
+            className="flex items-center justify-between gap-2 border-b border-warning/30 bg-warning/10 px-4 py-2 text-sm xl:px-8"
           >
-            <span>
-              Confirm your email address ({email}) to accept invitations and keep your account
-              recoverable.
+            <span className="min-w-0 flex-1">
+              <span className="sm:hidden">Please confirm your email address.</span>
+              <span className="hidden sm:inline">
+                Confirm your email address ({email}) to accept invitations and keep your account
+                recoverable.
+              </span>
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                const r = await resendConfirmation(email);
-                if (r.ok) toast.success("Verification email sent");
-                else toast.error(r.message);
-              }}
-            >
-              Resend email
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  const r = await resendConfirmation(email);
+                  if (r.ok) toast.success("Verification email sent");
+                  else toast.error(r.message);
+                }}
+              >
+                Resend<span className="hidden sm:inline">&nbsp;email</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Hide this reminder"
+                title="Hide until your next visit"
+                onClick={() => setBannerHidden(true)}
+                className="size-8"
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
           </div>
         )}
         <header className="flex min-h-20 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 xl:px-8">

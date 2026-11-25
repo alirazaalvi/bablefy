@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabaseMock } from "@/test/helpers/supabase-mock";
@@ -24,7 +24,10 @@ vi.mock("@/integrations/supabase/client", async () => ({
 }));
 vi.mock("@/lib/tenant", async (orig) => ({
   ...(await orig<typeof import("@/lib/tenant")>()),
-  useTenant: () => ({ current: { id: "org1", name: "Acme Corp", role: "viewer" } }),
+  useTenant: () => ({
+    current: { id: "org1", name: "Acme Corp", role: "viewer" },
+    hasPermission: () => true,
+  }),
 }));
 
 import { Route } from "@/routes/_authenticated/index";
@@ -159,7 +162,10 @@ describe("dashboard page", () => {
   it("prompts to create a project when the organization has none", async () => {
     supabaseMock.onTable("projects", () => []);
     renderPage();
-    expect(await screen.findByText("Nothing to show yet")).toBeInTheDocument();
+    // An empty organization is shown the way forward, not a dead end.
+    const card = await screen.findByRole("region", { name: "Getting started" });
+    expect(card).toHaveTextContent("0 of 4 done");
+    expect(within(card).getByRole("link", { name: "Create a project" })).toBeInTheDocument();
   });
 
   it("shows an error with retry when aggregates fail", async () => {

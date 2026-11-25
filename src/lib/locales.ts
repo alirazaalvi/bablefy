@@ -98,3 +98,8 @@ export function searchLocales(
     .slice(0, limit)
     .map((x) => x.o);
 }
+
+/** Languages written right to left, by their primary subtag. */
+const RTL = new Set(["ar", "he", "iw", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"]);
+/** True when text in this locale reads right to left, so editors and previews can set the text direction. */
+export const isRtl = (locale: string): boolean => RTL.has(locale.split(/[-_]/)[0]!.toLowerCase());
