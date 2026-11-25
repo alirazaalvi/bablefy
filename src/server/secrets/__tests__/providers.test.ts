@@ -7,6 +7,7 @@ import {
   type AdminClient,
   type UserClient,
 } from "@/server/secrets/providers";
+import { testProviderConnection, tryProviderModel } from "@/server/secrets/providers";
 
 // Covers AIW-1 (encrypted provider keys, invalid credentials saved disabled, masked reads) and AUTH-7 (secrets never returned).
 const ok = <T>(data: T) => Promise.resolve({ data, error: null });
@@ -161,5 +162,103 @@ describe("saveSsoSecret", () => {
         { orgId: "org1", secret: "long-enough-secret" },
       ),
     ).rejects.toThrow(/permission/);
+  });
+});
+
+describe("testing an AI key", () => {
+  const reply = (status: number) => {
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const f = (async (url: unknown, init: RequestInit = {}) => {
+      calls.push({ url: String(url), body: init.body ? JSON.parse(String(init.body)) : {} });
+      return new Response("{}", { status });
+    }) as typeof fetch;
+    return { calls, f };
+  };
+
+  it("asks the chosen model one tiny question, so the key and the model are both proven", async () => {
+    const net = reply(200);
+    expect(await tryProviderModel("anthropic", "sk-ant-key", "", net.f)).toBeNull();
+    expect(net.calls[0]).toMatchObject({
+      url: "https://api.anthropic.com/v1/messages",
+      body: { model: "claude-sonnet-5-5", max_tokens: 16 },
+    });
+    const other = reply(200);
+    expect(await tryProviderModel("deepseek", "k", "deepseek-flash", other.f)).toBeNull();
+    expect(other.calls[0]!.body["model"]).toBe("deepseek-flash");
+  });
+
+  it("says what is wrong in words a person can act on", async () => {
+    const say = (status: number) => tryProviderModel("openai", "k", "gpt-x", reply(status).f);
+    expect(await say(401)).toBe("The provider rejected this key.");
+    expect(await say(402)).toMatch(/balance/);
+    expect(await say(404)).toContain("gpt-x");
+    expect(await say(429)).toMatch(/limit/);
+    expect(await say(400)).toMatch(/model name/);
+    expect(
+      await tryProviderModel("openai", "k", "m", (async () => {
+        throw new Error("offline");
+      }) as typeof fetch),
+    ).toBe("Could not reach the provider.");
+    expect(await tryProviderModel("openrouter", "k", "", reply(200).f)).toBe(
+      "Name the model to test.",
+    );
+  });
+
+  const deps = (allowed: boolean, stored: Record<string, string> | null = null) => {
+    const updates: unknown[] = [];
+    const tried: unknown[] = [];
+    return {
+      updates,
+      tried,
+      deps: {
+        userId: "u1",
+        supabase: { rpc: async () => ({ data: allowed, error: null }) } as never,
+        admin: {
+          from: () => ({
+            select: () => ({
+              eq: () => ({
+                eq: () => ({ maybeSingle: async () => ({ data: stored, error: null }) }),
+              }),
+            }),
+            update: (patch: unknown) => ({
+              eq: () => ({
+                eq: async () => (updates.push(patch), { data: null, error: null }),
+              }),
+            }),
+          }),
+        } as never,
+        decrypt: async (c: string) => c.replace("sealed:", ""),
+        attempt: async (...args: unknown[]) => (tried.push(args), null),
+      },
+    };
+  };
+
+  it("tests a typed key without storing it, and a saved one without showing it", async () => {
+    const typed = deps(true);
+    expect(
+      await testProviderConnection(typed.deps, {
+        orgId: "o",
+        provider: "openai",
+        model: "gpt-x",
+        key: " sk-typed-key ",
+      }),
+    ).toEqual({ ok: true, error: null });
+    expect(typed.tried).toEqual([["openai", "sk-typed-key", "gpt-x"]]);
+    expect(typed.updates).toEqual([]);
+
+    const saved = deps(true, { secret_ciphertext: "sealed:sk-saved", model: "gpt-saved" });
+    const result = await testProviderConnection(saved.deps, { orgId: "o", provider: "openai" });
+    expect(result).toEqual({ ok: true, error: null });
+    expect(saved.tried).toEqual([["openai", "sk-saved", "gpt-saved"]]);
+    expect(saved.updates).toEqual([{ last_error: null }]);
+    expect(JSON.stringify(result)).not.toContain("sk-saved");
+  });
+
+  it("is only for people who manage the organization", async () => {
+    const no = deps(false);
+    await expect(
+      testProviderConnection(no.deps, { orgId: "o", provider: "openai", key: "sk-typed-key" }),
+    ).rejects.toThrow(/permission/);
+    expect(no.tried).toEqual([]);
   });
 });

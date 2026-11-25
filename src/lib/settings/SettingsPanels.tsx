@@ -41,7 +41,11 @@ import {
 } from "@/lib/ai/api";
 import * as api from "@/lib/settings/api";
 import { supabase } from "@/integrations/supabase/client";
-import { saveProviderKeyFn, saveSsoSecretFn } from "@/lib/settings/settings.functions";
+import {
+  saveProviderKeyFn,
+  testProviderKeyFn,
+  saveSsoSecretFn,
+} from "@/lib/settings/settings.functions";
 import { McpConnect } from "@/lib/settings/McpConnect";
 
 const select = "h-9 rounded-md border border-input bg-background px-2 text-sm";
@@ -510,6 +514,26 @@ export function ProvidersSection() {
     makeDefault: true,
   });
   const [problem, setProblem] = useState<string | null>(null);
+  const testNew = useMutation({
+    mutationFn: () =>
+      testProviderKeyFn({
+        data: { orgId, provider: add.provider, model: add.model, key: add.key },
+      }),
+  });
+  const testSaved = useMutation({
+    mutationFn: (provider: ProviderId) => testProviderKeyFn({ data: { orgId, provider } }),
+    onSuccess: async (r, provider) => {
+      await refresh();
+      if (r.ok) toast.success(`The ${provider} key works.`);
+      else toast.error(r.error ?? "The test failed.");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  /** Changing anything makes the last test's answer stale. */
+  const edit = (patch: Partial<typeof add>) => {
+    setAdd({ ...add, ...patch });
+    testNew.reset();
+  };
   const saveModel = useMutation({
     mutationFn: (m: string) => api.saveDefaultModel(orgId, m),
     onSuccess: async () => {
@@ -599,6 +623,15 @@ export function ProvidersSection() {
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label={`Test ${p.provider}`}
+                  disabled={testSaved.isPending}
+                  onClick={() => testSaved.mutate(p.provider as ProviderId)}
+                >
+                  {testSaved.isPending && testSaved.variables === p.provider ? "Testing…" : "Test"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   aria-label={`Remove ${p.provider}`}
                   onClick={() => remove.mutate(p.id)}
                 >
@@ -628,7 +661,7 @@ export function ProvidersSection() {
               id="pk-provider"
               className={cn(select, "w-full")}
               value={add.provider}
-              onChange={(e) => setAdd({ ...add, provider: e.target.value as typeof add.provider })}
+              onChange={(e) => edit({ provider: e.target.value as typeof add.provider })}
             >
               {Object.entries(PROVIDER_LABELS).map(([id, label]) => (
                 <option key={id} value={id}>
@@ -643,7 +676,7 @@ export function ProvidersSection() {
               id="pk-model"
               placeholder={PROVIDER_MODEL_HINT[add.provider]}
               value={add.model}
-              onChange={(e) => setAdd({ ...add, model: e.target.value })}
+              onChange={(e) => edit({ model: e.target.value })}
             />
           </div>
           <div className="space-y-1.5 md:col-span-2">
@@ -654,7 +687,7 @@ export function ProvidersSection() {
               autoComplete="off"
               placeholder="Stored encrypted; never shown again"
               value={add.key}
-              onChange={(e) => setAdd({ ...add, key: e.target.value })}
+              onChange={(e) => edit({ key: e.target.value })}
             />
           </div>
           <p className="text-xs text-muted-foreground md:col-span-4" id="pk-help">
@@ -665,10 +698,29 @@ export function ProvidersSection() {
               {problem}
             </p>
           )}
-          <div className="md:col-span-4">
+          <div className="flex flex-wrap items-center gap-3 md:col-span-4">
             <Button type="submit" disabled={saveKey.isPending}>
               Save provider key
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={testNew.isPending || add.key.trim().length < 8}
+              onClick={() => testNew.mutate()}
+            >
+              {testNew.isPending ? "Testing…" : "Test key"}
+            </Button>
+            <p role="status" className="text-xs">
+              {testNew.data?.ok && <span className="text-success">The key works.</span>}
+              {testNew.data && !testNew.data.ok && (
+                <span className="text-danger">{testNew.data.error}</span>
+              )}
+              {testNew.error && <span className="text-danger">{errorMessage(testNew.error)}</span>}
+            </p>
+            <p className="w-full text-xs text-muted-foreground">
+              Testing sends one tiny request to the provider, which may cost a fraction of a cent.
+              Nothing is saved.
+            </p>
           </div>
         </form>
       )}

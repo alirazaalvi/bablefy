@@ -610,6 +610,15 @@ test.describe("connecting your own AI account", () => {
     await expect(
       section.getByText(/does not let other applications use a Copilot sign-in/),
     ).toBeVisible();
+    // A key can be tried before it is saved.
+    await section.getByLabel("GitHub token").fill("bad-token-1234");
+    await section.getByRole("button", { name: "Test key" }).click();
+    await expect(section.getByRole("status")).toHaveText("The provider rejected this key.");
+    await section.getByLabel("GitHub token").fill("github_pat_good_token_5678");
+    await section.getByRole("button", { name: "Test key" }).click();
+    await expect(section.getByRole("status")).toHaveText("The key works.");
+    await expect(section.getByText(/Key ending in/)).toHaveCount(0); // nothing was saved
+
     await section.getByLabel("GitHub token").fill("bad-token-1234");
     await section.getByRole("button", { name: "Save provider key" }).click();
     await expect(page.getByText("The provider rejected this key.").first()).toBeVisible();
@@ -623,6 +632,9 @@ test.describe("connecting your own AI account", () => {
     await expect(section.getByText("Key ending in 5678")).toBeVisible();
     await expect(section.getByText("default", { exact: true })).toBeVisible();
     await expect(section.getByText("Using your github key (not metered).")).toBeVisible();
+    // And again once saved.
+    await section.getByRole("button", { name: "Test github" }).click();
+    await expect(page.getByText("The github key works.")).toBeVisible();
     // The token itself is never shown again.
     await expect(page.getByText("github_pat_good_token_5678")).toHaveCount(0);
 

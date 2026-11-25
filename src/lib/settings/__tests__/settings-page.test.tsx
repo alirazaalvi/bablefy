@@ -28,7 +28,12 @@ const saveProviderKeyFn = vi.fn(async (_: unknown) => ({
   last4: "1234",
 }));
 const saveSsoSecretFn = vi.fn(async (_: unknown) => ({ ok: true }));
+const testProviderKeyFn = vi.fn(async (_: unknown) => ({
+  ok: false,
+  error: "The provider rejected this key." as string | null,
+}));
 vi.mock("@/lib/settings/settings.functions", () => ({
+  testProviderKeyFn: (a: unknown) => testProviderKeyFn(a),
   saveProviderKeyFn: (a: unknown) => saveProviderKeyFn(a),
   saveSsoSecretFn: (a: unknown) => saveSsoSecretFn(a),
 }));
@@ -251,6 +256,29 @@ describe("machine translation (AIW-1)", () => {
         supabaseMock.calls.find((c) => c.table === "mt_settings" && c.op === "upsert")?.payload,
       ).toMatchObject({ default_model: "claude-opus-5-5" }),
     );
+  });
+
+  it("tests a typed key without saving it, and shows the answer", async () => {
+    renderPage();
+    const key = await screen.findByLabelText("API key");
+    const test = screen.getByRole("button", { name: "Test key" });
+    expect(test).toBeDisabled();
+    fireEvent.change(key, { target: { value: "sk-ant-wrong-key" } });
+    fireEvent.click(test);
+    expect(await screen.findByText("The provider rejected this key.")).toBeTruthy();
+    expect(testProviderKeyFn).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        orgId: "org1",
+        provider: "anthropic",
+        key: "sk-ant-wrong-key",
+      }),
+    });
+    expect(saveProviderKeyFn).not.toHaveBeenCalled();
+    testProviderKeyFn.mockResolvedValueOnce({ ok: true, error: null });
+    fireEvent.change(key, { target: { value: "sk-ant-right-key" } });
+    expect(screen.queryByText("The provider rejected this key.")).toBeNull(); // stale once the key changes
+    fireEvent.click(test);
+    expect(await screen.findByText("The key works.")).toBeTruthy();
   });
 
   it("stores an organization key via the server function and never renders it", async () => {
