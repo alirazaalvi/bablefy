@@ -1,6 +1,7 @@
 // Machine translation providers (AIW-1, AIW-2). One call per string; callers validate placeholders and glossary.
-import { OPENAI_COMPATIBLE } from "@/server/ai/llm";
-export type ProviderId = "anthropic" | "openai" | "github" | "deepl" | "google";
+import type { ProviderId } from "@/lib/ai/providers-catalog";
+import { chatBody, chatReply, OPENAI_COMPATIBLE } from "@/server/ai/llm";
+export type { ProviderId };
 
 export interface TranslateArgs {
   provider: ProviderId;
@@ -89,26 +90,24 @@ export function createTranslator(f: F = fetch): Translator {
           return String((r["content"] as { text?: string }[] | undefined)?.[0]?.text ?? "").trim();
         }
         case "openai":
-        case "github": {
+        case "github":
+        case "deepseek":
+        case "zai":
+        case "qwen":
+        case "moonshot":
+        case "mistral":
+        case "gemini":
+        case "openrouter": {
           const compat = OPENAI_COMPATIBLE[a.provider];
           const r = await json(
             await f(compat.url, {
               method: "POST",
               headers: { ...compat.headers(a.apiKey), "content-type": "application/json" },
-              body: JSON.stringify({
-                model: a.model || compat.defaultModel,
-                messages: [
-                  { role: "system", content: buildSystemPrompt(a) },
-                  { role: "user", content: a.text },
-                ],
-              }),
+              body: JSON.stringify(chatBody(a.provider, a.model, buildSystemPrompt(a), a.text)),
             }),
             compat.name,
           );
-          return String(
-            (r["choices"] as { message?: { content?: string } }[] | undefined)?.[0]?.message
-              ?.content ?? "",
-          ).trim();
+          return chatReply(r);
         }
         case "deepl": {
           const r = await json(

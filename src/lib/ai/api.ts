@@ -1,3 +1,4 @@
+import type { ProviderId } from "@/lib/ai/providers-catalog";
 import { supabase } from "@/integrations/supabase/client";
 import { errorMessage } from "@/lib/errors";
 
@@ -376,7 +377,7 @@ export async function fetchLatestGeneration(
 }
 export interface ProviderRoute {
   locale: string;
-  provider: "anthropic" | "openai" | "deepl" | "google";
+  provider: ProviderId;
 }
 export async function fetchProviderRoutes(orgId: string): Promise<ProviderRoute[]> {
   const { data, error } = await supabase

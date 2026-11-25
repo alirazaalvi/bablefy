@@ -1,3 +1,9 @@
+import {
+  MORE_PROVIDERS,
+  MORE_PROVIDER_IDS,
+  type MoreProviderId,
+  type ProviderId,
+} from "@/lib/ai/providers-catalog";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
@@ -498,7 +504,7 @@ export function ProvidersSection() {
   });
   const canManage = hasPermission("org.manage");
   const [add, setAdd] = useState({
-    provider: "anthropic" as "anthropic" | "openai" | "github" | "deepl" | "google",
+    provider: "anthropic" as ProviderId,
     model: "",
     key: "",
     makeDefault: true,
@@ -670,28 +676,37 @@ export function ProvidersSection() {
   );
 }
 
-const PROVIDER_LABELS = {
+const fromCatalog = <T,>(pick: (p: (typeof MORE_PROVIDERS)[MoreProviderId]) => T) =>
+  Object.fromEntries(MORE_PROVIDER_IDS.map((id) => [id, pick(MORE_PROVIDERS[id])])) as Record<
+    MoreProviderId,
+    T
+  >;
+
+const PROVIDER_LABELS: Record<ProviderId, string> = {
   anthropic: "Anthropic (Claude API key)",
   openai: "OpenAI",
   github: "GitHub Models (GitHub token)",
+  ...fromCatalog((p) => p.label),
   deepl: "DeepL",
   google: "Google Translate",
-} as const;
-const PROVIDER_MODEL_HINT: Record<keyof typeof PROVIDER_LABELS, string> = {
+};
+const PROVIDER_MODEL_HINT: Record<ProviderId, string> = {
+  ...fromCatalog((p) => p.defaultModel || "openai/gpt-5.2"),
   anthropic: "claude-sonnet-5-5",
   openai: "gpt-4o-mini",
   github: "openai/gpt-4.1-mini",
   deepl: "",
   google: "",
 };
-const PROVIDER_HELP: Record<keyof typeof PROVIDER_LABELS, string> = {
+const PROVIDER_HELP: Record<ProviderId, string> = {
+  ...fromCatalog((p) => `${p.help} Text you translate is sent to this provider.`),
   anthropic:
     "Use an API key from the Anthropic Console. Claude.ai Pro and Max plans cannot be used here: Anthropic does not allow other applications to sign in with them.",
   openai: "Use an API key from the OpenAI platform.",
   github:
     "Create a fine-grained personal access token on GitHub (Settings → Developer settings) with the Models permission set to read. Requests count against that GitHub account's GitHub Models limits. GitHub does not let other applications use a Copilot sign-in, so this uses GitHub Models instead. Model names look like openai/gpt-4.1-mini.",
-  deepl: "Translation only; AI review and the assistant need Anthropic, OpenAI or GitHub Models.",
-  google: "Translation only; AI review and the assistant need Anthropic, OpenAI or GitHub Models.",
+  deepl: "Translation only; AI review and the assistant need a chat model provider.",
+  google: "Translation only; AI review and the assistant need a chat model provider.",
 };
 
 export function ApiKeysSection() {
@@ -1896,10 +1911,11 @@ export function LanguageRoutingSection() {
             value={provider}
             onChange={(e) => setProvider(e.target.value as ProviderRoute["provider"])}
           >
-            <option value="anthropic">Anthropic</option>
-            <option value="openai">OpenAI</option>
-            <option value="deepl">DeepL</option>
-            <option value="google">Google Translate</option>
+            {Object.entries(PROVIDER_LABELS).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
           </select>
         </div>
         <Button type="submit" disabled={add.isPending || !locale.trim()}>

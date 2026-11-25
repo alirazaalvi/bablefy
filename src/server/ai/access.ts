@@ -143,7 +143,7 @@ export async function openLlm(
   }
   if (!cfg)
     throw new AiUnavailableError(
-      "AI features need an Anthropic, OpenAI or GitHub Models key (Settings → Machine translation) or the platform key.",
+      "AI features need a chat model key, such as Anthropic, OpenAI or DeepSeek (Settings → Machine translation), or the platform key.",
     );
   // Pick the model for this feature's tier, then line up what to try if it fails.
   const routing = await loadRouting(deps.admin, orgId);

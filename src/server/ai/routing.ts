@@ -3,7 +3,14 @@
 //    "fast" model the organization picks; everything that writes or judges translations uses the configured model.
 //  - Failover: a provider error, an overload, a timeout or a declined request tries the next model in the chain instead of
 //    failing the user's action. Credentials and invalid-request errors never fail over, since another model will not help.
-import { LlmError, type Llm, type LlmConfig, type LlmRequest } from "@/server/ai/llm";
+import { isMoreProvider } from "@/lib/ai/providers-catalog";
+import {
+  LlmError,
+  type Llm,
+  type LlmConfig,
+  type LlmProvider,
+  type LlmRequest,
+} from "@/server/ai/llm";
 
 export type Tier = "fast" | "quality";
 
@@ -29,14 +36,27 @@ export const NO_ROUTING: Routing = {
   fallback_enabled: true,
 };
 
-export type Family = "anthropic" | "openai" | "github";
-/** Claude models belong to Anthropic; `publisher/model` ids are GitHub Models; anything else is an OpenAI id. */
+export type Family = LlmProvider;
+const PREFIXES: [RegExp, Family][] = [
+  [/^claude-/i, "anthropic"],
+  [/^deepseek-/i, "deepseek"],
+  [/^glm-/i, "zai"],
+  [/^qwen/i, "qwen"],
+  [/^(kimi|moonshot)-/i, "moonshot"],
+  [/^(mistral|ministral|magistral|codestral)/i, "mistral"],
+  [/^gemini-/i, "gemini"],
+];
+/** The provider a model id belongs to: by its prefix, `publisher/model` is GitHub Models, anything else OpenAI. */
 export const familyOf = (model: string): Family =>
-  /^claude-/i.test(model) ? "anthropic" : model.includes("/") ? "github" : "openai";
+  model.includes("/") ? "github" : (PREFIXES.find(([p]) => p.test(model))?.[1] ?? "openai");
 
-/** Providers that run the chat models the AI features need (DeepL and Google only translate). */
+/** Whether a provider can run the model. OpenRouter names models `publisher/model`, like GitHub does. */
+const runs = (provider: Family, model: string) =>
+  provider === "openrouter" ? model.includes("/") : familyOf(model) === provider;
+
+/** Providers that run the chat models the AI features need (DeepL and Google Translate only translate). */
 export const isChatProvider = (p: string): p is Family =>
-  p === "anthropic" || p === "openai" || p === "github";
+  p === "anthropic" || p === "openai" || p === "github" || isMoreProvider(p);
 
 /**
  * Models the platform's own key may be used with. Credits are charged per character whatever the model, so letting an
@@ -69,7 +89,7 @@ const DEFAULT_FALLBACKS: Record<string, string> = {
 /** The model to use for a tier: the organization's fast model when it fits the provider, else the configured one. */
 export function modelForTier(provider: Family, configured: string, tier: Tier, r: Routing): string {
   const fast = r.fast_model?.trim();
-  return tier === "fast" && fast && familyOf(fast) === provider ? fast : configured;
+  return tier === "fast" && fast && runs(provider, fast) ? fast : configured;
 }
 
 /** The same-provider fallback model, or null when fallback is off or there is nothing different to try. */
@@ -77,7 +97,7 @@ export function fallbackModel(provider: Family, primary: string, r: Routing): st
   if (!r.fallback_enabled) return null;
   const named = r.fallback_model?.trim();
   const candidate =
-    named && familyOf(named) === provider
+    named && runs(provider, named)
       ? named
       : provider === "anthropic"
         ? DEFAULT_FALLBACKS[primary]

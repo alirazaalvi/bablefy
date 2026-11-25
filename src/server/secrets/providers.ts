@@ -1,8 +1,16 @@
 // AIW-1 / AUTH-7: organization provider keys and SSO secrets are encrypted on the server and never returned.
+import {
+  ALL_PROVIDER_IDS,
+  isMoreProvider,
+  MORE_PROVIDERS,
+  type CompatibleProvider,
+  type ProviderId,
+} from "@/lib/ai/providers-catalog";
+import { chatBody } from "@/server/ai/llm";
 import { last4 } from "@/server/secrets/crypto";
 
-export type Provider = "anthropic" | "openai" | "github" | "deepl" | "google";
-export const PROVIDERS: Provider[] = ["anthropic", "openai", "github", "deepl", "google"];
+export type Provider = ProviderId;
+export const PROVIDERS: readonly Provider[] = ALL_PROVIDER_IDS;
 
 type F = typeof fetch;
 
@@ -12,7 +20,26 @@ export async function testProviderKey(
   key: string,
   f: F = fetch,
 ): Promise<string | null> {
+  /** A vendor's free check when it has one, else the smallest chat request there is. */
+  const compatible = (id: keyof typeof MORE_PROVIDERS) => () => {
+    const p: CompatibleProvider = MORE_PROVIDERS[id];
+    const auth = { Authorization: `Bearer ${key}` };
+    return p.keyCheck
+      ? f(p.keyCheck, { headers: auth })
+      : f(p.url, {
+          method: "POST",
+          headers: { ...auth, "content-type": "application/json" },
+          body: JSON.stringify(chatBody(id, p.defaultModel, "Reply with OK.", "OK", 16)),
+        });
+  };
   const req: Record<Provider, () => Promise<Response>> = {
+    deepseek: compatible("deepseek"),
+    zai: compatible("zai"),
+    qwen: compatible("qwen"),
+    moonshot: compatible("moonshot"),
+    mistral: compatible("mistral"),
+    gemini: compatible("gemini"),
+    openrouter: compatible("openrouter"),
     anthropic: () =>
       f("https://api.anthropic.com/v1/models", {
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
@@ -89,13 +116,18 @@ export async function saveProviderKey(
   if (!PROVIDERS.includes(input.provider)) throw new Error("Unsupported provider");
   const key = input.key.trim();
   if (key.length < 8) throw new Error("That key looks too short.");
+  let model = input.model.trim();
+  if (!model && isMoreProvider(input.provider)) {
+    model = MORE_PROVIDERS[input.provider].defaultModel;
+    if (!model) throw new Error("Name the model to use.");
+  }
   await requirePermission(deps.supabase, deps.userId, input.orgId, "org.manage");
   const testError = await (deps.test ?? ((p, k) => testProviderKey(p, k)))(input.provider, key);
   const { error } = await deps.admin.from("provider_configs").upsert(
     {
       org_id: input.orgId,
       provider: input.provider,
-      model: input.model.trim(),
+      model,
       enabled: testError === null,
       is_default: testError === null && input.makeDefault,
       secret_ciphertext: await deps.encrypt(key),

@@ -40,4 +40,36 @@ describe.skipIf(!hasDb)("connecting an organization's own AI account", () => {
       await o.err("select secret_ciphertext from public.provider_configs where org_id = $1", [org]),
     ).toMatch(/permission denied/);
   });
+
+  it("stores keys and language routes for every provider", async () => {
+    const owner = await db.user();
+    const org = await db.org(owner);
+    const o = await db.as(owner);
+    const all = [
+      "deepseek",
+      "zai",
+      "qwen",
+      "moonshot",
+      "mistral",
+      "gemini",
+      "openrouter",
+      "github",
+    ];
+    for (const [i, provider] of all.entries()) {
+      expect(
+        await o.err(
+          "insert into public.provider_configs(org_id, provider, model) values ($1, $2, 'm')",
+          [org, provider],
+        ),
+        provider,
+      ).toBeNull();
+      expect(
+        await o.err(
+          "insert into public.provider_routes(org_id, locale, provider) values ($1, $2, $3)",
+          [org, `l${i}`, provider],
+        ),
+        provider,
+      ).toBeNull();
+    }
+  });
 });

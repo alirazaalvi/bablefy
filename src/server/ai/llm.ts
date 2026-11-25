@@ -1,8 +1,13 @@
 // Chat-model access for the AI features (review, lint, assistant, ...). Translation keeps its own provider layer in
 // providers.ts because DeepL and Google only translate; everything here needs an instruction-following model.
 import type { z } from "zod";
+import {
+  MORE_PROVIDERS,
+  type CompatibleProvider,
+  type MoreProviderId,
+} from "@/lib/ai/providers-catalog";
 
-export type LlmProvider = "anthropic" | "openai" | "github";
+export type LlmProvider = "anthropic" | "openai" | "github" | MoreProviderId;
 export interface LlmConfig {
   provider: LlmProvider;
   apiKey: string;
@@ -35,24 +40,92 @@ type F = typeof fetch;
  * GitHub token with the `models` permission and bills the token owner's GitHub account (not a Copilot login, which
  * GitHub does not offer to other applications). Model ids there look like `openai/gpt-4.1-mini`.
  */
-export const OPENAI_COMPATIBLE = {
+const bearer = (key: string): Record<string, string> => ({ Authorization: `Bearer ${key}` });
+const plain = {
+  extras: (): Record<string, unknown> => ({}),
+  tokensField: "max_tokens" as const,
+  reasoningHeadroom: 0,
+};
+
+interface Compatible {
+  name: string;
+  url: string;
+  defaultModel: string;
+  headers: (key: string) => Record<string, string>;
+  extras: (model: string) => Record<string, unknown>;
+  tokensField: "max_tokens" | "max_completion_tokens";
+  reasoningHeadroom: number;
+}
+
+const more = Object.fromEntries(
+  Object.entries(MORE_PROVIDERS as Record<string, CompatibleProvider>).map(([id, p]) => [
+    id,
+    {
+      name: p.label,
+      url: p.url,
+      defaultModel: p.defaultModel,
+      headers: bearer,
+      extras: p.extras,
+      tokensField: p.tokensField,
+      reasoningHeadroom: p.reasoningHeadroom,
+    },
+  ]),
+) as Record<MoreProviderId, Compatible>;
+
+export const OPENAI_COMPATIBLE: Record<"openai" | "github" | MoreProviderId, Compatible> = {
   openai: {
+    ...plain,
     name: "OpenAI",
     url: "https://api.openai.com/v1/chat/completions",
     defaultModel: "gpt-4o-mini",
-    headers: (key: string): Record<string, string> => ({ Authorization: `Bearer ${key}` }),
+    headers: bearer,
   },
   github: {
+    ...plain,
     name: "GitHub Models",
     url: "https://models.github.ai/inference/chat/completions",
     defaultModel: "openai/gpt-4.1-mini",
-    headers: (key: string): Record<string, string> => ({
+    headers: (key) => ({
       Authorization: `Bearer ${key}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
     }),
   },
-} as const;
+  ...more,
+};
+
+/** The request body for one system and user message. Without `maxTokens` the provider's own limit applies. */
+export function chatBody(
+  provider: keyof typeof OPENAI_COMPATIBLE,
+  model: string,
+  system: string,
+  user: string,
+  maxTokens?: number,
+): Record<string, unknown> {
+  const compat = OPENAI_COMPATIBLE[provider];
+  const chosen = model || compat.defaultModel;
+  return {
+    model: chosen,
+    ...(maxTokens ? { [compat.tokensField]: maxTokens + compat.reasoningHeadroom } : {}),
+    ...compat.extras(chosen),
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: user },
+    ],
+  };
+}
+
+/** The answer text. Some reasoning models reply in parts; only the text parts are the answer. */
+export function chatReply(body: unknown): string {
+  const content = (body as { choices?: { message?: { content?: unknown } }[] }).choices?.[0]
+    ?.message?.content;
+  if (Array.isArray(content))
+    return content
+      .map((p: { type?: string; text?: string }) => (p.type === "text" ? (p.text ?? "") : ""))
+      .join("")
+      .trim();
+  return String(content ?? "").trim();
+}
 
 export function createLlm(cfg: LlmConfig, f: F = fetch): Llm {
   return {
@@ -85,19 +158,15 @@ export function createLlm(cfg: LlmConfig, f: F = fetch): Llm {
         method: "POST",
         signal: AbortSignal.timeout(60_000),
         headers: { ...compat.headers(cfg.apiKey), "content-type": "application/json" },
-        body: JSON.stringify({
-          model: cfg.model || compat.defaultModel,
-          max_tokens: r.maxTokens ?? 2048,
-          messages: [
-            { role: "system", content: r.system },
-            { role: "user", content: r.user },
-          ],
-        }),
+        body: JSON.stringify(
+          chatBody(cfg.provider, cfg.model, r.system, r.user, r.maxTokens ?? 2048),
+        ),
       });
       if (!res.ok)
         throw new LlmError(`${compat.name} request failed (HTTP ${res.status})`, res.status);
-      const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      return String(body.choices?.[0]?.message?.content ?? "").trim();
+      const reply = chatReply(await res.json());
+      if (!reply) throw new LlmError(`${compat.name} returned an empty reply`);
+      return reply;
     },
   };
 }

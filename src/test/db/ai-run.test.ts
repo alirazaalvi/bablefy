@@ -559,7 +559,7 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
         action: "review",
         translationIds: [t],
       } as AiRunRequest),
-    ).rejects.toThrow(/Anthropic, OpenAI or GitHub Models key/);
+    ).rejects.toThrow(/chat model key/);
   });
 
   it("serves the HTTP contract: auth, validation, and error statuses", async () => {
