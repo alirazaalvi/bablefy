@@ -1,4 +1,5 @@
 import { SavedViews } from "@/components/tms/SavedViews";
+import { MoreMenu } from "@/components/tms/MoreMenu";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -376,45 +377,24 @@ function StringsPage() {
                 <Download className="size-3.5" /> Export
               </Button>
             )}
-            {hasPermission("translations.edit") && pid && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDialog("pretranslate")}
-                className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
-              >
-                Pre-translate
-              </Button>
-            )}
-            {hasPermission("translations.edit") && pid && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setDialog("replace")}
-                className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
-              >
-                Find &amp; replace
-              </Button>
-            )}
-            {hasPermission("translations.edit") && pid && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => openBulk("submit")}
-                className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
-              >
-                Submit drafts
-              </Button>
-            )}
-            {hasPermission("translations.approve") && pid && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => openBulk("approve")}
-                className="rounded border border-border bg-card px-2.5 py-1 text-xs hover:bg-accent"
-              >
-                Approve reviewed
-              </Button>
+            {pid && (
+              <MoreMenu
+                items={[
+                  ...(hasPermission("translations.edit")
+                    ? [
+                        {
+                          label: "Pre-translate",
+                          onSelect: () => setDialog("pretranslate") as void,
+                        },
+                        { label: "Find & replace", onSelect: () => setDialog("replace") as void },
+                        { label: "Submit drafts", onSelect: () => void openBulk("submit") },
+                      ]
+                    : []),
+                  ...(hasPermission("translations.approve")
+                    ? [{ label: "Approve reviewed", onSelect: () => void openBulk("approve") }]
+                    : []),
+                ]}
+              />
             )}
             {hasPermission("translations.ai") && pid && (
               <Button

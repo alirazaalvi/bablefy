@@ -92,7 +92,8 @@ test.describe("pre-translation from translation memory", () => {
     await row(page, "save.one").getByRole("button", { name: "Approve" }).click();
     await expect(row(page, "save.one").getByRole("button", { name: "es: Approved" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Pre-translate" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Pre-translate" }).click();
     const dialog = page.getByRole("dialog", { name: "Pre-translate from translation memory" });
     await dialog.getByRole("button", { name: "Pre-translate" }).click();
     await expect(

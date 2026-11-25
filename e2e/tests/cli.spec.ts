@@ -107,13 +107,15 @@ test.describe("bablefy CLI", () => {
     await expect(page.getByRole("button", { name: "Draft 2" })).toBeVisible();
 
     // A reviewer approves them in the app; only then does `pull` return them.
-    await page.getByRole("button", { name: "Submit drafts" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Submit drafts" }).click();
     await page
       .getByRole("dialog", { name: "Submit drafts for review" })
       .getByRole("button", { name: "Submit 2" })
       .click();
     await expect(page.getByRole("button", { name: "In Review 2" })).toBeVisible();
-    await page.getByRole("button", { name: "Approve reviewed" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Approve reviewed" }).click();
     await page
       .getByRole("dialog", { name: "Approve reviewed translations" })
       .getByRole("button", { name: /^Approve/ })

@@ -27,7 +27,8 @@ test.describe("find and replace", () => {
     await translate(page, "sess.out", "Cerrar sesion");
     await translate(page, "other", "Otro");
 
-    await page.getByRole("button", { name: "Find & replace" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Find & replace" }).click();
     const dialog = page.getByRole("dialog", { name: "Find and replace" });
     await dialog.getByLabel("Find", { exact: true }).fill("sesion");
     await dialog.getByLabel("Replace with").fill("sesión");
@@ -62,7 +63,8 @@ test.describe("find and replace", () => {
     await addKey(page, "lit.one", "One");
     await page.goto("/strings");
     await translate(page, "lit.one", "gato (casa) concatenar");
-    await page.getByRole("button", { name: "Find & replace" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Find & replace" }).click();
     const dialog = page.getByRole("dialog", { name: "Find and replace" });
     await dialog.getByLabel("Find", { exact: true }).fill("(casa)");
     await dialog.getByLabel("Replace with").fill("[hogar]");

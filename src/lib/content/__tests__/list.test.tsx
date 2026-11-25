@@ -267,6 +267,7 @@ describe("strings list (CNT-9)", () => {
       expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "AI" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   });
 });
 
@@ -324,7 +325,8 @@ describe("row and bulk actions (CNT-10)", () => {
     ]);
     renderPage();
     await screen.findByRole("button", { name: "es" });
-    fireEvent.click(screen.getByRole("button", { name: "Approve reviewed" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Approve reviewed" }));
     fireEvent.click(await screen.findByRole("button", { name: "Approve 2" }));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
@@ -336,7 +338,8 @@ describe("row and bulk actions (CNT-10)", () => {
   it("submits drafts for review and states when there is nothing to do", async () => {
     supabaseMock.onRpc("list_keys", () => []);
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Submit drafts" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Submit drafts" }));
     expect(
       await screen.findByText(/There are no drafts with the current filters/),
     ).toBeInTheDocument();

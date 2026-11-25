@@ -6,6 +6,7 @@ import { SheetTitle } from "@/components/ui/sheet";
 import { ReviewPanel, SourceCheckPanel } from "@/components/tms/editor/AiPanels";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { ScrollFade } from "@/components/tms/ScrollFade";
 import { Pill, STATUS_META, StatusBadge, Tokenized } from "@/components/tms/status";
 import { AddKeyDialog } from "@/components/tms/editor/AddKeyDialog";
 import {
@@ -482,32 +483,34 @@ function LocalePane({
         fix={canEdit && canAi ? { keyId: row.key_id, locale, onApplied: onChanged } : undefined}
       />
       <Tabs defaultValue="tm" className="pt-3">
-        <TabsList className="h-8 w-full justify-start overflow-x-auto bg-card [&>button]:shrink-0">
-          <TabsTrigger value="tm" className="h-6 text-xs">
-            Translation Memory
-          </TabsTrigger>
-          <TabsTrigger value="mt" className="h-6 text-xs">
-            AI / Machine Translation
-          </TabsTrigger>
-          <TabsTrigger value="aireview" className="h-6 text-xs">
-            AI review
-          </TabsTrigger>
-          <TabsTrigger value="source" className="h-6 text-xs">
-            Source check
-          </TabsTrigger>
-          <TabsTrigger value="suggestions" className="h-6 text-xs">
-            Suggestions
-          </TabsTrigger>
-          <TabsTrigger value="history" className="h-6 text-xs">
-            History
-          </TabsTrigger>
-          <TabsTrigger value="comments" className="h-6 text-xs">
-            Comments
-          </TabsTrigger>
-          <TabsTrigger value="issues" className="h-6 text-xs">
-            Issues
-          </TabsTrigger>
-        </TabsList>
+        <ScrollFade>
+          <TabsList className="h-8 w-full justify-start overflow-x-auto bg-card [&>button]:shrink-0">
+            <TabsTrigger value="tm" className="h-6 text-xs">
+              Translation Memory
+            </TabsTrigger>
+            <TabsTrigger value="mt" className="h-6 text-xs">
+              AI / Machine Translation
+            </TabsTrigger>
+            <TabsTrigger value="aireview" className="h-6 text-xs">
+              AI review
+            </TabsTrigger>
+            <TabsTrigger value="source" className="h-6 text-xs">
+              Source check
+            </TabsTrigger>
+            <TabsTrigger value="suggestions" className="h-6 text-xs">
+              Suggestions
+            </TabsTrigger>
+            <TabsTrigger value="history" className="h-6 text-xs">
+              History
+            </TabsTrigger>
+            <TabsTrigger value="comments" className="h-6 text-xs">
+              Comments
+            </TabsTrigger>
+            <TabsTrigger value="issues" className="h-6 text-xs">
+              Issues
+            </TabsTrigger>
+          </TabsList>
+        </ScrollFade>
         <TabsContent value="tm" className="mt-3">
           <TmPanel
             keyId={row.key_id}
