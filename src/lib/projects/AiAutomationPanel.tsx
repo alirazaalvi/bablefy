@@ -14,6 +14,7 @@ import {
   fetchStyleSuggestions,
   resolveStyleSuggestion,
   fetchStyleGuides,
+  fetchThresholdSuggestions,
   learnStyle,
   saveAiSettings,
   saveStyleGuide,
@@ -41,6 +42,10 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
   const settings = useQuery({
     queryKey: tenantKey("ai-settings", orgId, project.id),
     queryFn: () => fetchAiSettings(project.id),
+  });
+  const thresholds = useQuery({
+    queryKey: tenantKey("ai-thresholds", orgId, project.id),
+    queryFn: () => fetchThresholdSuggestions(orgId, project.id),
   });
   const corrections = useQuery({
     queryKey: tenantKey("corrections-stats", orgId, project.id),
@@ -84,13 +89,27 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
   });
   const [text, setText] = useState<Record<string, string>>({});
   const [form, setForm] = useState<AiSettings>(DEFAULT_AI_SETTINGS);
+  // Kept as typed, so a comma or space can be entered before the next entry.
+  const [humanOnly, setHumanOnly] = useState("");
   useEffect(() => {
     if (guides.data)
       setText(Object.fromEntries(guides.data.map((g) => [g.locale ?? "", g.instructions])));
   }, [guides.data]);
   useEffect(() => {
-    if (settings.data) setForm(settings.data);
+    if (!settings.data) return;
+    setForm({ ...DEFAULT_AI_SETTINGS, ...settings.data });
+    setHumanOnly((settings.data.human_only ?? []).join(", "));
   }, [settings.data]);
+  const setLocaleThreshold = (locale: string, value: number | null) => {
+    const next = { ...form.auto_approve_by_locale };
+    if (value === null) delete next[locale];
+    else next[locale] = value;
+    setForm({ ...form, auto_approve_by_locale: next });
+  };
+  const suggestionFor = new Map((thresholds.data ?? []).map((t) => [t.locale, t]));
+  const calibrated = [
+    ...new Set([...suggestionFor.keys(), ...Object.keys(form.auto_approve_by_locale)]),
+  ].sort();
   const scopes = ["", ...(locales.data ?? []).filter((l) => !l.is_source).map((l) => l.locale)];
   const [learned, setLearned] = useState<{
     scope: string;
@@ -112,7 +131,14 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
     onError: (e) => toast.error(errorMessage(e)),
   });
   const saveSettings = useMutation({
-    mutationFn: () => saveAiSettings(orgId, project.id, form),
+    mutationFn: () =>
+      saveAiSettings(orgId, project.id, {
+        ...form,
+        human_only: humanOnly
+          .split(/[,\s]+/)
+          .map((x) => x.trim())
+          .filter(Boolean),
+      }),
     onSuccess: async () => {
       toast.success("AI automation saved");
       await qc.invalidateQueries({ queryKey: tenantKey("ai-settings", orgId, project.id) });
@@ -334,6 +360,20 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
           />
         </label>
         <label className="flex items-center justify-between gap-3 text-sm">
+          <span>
+            Translate related strings together
+            <span className="block text-xs text-muted-foreground">
+              Strings of the same namespace go to a chat model in one request, for consistent terms
+            </span>
+          </span>
+          <Switch
+            aria-label="Translate related strings together"
+            disabled={!canConfigure}
+            checked={form.group_translate}
+            onCheckedChange={(v) => setForm({ ...form, group_translate: v })}
+          />
+        </label>
+        <label className="flex items-center justify-between gap-3 text-sm">
           <span>Suggest style rules from reviewer corrections</span>
           <Switch
             aria-label="Suggest style rules automatically"
@@ -391,6 +431,90 @@ export function AiAutomationPanel({ project }: { project: ProjectRow }) {
             />
           </div>
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-human-only">Always needs a person (tags or key prefixes)</Label>
+            <Input
+              id="ai-human-only"
+              placeholder="e.g. legal, payments"
+              disabled={!canConfigure}
+              value={humanOnly}
+              onChange={(e) => setHumanOnly(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-audit">Spot check: % of auto-approvals held for a person</Label>
+            <Input
+              id="ai-audit"
+              type="number"
+              min={0}
+              max={100}
+              disabled={!canConfigure}
+              value={form.audit_sample_percent}
+              onChange={(e) => setForm({ ...form, audit_sample_percent: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+        {calibrated.length > 0 && (
+          <div className="space-y-1.5" role="region" aria-label="Thresholds by language">
+            <Label>Thresholds by language</Label>
+            <ul className="divide-y divide-border rounded-md border border-border text-sm">
+              {calibrated.map((locale) => {
+                const s = suggestionFor.get(locale);
+                const own = form.auto_approve_by_locale[locale];
+                return (
+                  <li key={locale} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="min-w-0">
+                      <span className="font-medium">{locale}</span>{" "}
+                      <span className="text-muted-foreground">
+                        {own !== undefined
+                          ? own > 100
+                            ? "never approved automatically"
+                            : `approves at ${own}`
+                          : "uses the project threshold"}
+                        {s
+                          ? ` · ${s.accepted} of ${s.decided} reviewed texts kept unchanged · ${
+                              s.suggested === null
+                                ? "not enough evidence for a suggestion"
+                                : `suggested: ${s.suggested}`
+                            }`
+                          : ""}
+                      </span>
+                    </span>
+                    {canConfigure && (
+                      <span className="flex gap-2">
+                        {s?.suggested != null && s.suggested !== own && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setLocaleThreshold(locale, s.suggested)}
+                            aria-label={`Use ${s.suggested} for ${locale}`}
+                          >
+                            Use {s.suggested}
+                          </Button>
+                        )}
+                        {own !== undefined && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setLocaleThreshold(locale, null)}
+                            aria-label={`Remove the threshold for ${locale}`}
+                          >
+                            Remove
+                          </Button>
+                        )}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              Based on what your reviewers did with scored texts. A suggestion needs at least 30
+              decisions with 95% kept unchanged. Save to apply.
+            </p>
+          </div>
+        )}
         {canConfigure && (
           <div className="flex justify-end">
             <Button disabled={saveSettings.isPending} onClick={() => saveSettings.mutate()}>

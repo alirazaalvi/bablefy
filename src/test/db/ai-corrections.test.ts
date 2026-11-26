@@ -75,6 +75,73 @@ describe.skipIf(!hasDb)("learning from reviewer corrections", () => {
     });
   });
 
+  /** A write the way the pipeline makes it: the translation plus the record of what produced it. */
+  async function machine(
+    s: Awaited<ReturnType<typeof setup>>,
+    key: string,
+    value: string,
+    status: "ai" | "review" | "draft",
+    via: "model" | "tm" = "model",
+  ) {
+    const k = await s.keyId(key);
+    await s.svc.q("select public.system_set_translation($1,'es',$2,$3,'workflow',null,false)", [
+      k,
+      value,
+      status,
+    ]);
+    await db.admin.q(
+      "insert into public.ai_generations(org_id, project_id, translation_id, locale, value, model, provider, key_source, via) select org_id, project_id, id, locale, $2, 'm', 'anthropic', 'organization', $3 from public.translations where key_id = $1 and locale = 'es'",
+      [k, value, via],
+    );
+    return k;
+  }
+  const edit = (s: Awaited<ReturnType<typeof setup>>, k: string, value: string) =>
+    s.o.q("select public.save_translation($1,'es',$2,null,false)", [k, value]);
+
+  it("records a correction to AI text whatever status it had reached", async () => {
+    const s = await setup();
+    // A workflow sends confident output straight to review.
+    const reviewed = await machine(s, "save", "Guardar cambios", "review");
+    await edit(s, reviewed, "Guarda los cambios");
+    // Doubtful output is parked as a draft.
+    const drafted = await machine(s, "del", "Eliminar la cuenta", "draft");
+    await edit(s, drafted, "Borra la cuenta");
+    expect(await s.rows()).toMatchObject([
+      { key_id: reviewed, ai_value: "Guardar cambios", final_value: "Guarda los cambios" },
+      { key_id: drafted, ai_value: "Eliminar la cuenta", final_value: "Borra la cuenta" },
+    ]);
+  });
+
+  it("records a correction made after the AI text was submitted for review", async () => {
+    const s = await setup();
+    const k = await machine(s, "save", "Guardar cambios", "ai");
+    await s.o.q("select public.save_translation($1,'es','Guardar cambios',null,true)", [k]);
+    expect(await s.rows()).toHaveLength(0); // submitting is not correcting
+    await edit(s, k, "Guarda los cambios");
+    expect(await s.rows()).toMatchObject([
+      { ai_value: "Guardar cambios", final_value: "Guarda los cambios" },
+    ]);
+  });
+
+  it("does not take a translation-memory match in review for AI text", async () => {
+    const s = await setup();
+    const k = await machine(s, "save", "Guardar cambios", "review", "tm");
+    await edit(s, k, "Guarda los cambios");
+    expect(await s.rows()).toHaveLength(0);
+  });
+
+  it("counts how often people change AI text, also after it left the AI status", async () => {
+    const s = await setup();
+    const a = await machine(s, "save", "Guardar cambios", "review");
+    await machine(s, "del", "Eliminar la cuenta", "draft");
+    await edit(s, a, "Guarda los cambios");
+    const [{ r }] = await s.svc.q<{ r: { samples: number; edited: number } }>(
+      "select public.ai_locale_edit_rate($1,'es') as r",
+      [s.project],
+    );
+    expect(r).toEqual({ samples: 2, edited: 1 });
+  });
+
   it("ignores machine writes, people editing people's text, and no-op saves", async () => {
     const s = await setup();
     const k = await s.keyId("save");

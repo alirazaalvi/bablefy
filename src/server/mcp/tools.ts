@@ -8,6 +8,7 @@ import { hasScope } from "@/server/api-keys/auth";
 import type { AiDeps, Db } from "@/server/ai/access";
 import { likeEscape } from "@/server/ai/context";
 import { reviewTranslations } from "@/server/ai/features";
+import { AI_MARK, recordGenerated } from "@/server/ai/provenance";
 import type { Translator } from "@/server/ai/providers";
 import { translateItems } from "@/server/ai/translate";
 
@@ -372,6 +373,56 @@ export const TOOLS = [
     },
   }),
   tool({
+    name: "create_string",
+    title: "Create a string",
+    description:
+      "Adds a new string (key) with its source text, and optionally a note for translators saying where and how it is used. Every target language starts untranslated.",
+    scope: "write",
+    audit: true,
+    input: z.object({
+      projectId: uuid,
+      name: z.string().trim().min(1).max(255),
+      sourceText: z.string().max(10000),
+      context: z.string().trim().max(2000).optional(),
+    }),
+    async run(ctx, a) {
+      const p = await project(ctx, a.projectId);
+      if (p.archived_at) throw new ToolError("The project is archived and read-only");
+      const environment = await defaultEnvironment(ctx.deps.admin, ctx.principal.orgId);
+      const row = must(
+        await ctx.deps.admin
+          .from("keys")
+          .insert({
+            org_id: ctx.principal.orgId,
+            project_id: p.id,
+            environment,
+            name: a.name,
+            source_text: a.sourceText,
+            context: a.context ?? "",
+          })
+          .select("id")
+          .single(),
+      ) as { id: string };
+      return { keyId: row.id, environment };
+    },
+  }),
+  tool({
+    name: "set_context",
+    title: "Describe a string",
+    description:
+      "Writes the note translators and the AI see for a string: where it appears, what it means, tone. Replaces the current note. Do this from the code you can see.",
+    scope: "write",
+    audit: true,
+    input: z.object({ projectId: uuid, keyId: uuid, context: z.string().trim().max(2000) }),
+    async run(ctx, a) {
+      const p = await project(ctx, a.projectId);
+      if (p.archived_at) throw new ToolError("The project is archived and read-only");
+      const key = await keyIn(ctx, p.id, a.keyId);
+      must(await ctx.deps.admin.from("keys").update({ context: a.context }).eq("id", key.id));
+      return { saved: true };
+    },
+  }),
+  tool({
     name: "ai_translate",
     title: "Translate with Bablefy AI",
     description:
@@ -441,7 +492,9 @@ export const TOOLS = [
         { ...ai, userId: null, can: async () => true },
         { translationIds: ids, autoApprove: true },
       );
+      await recordGenerated(ctx.deps.admin, "mcp_review", results);
       return {
+        aiGenerated: AI_MARK(),
         results: results.map((r) => ({
           translationId: r.translationId,
           score: r.score,

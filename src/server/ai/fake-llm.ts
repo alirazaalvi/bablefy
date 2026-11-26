@@ -95,6 +95,8 @@ export function createFakeLlm(): Llm {
             glossary: { term: "Cart", notes: "Shopping", translations: { es: "Carrito" } },
             answer: "Here is a term.",
           });
+        if (/translate what is missing/i.test(q))
+          return JSON.stringify({ kind: "translate", answer: "Here is what is missing." });
         if (/how many/i.test(q))
           return JSON.stringify({
             kind: "answer",
@@ -113,12 +115,13 @@ export function createFakeLlm(): Llm {
           answer: "Showing drafts.",
         });
       }
-      if (system.includes("verify a translation by translating it back")) {
-        const t = data(user, /^translation$/)[0]?.body ?? "";
+      if (system.includes("as literally as the language allows"))
+        return `back(${data(user, /^translation$/)[0]?.body ?? ""})`;
+      if (system.startsWith("Compare a back-translation")) {
+        const bad = /malo/i.test(data(user, /^back-translation$/)[0]?.body ?? "");
         return JSON.stringify({
-          back: `back(${t})`,
-          similarity: /malo/i.test(t) ? 40 : 92,
-          differences: /malo/i.test(t) ? [{ message: "Adds a negative nuance" }] : [],
+          similarity: bad ? 40 : 92,
+          differences: bad ? [{ message: "Adds a negative nuance" }] : [],
         });
       }
       if (system.includes("three alternative versions")) {

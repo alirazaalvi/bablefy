@@ -60,6 +60,13 @@ export function AiUsagePanel() {
           Set project budgets or use your own provider key to avoid interruptions.
         </p>
       )}
+      {data.own_key && data.own_key.calls > 0 && (
+        <p className="text-xs text-muted-foreground">
+          On your own provider key: {data.own_key.units.toLocaleString()} thousand characters in{" "}
+          {data.own_key.calls.toLocaleString()} call{data.own_key.calls === 1 ? "" : "s"}. Not
+          counted against the plan; project budgets include it.
+        </p>
+      )}
       {data.by_feature.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           No AI usage on the platform key yet this month.

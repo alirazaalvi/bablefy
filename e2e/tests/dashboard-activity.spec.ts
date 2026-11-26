@@ -26,6 +26,51 @@ async function approve(page: Page, key: string, locale: string, value: string) {
 }
 
 test.describe("dashboard", () => {
+  test("translates what is missing and reviews it without leaving the dashboard", async ({
+    page,
+  }) => {
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Attention Co");
+    await createProject(page, "web-app", "es");
+    await addKey(page, "cart.pay", "Pay now");
+    await addKey(page, "cart.back", "Go back");
+
+    await page.goto("/");
+    const panel = page.getByRole("region", { name: "Needs attention" });
+    await expect(panel.getByText("Spanish: 2 missing translations in web-app")).toBeVisible();
+
+    // The run says what it would do before it spends anything.
+    await panel.getByRole("button", { name: /^Translate with AI:/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Translate with AI" });
+    await expect(dialog.getByText("At most 2 credits")).toBeVisible();
+    await expect(dialog.getByText("Nothing reaches apps")).toBeVisible();
+    await dialog.getByLabel("Context for the AI (optional)").fill("Checkout screen, formal tone");
+    await expect(dialog.getByText("Translation memory is not used")).toBeVisible();
+    await dialog.getByRole("button", { name: "Translate 2 strings" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(panel.getByText(/missing translation/)).toBeHidden();
+    await expect(page).toHaveURL(/\/$/);
+
+    // The fake model's text waits as AI output; send one string to review and approve it beside the dashboard.
+    await page.goto("/strings");
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Submit drafts" }).click();
+    await page.keyboard.press("Escape");
+    await row(page, "cart.pay").getByRole("button", { name: "Edit" }).click();
+    const editor = page.getByRole("dialog", { name: "cart.pay" });
+    await editor.getByRole("textbox", { name: "Translation (es)" }).fill("Pagar ahora");
+    await editor.getByRole("button", { name: "Save draft" }).click();
+    await editor.getByRole("button", { name: "Submit for review" }).click();
+    await editor.getByRole("button", { name: "Close editor" }).click();
+
+    await page.goto("/");
+    await panel.getByRole("button", { name: /^Review:/ }).click();
+    const sheet = page.getByRole("dialog", { name: /^Review · web-app/ });
+    await expect(sheet.getByText("Pay now")).toBeVisible();
+    await expect(sheet.getByText("Pagar ahora")).toBeVisible();
+    await sheet.getByRole("button", { name: "Approve" }).click();
+    await expect(sheet.getByText("All done here")).toBeVisible();
+  });
+
   test("starts empty, then shows progress, pending reviews and per-language completion", async ({
     page,
   }) => {
@@ -55,19 +100,19 @@ test.describe("dashboard", () => {
     await expect(page.getByRole("link", { name: /^Pending reviews: 1\./ })).toBeVisible();
     await expect(page.getByText("Completion by language")).toBeVisible();
     await expect(page.getByText("ES", { exact: true })).toBeVisible();
-    await expect(page.getByText("1 / 2")).toBeVisible();
+    await expect(page.getByText("1 left")).toBeVisible();
     await expect(page.getByRole("img", { name: /Words per week/ })).toBeVisible();
     // The dashboard's own activity feed shows the approval.
     await expect(page.getByText(/approved/i).first()).toBeVisible();
 
-    // A card opens the strings it counts.
+    // The card opens the queue it counts.
     await page.getByRole("link", { name: /^Pending reviews/ }).click();
-    await expect(page).toHaveURL(/\/strings\?.*status=review/);
-    await expect(row(page, "board.two")).toBeVisible();
-    await expect(row(page, "board.one")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/review/);
+    await expect(page.getByText("board.two")).toBeVisible();
+    await expect(page.getByText("board.one")).toHaveCount(0);
 
     await page.goto("/");
-    await page.getByRole("link", { name: "Open Strings" }).click();
+    await page.getByRole("link", { name: "Open Strings", exact: true }).click();
     await expect(page).toHaveURL(/\/strings/);
   });
 

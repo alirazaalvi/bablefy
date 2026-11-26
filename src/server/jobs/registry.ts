@@ -57,6 +57,9 @@ jobHandlers["workflow_run"] = async () => {
   ]);
   const admin = supabaseAdmin as never as Parameters<typeof translateItems>[0]["admin"];
   const translator = createTranslator();
+  // Lets past corrections be matched by meaning, as they are for translation started by a person.
+  const { getAiRuntime } = await import("@/server/ai/instance");
+  const { embedFor } = await getAiRuntime();
   return async (job) => {
     const runId = String(job.payload["run_id"] ?? "");
     await executeRun(
@@ -71,6 +74,7 @@ jobHandlers["workflow_run"] = async () => {
               translator,
               decrypt: (c) => decryptSecret(c),
               platformKey: process.env["PLATFORM_AI_API_KEY"],
+              embedFor,
               runId: o.runId,
               source: "workflow",
               useGlossary: o.useGlossary,

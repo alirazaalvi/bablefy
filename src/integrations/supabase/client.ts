@@ -4,6 +4,7 @@
 //   /api/auth  – JWT access tokens (kept in memory) and rotating refresh tokens (HttpOnly cookie)
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createDbClient, type Transport } from "@/lib/db/client";
+import { createHttpStorage } from "@/lib/db/storage";
 import { createAuthApi } from "@/lib/auth/supabase-auth";
 import { createTokenClient, type Post } from "@/lib/auth/token-client";
 import type { Database } from "./types";
@@ -66,7 +67,11 @@ let client: ReturnType<typeof createDbClient> | undefined;
 // import { supabase } from "@/integrations/supabase/client";
 export const supabase = new Proxy({} as SupabaseClient<Database>, {
   get(_, prop) {
-    client ??= createDbClient(transport, createAuthApi(tokens));
+    client ??= createDbClient(
+      transport,
+      createAuthApi(tokens),
+      createHttpStorage(() => tokens.accessToken()),
+    );
     return Reflect.get(client, prop);
   },
 });

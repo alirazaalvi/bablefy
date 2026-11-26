@@ -49,8 +49,13 @@ export const android: FormatAdapter = {
         ],
       };
     }
-    const re = /<string\s+([^>]*?)>([\s\S]*?)<\/string>/g;
-    for (let m = re.exec(text); m; m = re.exec(text)) {
+    // The optional first group is a comment directly above the string.
+    const re = /(?:<!--((?:(?!-->)[\s\S])*)-->\s*)?<string\s+([^>]*?)>([\s\S]*?)<\/string>/g;
+    for (let found = re.exec(text); found; found = re.exec(text)) {
+      const comment = found[1];
+      const m = Object.assign([found[0], found[2]!, found[3]!] as const, {
+        index: found.index + found[0].lastIndexOf("<string"),
+      });
       const name = /name\s*=\s*"([^"]*)"/.exec(m[1]!)?.[1];
       if (!name) {
         c.errors.push({
@@ -63,7 +68,7 @@ export const android: FormatAdapter = {
       let v = m[2]!.trim();
       const cdata = /^<!\[CDATA\[([\s\S]*)\]\]>$/.exec(v);
       v = cdata ? cdata[1]! : fromAndroid(decodeXml(v));
-      c.add(name, v, lineOf(text, m.index));
+      c.add(name, v, lineOf(text, m.index), comment && decodeXml(comment));
     }
     return c.result();
   },

@@ -194,6 +194,32 @@ class Client
     // Operations -----------------------------------------------------------------------------------------------------
 
     /**
+     * Score translations that await review with AI. Never approves; results are AI-generated.
+     *
+     * body.environment
+     * body.locales
+     * body.limit
+     */
+    public function aiReview(string $projectId, array $body = []): mixed
+    {
+        return $this->request('POST', "/projects/" . self::enc($projectId) . "/ai/review", [], $body);
+    }
+
+    /**
+     * Translate untranslated strings with AI (optionally redo outdated AI text). Output needs review; call again while `remaining` is above 0.
+     *
+     * body.environment
+     * body.locales
+     * body.include_outdated
+     * body.limit
+     * body.context
+     */
+    public function aiTranslate(string $projectId, array $body = []): mixed
+    {
+        return $this->request('POST', "/projects/" . self::enc($projectId) . "/ai/translate", [], $body);
+    }
+
+    /**
      * Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment).
      *
      * query.rate_translate: Price per word to translate

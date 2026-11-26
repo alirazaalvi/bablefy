@@ -284,7 +284,7 @@ describe("row and bulk actions (CNT-10)", () => {
     await waitFor(() =>
       expect(
         supabaseMock.rpcCalls.find((c) => c.name === "bulk_review_translations")?.args,
-      ).toEqual({ _ids: ["t1es"], _decision: "approve", _reason: null }),
+      ).toEqual({ _ids: ["t1es"], _decision: "approve", _reason: null, _versions: [1] }),
     );
     fireEvent.click(screen.getByRole("button", { name: "AI" }));
     await waitFor(() =>

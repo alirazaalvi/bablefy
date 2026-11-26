@@ -53,6 +53,10 @@ export async function translationContext(
     locale: string;
     key: { id: string; name: string; source_text: string };
     embedFor?: EmbedFor | undefined;
+    /** Leave out what the caller already states itself (style guide, plural rules, past corrections). */
+    referenceOnly?: boolean | undefined;
+    /** Saved translations of exactly this text, approved before, perhaps for another meaning. */
+    saved?: { target_text: string; context?: string | null }[] | undefined;
   },
 ): Promise<{ text: string; stats: ContextStats }> {
   const parts: string[] = [];
@@ -72,13 +76,14 @@ export async function translationContext(
     }
   };
   await safe(async () => {
+    if (p.referenceOnly) return;
     const g = await styleGuideFor(admin, p.projectId, p.locale);
     if (g) {
       parts.push(g);
       stats.styleGuide = true;
     }
   });
-  const plural = pluralDirective(p.key.source_text, p.locale);
+  const plural = p.referenceOnly ? "" : pluralDirective(p.key.source_text, p.locale);
   if (plural) {
     parts.push(plural);
     stats.plural = true;
@@ -99,6 +104,16 @@ export async function translationContext(
       }`,
     );
   });
+  if (p.saved?.length)
+    reference.push(
+      "Saved translations of exactly this text. Reuse one only if it fits this string's context; otherwise translate afresh:\n" +
+        p.saved
+          .map(
+            (m) =>
+              `- "${clip(m.target_text)}" (${m.context ? `approved for: ${clip(m.context, 160)}` : "no context recorded"})`,
+          )
+          .join("\n"),
+    );
   await safe(async () => {
     const prefix = p.key.name.includes(".")
       ? p.key.name.slice(0, p.key.name.lastIndexOf(".") + 1)
@@ -169,12 +184,14 @@ export async function translationContext(
             .join("\n"),
       );
   });
-  const fixes = await correctionsBlock(admin, p.embedFor, {
-    orgId: p.orgId,
-    projectId: p.projectId,
-    locale: p.locale,
-    sourceText: p.key.source_text,
-  });
+  const fixes = p.referenceOnly
+    ? { text: "", count: 0 }
+    : await correctionsBlock(admin, p.embedFor, {
+        orgId: p.orgId,
+        projectId: p.projectId,
+        locale: p.locale,
+        sourceText: p.key.source_text,
+      });
   if (fixes.count) {
     reference.push(fixes.text);
     stats.corrections = fixes.count;

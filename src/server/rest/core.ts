@@ -24,6 +24,8 @@ export interface RestDeps {
   /** Verifies a Supabase access token and returns a client acting as that user, or null. */
   verifyUser(token: string): Promise<{ userId: string; db: Db } | null>;
   authenticateKey(request: Request): Promise<ApiPrincipal>;
+  /** The AI layer, loaded only by the routes that use it. */
+  ai?: (() => Promise<import("@/server/ai/instance").AiRuntime>) | undefined;
   /** Per-key / per-user request limiter (600 requests a minute); omitted in tests. */
   limiter?: Limiter | undefined;
   /** When set, requests without an API key act as this user (authentication is disabled). */

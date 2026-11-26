@@ -188,6 +188,14 @@ class Bablefy:
                 return
 
     # Operations ----------------------------------------------------------------------------------------------------
+    def ai_review(self, project_id: str, *, environment: Optional[str] = None, locales: Optional[List[Any]] = None, limit: Optional[int] = None) -> Any:
+        """Score translations that await review with AI. Never approves; results are AI-generated."""
+        return self._request("POST", f"/projects/{_q(project_id)}/ai/review", body=_clean({"environment": environment, "locales": locales, "limit": limit}))
+
+    def ai_translate(self, project_id: str, *, environment: Optional[str] = None, locales: Optional[List[Any]] = None, include_outdated: Optional[bool] = None, limit: Optional[int] = None, context: Optional[str] = None) -> Any:
+        """Translate untranslated strings with AI (optionally redo outdated AI text). Output needs review; call again while `remaining` is above 0."""
+        return self._request("POST", f"/projects/{_q(project_id)}/ai/translate", body=_clean({"environment": environment, "locales": locales, "include_outdated": include_outdated, "limit": limit, "context": context}))
+
     def cost_estimate(self, *, rate_translate: Optional[float] = None, rate_review: Optional[float] = None, project_id: Optional[str] = None, environment: Optional[str] = None) -> Any:
         """Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment).
         rate_translate: Price per word to translate

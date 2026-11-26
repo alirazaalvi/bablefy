@@ -262,6 +262,28 @@ public final class Bablefy {
 
     // Operations ----------------------------------------------------------------------------------------------------
     /**
+     * Score translations that await review with AI. Never approves; results are AI-generated.
+     * <p>body environment
+     * <p>body locales
+     * <p>body limit
+     */
+    public JsonNode aiReview(String projectId, Map<String, ?> body) {
+        return request("POST", "/projects/" + enc(projectId) + "/ai/review", null, body);
+    }
+
+    /**
+     * Translate untranslated strings with AI (optionally redo outdated AI text). Output needs review; call again while `remaining` is above 0.
+     * <p>body environment
+     * <p>body locales
+     * <p>body include_outdated
+     * <p>body limit
+     * <p>body context
+     */
+    public JsonNode aiTranslate(String projectId, Map<String, ?> body) {
+        return request("POST", "/projects/" + enc(projectId) + "/ai/translate", null, body);
+    }
+
+    /**
      * Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment).
      * <p>query rate_translate: Price per word to translate
      * <p>query rate_review: Price per word to review

@@ -226,6 +226,22 @@ public sealed class BablefyClient : IDisposable
 
     // Operations ------------------------------------------------------------------------------------------------------
 
+    /// <summary>Score translations that await review with AI. Never approves; results are AI-generated.</summary>
+    /// <remarks>body <c>environment</c></remarks>
+    /// <remarks>body <c>locales</c></remarks>
+    /// <remarks>body <c>limit</c></remarks>
+    public Task<JsonElement> AiReviewAsync(string projectId, IDictionary<string, object?>? body = null, CancellationToken ct = default) =>
+        RequestAsync("POST", $"/projects/{Enc(projectId)}/ai/review", null, body, ct);
+
+    /// <summary>Translate untranslated strings with AI (optionally redo outdated AI text). Output needs review; call again while `remaining` is above 0.</summary>
+    /// <remarks>body <c>environment</c></remarks>
+    /// <remarks>body <c>locales</c></remarks>
+    /// <remarks>body <c>include_outdated</c></remarks>
+    /// <remarks>body <c>limit</c></remarks>
+    /// <remarks>body <c>context</c></remarks>
+    public Task<JsonElement> AiTranslateAsync(string projectId, IDictionary<string, object?>? body = null, CancellationToken ct = default) =>
+        RequestAsync("POST", $"/projects/{Enc(projectId)}/ai/translate", null, body, ct);
+
     /// <summary>Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment).</summary>
     /// <remarks>query <c>rate_translate</c>: Price per word to translate</remarks>
     /// <remarks>query <c>rate_review</c>: Price per word to review</remarks>

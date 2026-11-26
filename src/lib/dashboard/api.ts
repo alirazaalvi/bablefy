@@ -14,6 +14,8 @@ export interface Kpis {
   totalWords: number;
   completionPct: number;
   pendingReviews: number;
+  /** Source words behind every untranslated or rejected translation, over all target languages. */
+  untranslatedWords: number;
 }
 export interface LocaleCompletion {
   locale: string;
@@ -32,6 +34,7 @@ export interface ActivityItem {
   action: string;
   target: string;
   detail: string;
+  projectId?: string | null;
 }
 
 const scope = (projectId: string | null, env: EnvironmentName) => ({
@@ -53,6 +56,7 @@ export async function fetchKpis(
     totalWords: Number(row?.["total_words"] ?? 0),
     completionPct: Number(row?.["completion_pct"] ?? 0),
     pendingReviews: Number(row?.["pending_reviews"] ?? 0),
+    untranslatedWords: Number(row?.["untranslated_words"] ?? 0),
   };
 }
 
@@ -93,16 +97,25 @@ export async function fetchThroughput(
   }));
 }
 
-export async function fetchActivity(orgId: string, limit = 20): Promise<ActivityItem[]> {
+export async function fetchActivity(
+  orgId: string,
+  filter: { projectId?: string | null; env?: EnvironmentName | null } = {},
+  limit = 20,
+): Promise<ActivityItem[]> {
   return (
-    (await rpc<Record<string, string>[]>("dashboard_activity", { _org: orgId, _limit: limit })) ??
-    []
+    (await rpc<Record<string, string>[]>("dashboard_activity", {
+      _org: orgId,
+      _limit: limit,
+      ...(filter.projectId ? { _project: filter.projectId } : {}),
+      ...(filter.env ? { _env: filter.env } : {}),
+    })) ?? []
   ).map((r) => ({
     at: r["at"]!,
     actorName: r["actor_name"] ?? null,
     action: r["action"]!,
     target: r["target"] ?? "",
     detail: r["detail"] ?? "",
+    projectId: r["project_id"] ?? null,
   }));
 }
 
@@ -139,15 +152,34 @@ const ACTIONS: Record<string, { text: (a: ActivityItem) => string; status: Statu
     status: "ai",
   },
   key_created: { text: (a) => `Key ${a.target} created (${a.detail})`, status: "untranslated" },
-  import_completed: { text: () => "File import completed", status: "approved" },
-  export_completed: { text: () => "Export completed", status: "approved" },
+  import_completed: { text: (a) => jobText("File import", a.detail), status: "approved" },
+  export_completed: { text: (a) => jobText("Export", a.detail), status: "approved" },
   run_completed: { text: (a) => `Workflow run ${a.detail}`, status: "ai" },
 };
-export function describeActivity(a: ActivityItem): { text: string; status: Status } {
+const jobText = (what: string, status: string) =>
+  `${what} ${status === "failed" ? "failed" : status === "canceled" ? "was canceled" : "completed"}`;
+/** `outcome` replaces the status badge for work that did not succeed: it must never look approved. */
+export function describeActivity(a: ActivityItem): {
+  text: string;
+  status: Status;
+  outcome?: "failed" | "canceled";
+} {
   const m = ACTIONS[a.action];
-  return m
-    ? { text: m.text(a), status: m.status }
-    : { text: `${a.action.replace(/_/g, " ")} ${a.target}`.trim(), status: "draft" };
+  if (!m) return { text: `${a.action.replace(/_/g, " ")} ${a.target}`.trim(), status: "draft" };
+  const job = a.action.endsWith("_completed");
+  const outcome = job && (a.detail === "failed" || a.detail === "canceled") ? a.detail : null;
+  return { text: m.text(a), status: m.status, ...(outcome ? { outcome } : {}) };
+}
+
+/** Where an activity entry leads. */
+export function activityLink(
+  a: ActivityItem,
+): { to: string; search?: Record<string, string> } | null {
+  const project = a.projectId ? { project: a.projectId } : {};
+  if (a.action === "run_completed") return { to: "/workflows", search: project };
+  if (a.action.endsWith("_completed"))
+    return a.projectId ? { to: `/projects/${a.projectId}` } : null;
+  return a.target ? { to: "/strings", search: { ...project, q: a.target } } : null;
 }
 
 /** Bar heights as percentages of the busiest week, split into AI and human parts. */

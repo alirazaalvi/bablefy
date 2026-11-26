@@ -13,6 +13,8 @@ export type FileFormat =
 export interface Entry {
   key: string;
   value: string;
+  /** A description written next to the string in its file (ARB, PO, XLIFF, RESX, Android, iOS). */
+  context?: string;
 }
 export interface ParseError {
   line?: number;
@@ -53,7 +55,7 @@ export class EntryCollector {
   readonly entries: Entry[] = [];
   readonly errors: ParseError[] = [];
   private seen = new Set<string>();
-  add(key: string, value: string, line?: number) {
+  add(key: string, value: string, line?: number, context?: string) {
     if (key === "") {
       this.errors.push({ ...(line ? { line } : {}), message: "Empty key" });
       return;
@@ -63,7 +65,8 @@ export class EntryCollector {
       return;
     }
     this.seen.add(key);
-    this.entries.push({ key, value });
+    const note = context?.replace(/\s+/g, " ").trim().slice(0, 2000);
+    this.entries.push({ key, value, ...(note ? { context: note } : {}) });
   }
   result(): ParseResult {
     return { entries: this.errors.length ? [] : this.entries, errors: this.errors };

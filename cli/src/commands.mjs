@@ -214,3 +214,62 @@ export async function pretranslate({ settings, io, flags }) {
     `Filled ${r.filled} strings from translation memory (${r.no_match} without a match${r.placeholder_mismatch ? `, ${r.placeholder_mismatch} skipped for placeholder mismatch` : ""}). They are drafts until reviewed.`,
   );
 }
+
+const scope = (settings, flags) => {
+  const locales = list(flags.locale);
+  return {
+    ...(settings.environment ? { environment: settings.environment } : {}),
+    ...(locales ? { locales } : {}),
+  };
+};
+const MAX_ROUNDS = 100;
+
+export async function translate({ settings, io, flags }) {
+  requireKey(settings);
+  requireProject(settings);
+  const api = makeApi(settings, io, flags);
+  let translated = 0;
+  let flagged = 0;
+  let failed = [];
+  let remaining = 0;
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const r = await api.post(`/projects/${settings.project}/ai/translate`, {
+      ...scope(settings, flags),
+      ...(flags["include-outdated"] ? { include_outdated: true } : {}),
+    });
+    translated += r.translated;
+    flagged += r.flagged;
+    failed = r.errors;
+    remaining = r.remaining;
+    if (!remaining || !r.translated) break; // nothing left, or nothing that can be done
+    io.out(`${translated} translated, ${remaining} to go…`);
+  }
+  for (const f of failed) io.out(`  ! ${f.locale} ${f.key_id}: ${f.error}`);
+  io.out(
+    `Translated ${translated} strings with AI${flagged ? `, ${flagged} of them flagged for a closer look` : ""}${remaining ? `; ${remaining} left` : ""}. They need review before pull includes them.`,
+  );
+  return failed.length && flags.strict ? 1 : 0;
+}
+
+export async function review({ settings, io, flags }) {
+  requireKey(settings);
+  requireProject(settings);
+  const api = makeApi(settings, io, flags);
+  const minimum = flags["fail-under"] === undefined ? null : Number(flags["fail-under"]);
+  if (minimum !== null && !(Number.isInteger(minimum) && minimum >= 0 && minimum <= 100))
+    throw new CliError("--fail-under must be a whole number from 0 to 100.");
+  let count = 0;
+  let low = 0;
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const r = await api.post(`/projects/${settings.project}/ai/review`, scope(settings, flags));
+    for (const x of r.reviewed) {
+      count++;
+      if (minimum !== null && x.score < minimum) low++;
+      io.out(`${String(x.locale).padEnd(8)} ${String(x.score).padStart(3)}  ${x.summary}`);
+    }
+    if (!r.remaining || !r.reviewed.length) break;
+  }
+  io.out(`Reviewed ${count} translations with AI. Nothing was approved.`);
+  if (low) io.out(`${low} scored below ${minimum}.`);
+  return low ? 1 : 0;
+}

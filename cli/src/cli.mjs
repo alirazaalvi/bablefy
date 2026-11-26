@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { CliError, parseArgs, UsageError } from "./args.mjs";
-import { init, pretranslate, projects, pull, push } from "./commands.mjs";
+import { init, pretranslate, projects, pull, push, review, translate } from "./commands.mjs";
 import { loadConfig, resolveSettings } from "./config.mjs";
 
 const VERSION = JSON.parse(
@@ -17,6 +17,8 @@ Commands
   pull        Download translated files                 ([--locale es,de] [--all] [--include-source] [--pseudo] [--dry-run])
   pretranslate  Fill untranslated strings from translation memory ([--threshold 90] [--locale es])
   push        Upload the source file                    ([--overwrite] [--translations] [--locale es] [--dry-run])
+  translate   Translate untranslated strings with AI    ([--include-outdated] [--locale es] [--strict])
+  review      Score pending translations with AI        ([--locale es] [--fail-under 70])
 
 Options
   --project <id>     Project id (or BABLEFY_PROJECT)
@@ -36,10 +38,11 @@ Environment
                      says: revalidated with If-None-Match, so an unchanged file costs one tiny request.
 
 pull writes approved translations only (--all adds drafts). push creates keys from the source file and stores
-translations as drafts; nothing is ever approved by the CLI.
+translations as drafts; nothing is ever approved by the CLI. translate and review use AI (your organization's key
+or the platform's) and need a key with "write" scope.
 `;
 
-const COMMANDS = { init, pretranslate, projects, pull, push };
+const COMMANDS = { init, pretranslate, projects, pull, push, review, translate };
 
 /** Runs the CLI; returns the process exit code. `io` is injectable for tests. */
 export async function main(argv, io) {

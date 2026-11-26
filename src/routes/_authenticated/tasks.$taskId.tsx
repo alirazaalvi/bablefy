@@ -54,7 +54,11 @@ function TaskPage() {
             {t && (
               <Link
                 to="/strings"
-                search={{ status: t.kind === "review" ? "review" : "untranslated" }}
+                search={{
+                  project: t.project_id,
+                  locale: t.locale,
+                  status: t.kind === "review" ? "review" : "untranslated",
+                }}
                 className="rounded bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"
               >
                 Open Strings

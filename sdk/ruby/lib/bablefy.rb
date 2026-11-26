@@ -64,6 +64,16 @@ module Bablefy
       end
     end
 
+    # Score translations that await review with AI. Never approves; results are AI-generated.
+    def ai_review(project_id, environment: nil, locales: nil, limit: nil)
+      request(:post, "/projects/#{enc(project_id)}/ai/review", body: compact({ "environment" => environment, "locales" => locales, "limit" => limit }))
+    end
+
+    # Translate untranslated strings with AI (optionally redo outdated AI text). Output needs review; call again while `remaining` is above 0.
+    def ai_translate(project_id, environment: nil, locales: nil, include_outdated: nil, limit: nil, context: nil)
+      request(:post, "/projects/#{enc(project_id)}/ai/translate", body: compact({ "environment" => environment, "locales" => locales, "include_outdated" => include_outdated, "limit" => limit, "context" => context }))
+    end
+
     # Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment).
     #   rate_translate: Price per word to translate
     #   rate_review: Price per word to review

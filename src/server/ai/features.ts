@@ -11,7 +11,12 @@ import {
   type AiDeps,
   type Db,
 } from "@/server/ai/access";
-import { likeEscape, pluralDirective, styleGuideFor } from "@/server/ai/context";
+import {
+  likeEscape,
+  pluralDirective,
+  styleGuideFor,
+  translationContext,
+} from "@/server/ai/context";
 import { lazyBatch } from "@/server/ai/batch";
 import { correctionsBlock } from "@/server/ai/corrections";
 import { computeConfidence, type ConfidenceReason } from "@/server/ai/confidence";
@@ -224,6 +229,15 @@ export async function reviewTranslations(
       locale: t.locale,
       sourceText: key.source_text,
     });
+    // The same neighbours, tags, other languages and memory the translation saw.
+    const nearby = await translationContext(admin as never, {
+      orgId,
+      projectId: t.project_id,
+      sourceLocale: project.source_locale,
+      locale: t.locale,
+      key,
+      referenceOnly: true,
+    });
     const { system, user } = reviewPrompt({
       sourceLocale: project.source_locale,
       locale: t.locale,
@@ -231,7 +245,7 @@ export async function reviewTranslations(
       translation: t.value,
       context: key.context,
       maxLength: key.max_length,
-      guide: fixes.text ? `${guide}\n\n${fixes.text}`.trim() : guide,
+      guide: [guide, fixes.text, nearby.text].filter(Boolean).join("\n\n"),
       terms,
     });
     const r = await completeJson(llm, { system, user, maxTokens: 700 }, reviewSchema);
@@ -627,7 +641,18 @@ export async function extractGlossary(
 
 // 10. Project assistant --------------------------------------------------------------------------------------------
 const planSchema = z.object({
-  kind: z.enum(["answer", "search", "rewrite", "task", "glossary"]),
+  kind: z.enum([
+    "answer",
+    "search",
+    "rewrite",
+    "task",
+    "glossary",
+    "translate",
+    "review",
+    "workflow",
+  ]),
+  locales: z.array(z.string().max(35)).max(100).optional(),
+  workflow: z.string().max(80).optional(),
   answer: z.string().max(1500).optional(),
   search: z
     .object({
@@ -687,7 +712,27 @@ export type AssistantAction =
       notes: string;
       doNotTranslate: boolean;
       translations: Record<string, string>;
-    };
+    }
+  | {
+      type: "translate";
+      items: { keyId: string; locale: string }[];
+      /** Strings in this action, and how many are untranslated in all. */
+      count: number;
+      total: number;
+      locales: string[];
+      environment: string;
+      /** Estimated credits (thousands of characters). */
+      credits: number;
+    }
+  | {
+      type: "review";
+      translationIds: string[];
+      count: number;
+      total: number;
+      locales: string[];
+      environment: string;
+    }
+  | { type: "workflow"; workflowId: string; name: string };
 export interface AssistantReply {
   answer: string;
   matches: AssistantMatch[];
@@ -698,16 +743,25 @@ export interface AssistantReply {
 
 const SEARCH_LIMIT = 50;
 const REWRITE_LIMIT = 30;
+const TRANSLATE_LIMIT = 100;
+const REVIEW_LIMIT = 20;
 
 export async function askAssistant(
   deps: AiDeps,
-  req: { projectId: string; question: string; history?: { question: string; answer: string }[] },
+  req: {
+    projectId: string;
+    question: string;
+    environment?: string | undefined;
+    history?: { question: string; answer: string }[];
+  },
 ): Promise<AssistantReply> {
   const { admin } = deps;
   const project = await loadProject(admin, req.projectId);
   await requirePermission(deps, project.org_id, "translations.ai", "use the AI assistant");
   const { llm } = await openLlm(deps, project.org_id, project.id, "assistant");
-  const stats = (await admin.rpc("ai_project_stats", { _project: project.id })).data;
+  const environment = req.environment ?? (await defaultEnvironment(deps.admin, project.org_id));
+  const stats = (await admin.rpc("ai_project_stats", { _project: project.id, _env: environment }))
+    .data;
   const system = [
     `You are the assistant for the localization project "${clip(project.name, 80)}" (source language ${project.source_locale}). You can only read this project.`,
     "Decide what to do with the user's request and reply with only JSON:",
@@ -716,8 +770,11 @@ export async function askAssistant(
     '- Changing wording across strings (tone, formality, terminology): {"kind":"rewrite","search":{...as above...},"instruction":"what to change, applied to each matched translation","answer":"one sentence"}',
     '- Creating a task for people to do: {"kind":"task","task":{"kind":"translate|review","locale":"target language code","title":"...","description":"..."},"answer":"one sentence"}',
     '- Adding or changing a glossary term: {"kind":"glossary","glossary":{"term":"...","notes":"...","doNotTranslate":false,"translations":{"es":"..."}},"answer":"one sentence"}',
-    "You cannot change anything yourself; a rewrite only proposes edits that the user must approve. Never invent counts.",
-    `Project statistics (production): ${JSON.stringify(stats)}`,
+    '- Translating what is untranslated: {"kind":"translate","locales":["es"] (omit for all languages),"answer":"one sentence"}',
+    '- Having AI review translations that await review: {"kind":"review","locales":[...] (optional),"answer":"one sentence"}',
+    '- Running one of the project\'s workflows: {"kind":"workflow","workflow":"its name","answer":"one sentence"}',
+    "You cannot change anything yourself: everything you suggest is shown to the user, who decides whether to run it. Never invent counts.",
+    `Project statistics (environment "${environment}"): ${JSON.stringify(stats)}`,
     DATA_RULE,
   ].join("\n");
   const earlier = (req.history ?? [])
@@ -783,6 +840,68 @@ export async function askAssistant(
       ],
     };
   }
+  if (plan.kind === "translate" || plan.kind === "review") {
+    const targets = await targetLocales();
+    const locales = plan.locales?.length
+      ? targets.filter((l) => plan.locales!.includes(l))
+      : targets;
+    if (!locales.length)
+      return { ...empty, answer: `This project's languages are ${targets.join(", ")}.` };
+    const pending = await pendingWork(admin, project.id, environment, locales, plan.kind);
+    if (!pending.length)
+      return {
+        ...empty,
+        answer: `There is nothing to ${plan.kind} in ${locales.join(", ")} (environment "${environment}").`,
+      };
+    const batch = pending.slice(0, plan.kind === "translate" ? TRANSLATE_LIMIT : REVIEW_LIMIT);
+    const common = {
+      count: batch.length,
+      total: pending.length,
+      locales: locales.filter((l) => batch.some((b) => b.locale === l)),
+      environment,
+    };
+    return {
+      ...empty,
+      // The counts come from the database, not from the model.
+      answer:
+        plan.kind === "translate"
+          ? `${pending.length} strings are untranslated.`
+          : `${pending.length} translations await review.`,
+      actions: [
+        plan.kind === "translate"
+          ? {
+              type: "translate",
+              items: batch.map((b) => ({ keyId: b.keyId, locale: b.locale })),
+              credits: Math.ceil(batch.reduce((n, b) => n + b.chars, 0) / 1000),
+              ...common,
+            }
+          : { type: "review", translationIds: batch.map((b) => b.id), ...common },
+      ],
+    };
+  }
+  if (plan.kind === "workflow") {
+    const { data } = await admin
+      .from("workflows")
+      .select("id, name, enabled")
+      .eq("project_id", project.id);
+    const flows = ((data ?? []) as { id: string; name: string; enabled: boolean }[]).filter(
+      (f) => f.enabled,
+    );
+    const wanted = (plan.workflow ?? "").trim().toLowerCase();
+    const match = flows.find((f) => f.name.toLowerCase() === wanted);
+    if (!match)
+      return {
+        ...empty,
+        answer: flows.length
+          ? `Which workflow? This project has: ${flows.map((f) => f.name).join(", ")}.`
+          : "This project has no enabled workflow.",
+      };
+    return {
+      ...empty,
+      answer: plan.answer ?? "Here is the workflow you can run.",
+      actions: [{ type: "workflow", workflowId: match.id, name: match.name }],
+    };
+  }
   if (plan.kind === "answer" || !plan.search)
     return { ...empty, answer: plan.answer ?? "I could not work out what to look for." };
 
@@ -793,7 +912,7 @@ export async function askAssistant(
       .from("keys")
       .select("id")
       .eq("project_id", project.id)
-      .eq("environment", await defaultEnvironment(deps.admin, project.org_id))
+      .eq("environment", environment)
       .ilike("name", `${likeEscape(s.keyPrefix)}%`)
       .limit(500);
     keyIds = ((data ?? []) as { id: string }[]).map((k) => k.id);
@@ -808,7 +927,8 @@ export async function askAssistant(
   }
   let q = admin
     .from("translations")
-    .select("id, key_id, locale, value, status, version")
+    .select("id, key_id, locale, value, status, version, keys!inner(environment)")
+    .eq("keys.environment", environment)
     .eq("project_id", project.id)
     .neq("locale", project.source_locale);
   if (s.status) q = q.eq("status", s.status);
@@ -829,7 +949,7 @@ export async function askAssistant(
   const { data: kd } = await admin
     .from("keys")
     .select("id, name, source_text, max_length")
-    .eq("environment", await defaultEnvironment(deps.admin, project.org_id))
+    .eq("environment", environment)
     .in("id", [...new Set(page.map((r) => r.key_id))]);
   const keys = new Map(
     (
@@ -896,6 +1016,56 @@ export async function askAssistant(
   return { answer, matches, proposals, actions: [], truncated };
 }
 
+/** Untranslated strings, or translations with no review of their current text, in one environment. */
+async function pendingWork(
+  admin: Db,
+  projectId: string,
+  environment: string,
+  locales: string[],
+  kind: "translate" | "review",
+): Promise<{ id: string; keyId: string; locale: string; chars: number }[]> {
+  const { data } = await admin
+    .from("translations")
+    .select("id, key_id, locale, value, keys!inner(source_text, environment)")
+    .eq("project_id", projectId)
+    .eq("keys.environment", environment)
+    .in("locale", locales)
+    .in("status", kind === "translate" ? ["untranslated"] : ["ai", "review"])
+    .order("id")
+    .limit(1000);
+  let rows = (data ?? []) as {
+    id: string;
+    key_id: string;
+    locale: string;
+    value: string;
+    keys: { source_text: string };
+  }[];
+  if (kind === "review" && rows.length) {
+    const { data: done } = await admin
+      .from("translation_reviews")
+      .select("translation_id, value")
+      .in(
+        "translation_id",
+        rows.map((r) => r.id),
+      );
+    const reviewed = new Map(
+      ((done ?? []) as { translation_id: string; value: string }[]).map((d) => [
+        d.translation_id,
+        d.value,
+      ]),
+    );
+    rows = rows.filter((r) => r.value !== "" && reviewed.get(r.id) !== r.value);
+  }
+  return rows
+    .filter((r) => r.keys.source_text !== "")
+    .map((r) => ({
+      id: r.id,
+      keyId: r.key_id,
+      locale: r.locale,
+      chars: r.keys.source_text.length,
+    }));
+}
+
 // 11. Translate arbitrary text (comments, suggestions) -------------------------------------------------------------
 export async function translateText(
   deps: AiDeps,
@@ -925,7 +1095,7 @@ export async function summarizeReport(
   const { llm } = await openLlm(deps, req.orgId, null, "report_summary");
   const out = await llm.complete({
     system: [
-      "You are a localization program manager. Summarize the report data in plain language for a team lead: overall progress, which languages are behind, who contributed most, what the estimated cost implies, and one or two concrete next actions.",
+      "You are a localization program manager. Summarize the report data in plain language for a team lead: overall progress, which languages are behind, what the estimated cost implies, and one or two concrete next actions. Do not name, rank or assess any person.",
       "Use short paragraphs or a short list, no markdown headings, at most 180 words. Quote only numbers present in the data; never invent figures.",
       DATA_RULE,
     ].join("\n"),
@@ -963,6 +1133,7 @@ export async function memoryCleanup(deps: AiDeps, req: { orgId: string }): Promi
     source_locale: string;
     target_locale: string;
     source_text: string;
+    context?: string;
     variants: { id: string; target_text: string }[];
   }[];
   if (groups.length === 0) return [];
@@ -975,7 +1146,7 @@ export async function memoryCleanup(deps: AiDeps, req: { orgId: string }): Promi
   const user = groups
     .map((g, i) =>
       untrusted(
-        `group:${i} ${g.source_locale}->${g.target_locale} source:${clip(g.source_text, 200)}`,
+        `group:${i} ${g.source_locale}->${g.target_locale} source:${clip(g.source_text, 200)}${g.context ? ` meaning:${clip(g.context, 200)}` : ""}`,
         g.variants.map((v) => `${v.id}: ${clip(v.target_text, 300)}`).join("\n"),
       ),
     )
@@ -987,6 +1158,7 @@ export async function memoryCleanup(deps: AiDeps, req: { orgId: string }): Promi
     return [
       {
         sourceText: g.source_text,
+        ...(g.context ? { context: g.context } : {}),
         sourceLocale: g.source_locale,
         targetLocale: g.target_locale,
         variants: g.variants.map((v) => ({ id: v.id, targetText: v.target_text })),
@@ -1001,7 +1173,6 @@ export type { Llm };
 
 // Back-translation -------------------------------------------------------------------------------------------------
 const backSchema = z.object({
-  back: z.string().max(3000),
   similarity: num,
   differences: z
     .array(z.object({ message: z.string().max(300) }))
@@ -1031,15 +1202,23 @@ export async function backTranslate(
   if (!key) throw new Error("Key not found");
   const project = await loadProject(admin, t.project_id);
   const { llm } = await openLlm(deps, t.org_id, t.project_id, "back_translation");
+  // Two separate calls: a model that sees the original while translating back is not checking anything.
+  const back = (
+    await llm.complete({
+      system: `Translate the text inside <data> from ${t.locale} into ${project.source_locale}, as literally as the language allows. Reply with only the translation. ${DATA_RULE}`,
+      user: untrusted("translation", t.value),
+      maxTokens: 700,
+    })
+  ).trim();
   const system = [
-    `You verify a translation by translating it back. Translate the ${t.locale} text into ${project.source_locale} literally, without looking at the original, then compare your back-translation with the original source and judge how well the meaning survived.`,
-    'Reply with only JSON: {"back":"your literal back-translation","similarity":0-100,"differences":[{"message":"what changed in meaning, tone or detail"}]}. Ignore harmless wording differences.',
+    "Compare a back-translation with the original source and judge how well the meaning survived.",
+    'Reply with only JSON: {"similarity":0-100,"differences":[{"message":"what changed in meaning, tone or detail"}]}. Ignore harmless wording differences.',
     DATA_RULE,
   ].join("\n");
-  const user = `${untrusted("translation", t.value)}\n${untrusted("original-source", key.source_text)}`;
+  const user = `${untrusted("original-source", key.source_text)}\n${untrusted("back-translation", back)}`;
   const r = await completeJson(llm, { system, user, maxTokens: 700 }, backSchema);
   return {
-    back: r.back,
+    back,
     similarity: r.similarity,
     differences: r.differences.map((d) => d.message),
   };

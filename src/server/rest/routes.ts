@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { exportProject, FileError, importFile } from "@/server/import-export/files";
+import { aiReview, aiTranslate, MAX_REVIEW, MAX_TRANSLATE } from "./ai";
 import type { FileFormat } from "@/server/formats";
 import { ENV_KEY } from "@/lib/projects/env-key";
 import { created, HttpError, must, noContent, rpc, type Ctx, type Route } from "./core";
@@ -646,6 +647,63 @@ export const routes: Route[] = [
   },
   {
     method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/ai/translate",
+    summary:
+      "Translate untranslated strings with AI (optionally redo outdated AI text). Output needs review; call again while `remaining` is above 0",
+    key: true,
+    id: "aiTranslate",
+    body: z.object({
+      environment: env.optional(),
+      locales: z.array(locale).max(100).optional(),
+      include_outdated: z.boolean().default(false),
+      limit: z.number().int().min(1).max(MAX_TRANSLATE).default(50),
+      context: z.string().trim().max(1000).optional(),
+    }),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const b = ctx.body as {
+        environment?: string;
+        locales?: string[];
+        include_outdated: boolean;
+        limit: number;
+        context?: string;
+      };
+      return aiTranslate(ctx, {
+        projectId: p.id,
+        sourceLocale: p.source_locale,
+        environment: await environmentFor(ctx, b.environment),
+        locales: b.locales,
+        includeOutdated: b.include_outdated,
+        limit: b.limit,
+        context: b.context,
+      });
+    },
+  },
+  {
+    method: "POST",
+    pattern: "/orgs/:orgId/projects/:projectId/ai/review",
+    summary:
+      "Score translations that await review with AI. Never approves; results are AI-generated",
+    key: true,
+    id: "aiReview",
+    body: z.object({
+      environment: env.optional(),
+      locales: z.array(locale).max(100).optional(),
+      limit: z.number().int().min(1).max(MAX_REVIEW).default(10),
+    }),
+    async run(ctx) {
+      const p = await project(ctx, true);
+      const b = ctx.body as { environment?: string; locales?: string[]; limit: number };
+      return aiReview(ctx, {
+        projectId: p.id,
+        environment: await environmentFor(ctx, b.environment),
+        locales: b.locales,
+        limit: b.limit,
+      });
+    },
+  },
+  {
+    method: "POST",
     pattern: "/orgs/:orgId/projects/:projectId/pre-translate",
     summary: "Fill untranslated strings from translation memory as drafts",
     key: true,
@@ -739,7 +797,7 @@ export const routes: Route[] = [
   {
     method: "POST",
     pattern: "/orgs/:orgId/translations/bulk-review",
-    summary: "Approve or reject many translations",
+    summary: "Approve or reject many translations (outdated ones are refused for approval)",
     body: z.object({
       ids: z.array(uuid).min(1).max(500),
       decision: z.enum(["approve", "reject"]),

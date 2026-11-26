@@ -45,13 +45,29 @@ import {
   type KeyRow,
 } from "@/lib/content/api";
 import { aiTranslate, summarizeAi, type AiItem } from "@/lib/content/ai-translate-port";
+import { supabase } from "@/integrations/supabase/client";
+import { fetchAttentionCounts } from "@/lib/dashboard/attention";
+import { isOn, param } from "@/lib/search";
 
 const STATUSES: Status[] = ["untranslated", "draft", "ai", "review", "approved", "rejected"];
 
 export const Route = createFileRoute("/_authenticated/strings")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { status?: Status; q?: string; project?: string; action?: "add" | "import" | "ai" } => ({
+  ): {
+    status?: Status;
+    q?: string;
+    project?: string;
+    action?: "add" | "import" | "ai";
+    locale?: string;
+    env?: string;
+    key?: string;
+    outdated?: boolean;
+  } => ({
+    ...param("locale", search["locale"]),
+    ...param("env", search["env"]),
+    ...param("key", search["key"]),
+    ...(isOn(search["outdated"]) ? { outdated: true } : {}),
     ...(["add", "import", "ai"].includes(search["action"] as string)
       ? { action: search["action"] as "add" | "import" | "ai" }
       : {}),
@@ -79,10 +95,26 @@ export const Route = createFileRoute("/_authenticated/strings")({
       },
     ],
   }),
-  component: StringsPage,
+  component: StringsRoute,
 });
 
+/** A link with other filters starts the page afresh. */
+function StringsRoute() {
+  const search = Route.useSearch();
+  return <StringsPage key={JSON.stringify(search)} />;
+}
+
 const PAGE = 50;
+const NO_BULK = {
+  count: null,
+  items: [],
+  ids: [],
+  versions: [],
+  capped: false,
+  stale: 0,
+  busy: false,
+  progress: null,
+};
 const FILTERS: { id: "all" | Status; label: string }[] = [
   { id: "all", label: "All" },
   { id: "untranslated", label: "Untranslated" },
@@ -112,7 +144,7 @@ const storedProject = (orgId: string) => {
 
 function StringsPage() {
   const { current, hasPermission } = useTenant();
-  const { env, isDefault } = useEnvironment();
+  const { env, setEnv, isDefault } = useEnvironment();
   const qc = useQueryClient();
   const orgId = current!.id;
   const initial = Route.useSearch();
@@ -122,6 +154,7 @@ function StringsPage() {
   const [q, setQ] = useState(initial.q ?? "");
   const [filter, setFilter] = useState<"all" | Status>(initial.status ?? "all");
   const [hidden, setHidden] = useState<string[]>([]);
+  const [outdated, setOutdated] = useState(initial.outdated ?? false);
   const [tag, setTag] = useState<string | null>(null);
   const [open, setOpen] = useState<{ id: string; locale?: string } | null>(null);
   const [dialog, setDialog] = useState<
@@ -131,9 +164,14 @@ function StringsPage() {
     count: number | null;
     items: AiItem[];
     ids: string[];
+    versions: number[];
+    /** More match than one bulk action takes. */
+    capped: boolean;
+    /** Left out of an approval because their source text changed. */
+    stale: number;
     busy: boolean;
     progress: { done: number; total: number } | null;
-  }>({ count: null, items: [], ids: [], busy: false, progress: null });
+  }>(NO_BULK);
   const search = useDebounced(q.trim());
 
   const projects = useQuery({
@@ -152,10 +190,31 @@ function StringsPage() {
     [locales.data],
   );
   const targets = allTargets.filter((l) => !hidden.includes(l));
+  // What the link asked for: its environment, one language, or one string to open.
+  useEffect(() => {
+    if (initial.env) setEnv(initial.env);
+    if (!initial.key) return;
+    void supabase
+      .from("keys")
+      .select("name")
+      .eq("id", initial.key)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setQ(data.name);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the link is read once
+  }, []);
+  const wantedLocale = useRef(initial.locale);
+  useEffect(() => {
+    const only = wantedLocale.current;
+    if (!only || !allTargets.length) return;
+    wantedLocale.current = undefined;
+    if (allTargets.includes(only)) setHidden(allTargets.filter((l) => l !== only));
+  }, [allTargets]);
   const oneLocale = targets.length === 1 ? targets[0]! : null;
   const sourceLocale = project?.source_locale ?? "en-US";
 
-  const keysKey = tenantKey("keys", orgId, pid, env, filter, oneLocale, tag, search);
+  const keysKey = tenantKey("keys", orgId, pid, env, filter, oneLocale, tag, search, outdated);
   const keys = useInfiniteQuery({
     queryKey: keysKey,
     enabled: !!pid,
@@ -168,6 +227,7 @@ function StringsPage() {
         locale: oneLocale,
         tag,
         q: search,
+        outdated,
         after: pageParam,
         limit: PAGE,
       }),
@@ -181,6 +241,14 @@ function StringsPage() {
     enabled: !!pid,
     queryFn: () => statusCounts(pid!, env, targets.length === allTargets.length ? null : targets),
   });
+  const attention = useQuery({
+    queryKey: tenantKey("dash-attention", orgId, pid, env),
+    enabled: !!pid,
+    queryFn: () => fetchAttentionCounts(orgId, pid!, env),
+  });
+  const outdatedCount = (attention.data ?? [])
+    .filter((c) => targets.includes(c.locale))
+    .reduce((n, c) => n + c.outdated, 0);
   const tags = useQuery({
     queryKey: tenantKey("key-tags", orgId, pid, env),
     enabled: !!pid,
@@ -192,6 +260,7 @@ function StringsPage() {
     Promise.all([
       qc.invalidateQueries({ queryKey: ["keys", orgId] }),
       qc.invalidateQueries({ queryKey: ["key-counts", orgId] }),
+      qc.invalidateQueries({ queryKey: ["dash-attention", orgId] }),
       qc.invalidateQueries({ queryKey: ["key-tags", orgId] }),
       qc.invalidateQueries({ queryKey: ["projects", orgId] }),
     ]);
@@ -213,9 +282,9 @@ function StringsPage() {
   };
 
   // Collect every translation matching the current filters for a given status, capped at the bulk limit.
-  async function collect(status: Status): Promise<{ ids: string[]; items: AiItem[] }> {
-    const ids: string[] = [];
-    const items: AiItem[] = [];
+  async function collect(status: Status) {
+    const found: { id: string; version: number; item: AiItem }[] = [];
+    let stale = 0;
     let after: { name: string; id: string } | null = null;
     for (;;) {
       const page = await listKeys({
@@ -225,21 +294,30 @@ function StringsPage() {
         locale: oneLocale,
         tag,
         q: search,
+        outdated,
         after,
         limit: 200,
       });
       for (const r of page)
         for (const l of targets) {
           const c = r.translations[l];
-          if (c?.status === status) {
-            ids.push(c.id);
-            items.push({ keyId: r.key_id, locale: l });
-          }
+          if (c?.status !== status) continue;
+          // A translation of source text that has since changed is approved one at a time, never in bulk.
+          if (status === "review" && c.outdated) stale++;
+          else found.push({ id: c.id, version: c.version, item: { keyId: r.key_id, locale: l } });
         }
-      if (page.length < 200 || ids.length >= 1000) break;
+      if (page.length < 200 || found.length > 1000) break;
       after = { name: page[page.length - 1]!.name, id: page[page.length - 1]!.key_id };
     }
-    return { ids: ids.slice(0, 1000), items: items.slice(0, 1000) };
+    const capped = found.length > 1000;
+    const picked = found.slice(0, 1000);
+    return {
+      ids: picked.map((f) => f.id),
+      versions: picked.map((f) => f.version),
+      items: picked.map((f) => f.item),
+      capped,
+      stale,
+    };
   }
   const [aiNote, setAiNote] = useState("");
   // A link from the getting-started checklist can ask for a dialog to be open on arrival (once, when ready).
@@ -253,14 +331,14 @@ function StringsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the page can act on the request
   }, [pid, locales.isLoading]);
   async function openBulk(kind: "ai" | "submit" | "approve") {
-    setBulk({ count: null, items: [], ids: [], busy: false, progress: null });
+    setBulk(NO_BULK);
     setAiNote("");
     setDialog(kind);
     try {
-      const { ids, items } = await collect(
+      const found = await collect(
         kind === "ai" ? "untranslated" : kind === "submit" ? "draft" : "review",
       );
-      setBulk({ count: ids.length, items, ids, busy: false, progress: null });
+      setBulk({ ...found, count: found.ids.length, busy: false, progress: null });
     } catch (e) {
       toast.error(errorMessage(e));
       setDialog(null);
@@ -284,7 +362,9 @@ function StringsPage() {
         );
       } else {
         const r = summarizeBulk(
-          dialog === "submit" ? await bulkSubmit(bulk.ids) : await bulkReview(bulk.ids, "approve"),
+          dialog === "submit"
+            ? await bulkSubmit(bulk.ids)
+            : await bulkReview(bulk.ids, "approve", null, bulk.versions),
         );
         toast.success(
           `${dialog === "submit" ? "Submitted" : "Approved"} ${r.ok} translations${r.failed.length ? `, ${r.failed.length} failed: ${r.failed[0]!.error}` : ""}`,
@@ -317,16 +397,25 @@ function StringsPage() {
     }
   }
   async function rowApprove(r: KeyRow) {
-    const ids = targets
-      .map((l) => r.translations[l])
-      .filter((c) => c?.status === "review")
-      .map((c) => c!.id);
-    if (!ids.length) {
-      toast("Nothing is waiting for review on this key");
+    const waiting = targets.map((l) => r.translations[l]).filter((c) => c?.status === "review");
+    const fresh = waiting.filter((c) => !c!.outdated);
+    if (!fresh.length) {
+      toast(
+        waiting.length
+          ? "The source text changed. Open the string and compare before approving."
+          : "Nothing is waiting for review on this key",
+      );
       return;
     }
     try {
-      const s = summarizeBulk(await bulkReview(ids, "approve"));
+      const s = summarizeBulk(
+        await bulkReview(
+          fresh.map((c) => c!.id),
+          "approve",
+          null,
+          fresh.map((c) => c!.version),
+        ),
+      );
       if (s.failed.length) toast.error(s.failed[0]!.error ?? "Approval failed");
       else toast.success(`Approved ${r.name}`);
       await refresh();
@@ -517,6 +606,24 @@ function StringsPage() {
                 </span>
               </Button>
             ))}
+            {(outdated || outdatedCount > 0) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-pressed={outdated}
+                title="Translations whose source text changed afterwards"
+                onClick={() => setOutdated((o) => !o)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs",
+                  outdated
+                    ? "border-warning/50 bg-warning/15 text-warning"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Outdated
+                <span className="opacity-70">{outdatedCount}</span>
+              </Button>
+            )}
             {(tags.data?.length ?? 0) > 0 && <div className="h-4 w-px bg-border" />}
             {(tags.data ?? []).map((t) => (
               <Button
@@ -701,7 +808,7 @@ function StringsPage() {
                   {!rows.length && (
                     <tr>
                       <td colSpan={5} className="py-16 text-center text-muted-foreground">
-                        {filter !== "all" || tag || search
+                        {filter !== "all" || tag || search || outdated
                           ? "No strings match these filters."
                           : "No keys yet. Add a key or import a file to get started."}
                       </td>
@@ -821,11 +928,12 @@ function StringsPage() {
             }
             action={dialog === "ai" ? "Translate" : dialog === "submit" ? "Submit" : "Approve"}
             detail={
-              dialog === "ai"
+              (bulk.capped ? "Only the first 1,000 are taken; run it again for the rest. " : "") +
+              (dialog === "ai"
                 ? "Existing translations are never overwritten. Translation memory is used first; the rest consume MT credits."
                 : dialog === "submit"
                   ? "They move to In Review for approval."
-                  : "Items with blocking QA errors, or that you authored, are skipped and listed."
+                  : `Items with blocking QA errors, or that you authored, are skipped and listed.${bulk.stale ? ` ${bulk.stale} outdated ${bulk.stale === 1 ? "translation is" : "translations are"} left out: review those one at a time.` : ""}`)
             }
           />
         </>

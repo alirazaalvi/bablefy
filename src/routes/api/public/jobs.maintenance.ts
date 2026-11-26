@@ -11,7 +11,11 @@ export const Route = createFileRoute("/api/public/jobs/maintenance")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data, error } = await supabaseAdmin.rpc("run_maintenance" as never);
         if (error) return Response.json({ error: "Maintenance failed" }, { status: 500 });
-        return Response.json(data);
+        const bucket = (await import("@/server/assets/bucket")).screenshotBucket();
+        const removedFiles = bucket
+          ? await (await import("@/server/assets/http")).sweepAssets(supabaseAdmin as never, bucket)
+          : 0;
+        return Response.json({ ...(data as object), removed_files: removedFiles });
       },
     },
   },

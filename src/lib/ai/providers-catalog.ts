@@ -29,7 +29,7 @@ export const MORE_PROVIDERS = {
     extras: () => ({ thinking: { type: "disabled" } }),
     tokensField: "max_tokens",
     reasoningHeadroom: 0,
-    help: "Use an API key from platform.deepseek.com. deepseek-flash is the cheaper model.",
+    help: "Use an API key from platform.deepseek.com. deepseek-flash is the cheaper model. A China-based company, and China has no EU adequacy decision: check your GDPR basis before sending personal data.",
   },
   zai: {
     label: "GLM (Z.ai)",
@@ -40,7 +40,7 @@ export const MORE_PROVIDERS = {
       /^glm-5/i.test(m) ? { thinking: { type: "enabled" }, reasoning_effort: "low" } : {},
     tokensField: "max_tokens",
     reasoningHeadroom: REASONS,
-    help: "Use a general API key from z.ai (not a Coding Plan key). glm-5.3-flash is the cheaper model.",
+    help: "Use a general API key from z.ai (not a Coding Plan key). glm-5.3-flash is the cheaper model. A China-based company, and China has no EU adequacy decision: check your GDPR basis before sending personal data.",
   },
   qwen: {
     label: "Qwen (Alibaba Cloud)",
@@ -50,7 +50,7 @@ export const MORE_PROVIDERS = {
     extras: () => ({ enable_thinking: false }),
     tokensField: "max_tokens",
     reasoningHeadroom: 0,
-    help: "Use a Model Studio API key created in the international (Singapore) region. qwen3.8-flash is the cheaper model.",
+    help: "Use a Model Studio API key created in the international (Singapore) region. qwen3.8-flash is the cheaper model. A China-based company, and China has no EU adequacy decision: check your GDPR basis before sending personal data.",
   },
   moonshot: {
     label: "Kimi (Moonshot)",
@@ -60,7 +60,7 @@ export const MORE_PROVIDERS = {
     extras: (m) => (/^kimi-k3/i.test(m) ? { reasoning_effort: "low" } : {}),
     tokensField: "max_completion_tokens",
     reasoningHeadroom: REASONS,
-    help: "Use an API key from platform.kimi.ai (international).",
+    help: "Use an API key from platform.kimi.ai (international). A China-based company, and China has no EU adequacy decision: check your GDPR basis before sending personal data.",
   },
   mistral: {
     label: "Mistral",

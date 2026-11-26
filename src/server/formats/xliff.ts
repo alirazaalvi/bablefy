@@ -46,9 +46,20 @@ export const xliff: FormatAdapter = {
     const side = opts?.side ?? "target";
     const pick = (src: unknown, tgt: unknown) =>
       side === "source" ? text(src) : text(tgt) || text(src);
+    const note = (...nodes: unknown[]) =>
+      nodes
+        .flat()
+        .map(text)
+        .filter((x) => x.trim())
+        .join(" ");
     const walk = (node: Record<string, unknown>) => {
       for (const u of (node["trans-unit"] as Record<string, unknown>[] | undefined) ?? [])
-        c.add(String(u["@_id"] ?? ""), pick(u["source"], u["target"]).trim());
+        c.add(
+          String(u["@_id"] ?? ""),
+          pick(u["source"], u["target"]).trim(),
+          undefined,
+          note(u["note"]),
+        );
       for (const u of (node["unit"] as Record<string, unknown>[] | undefined) ?? []) {
         const segs = (u["segment"] as Record<string, unknown>[] | undefined) ?? [];
         c.add(
@@ -57,6 +68,8 @@ export const xliff: FormatAdapter = {
             .map((s) => pick(s["source"], s["target"]))
             .join("")
             .trim(),
+          undefined,
+          note((u["notes"] as { note?: unknown } | undefined)?.note),
         );
       }
       for (const g of (node["group"] as Record<string, unknown>[] | undefined) ?? []) walk(g);

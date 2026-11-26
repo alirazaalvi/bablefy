@@ -258,6 +258,8 @@ export interface TmSegmentRow {
   target_locale: string;
   source_text: string;
   target_text: string;
+  /** What the text meant when it was approved; empty when none was recorded. */
+  context?: string;
   project_id: string | null;
   project_name: string | null;
   /** Kept in sync with an approved translation, so it cannot be edited here. */

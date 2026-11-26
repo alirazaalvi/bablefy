@@ -27,7 +27,8 @@ export function chatText(event: string, data: Record<string, unknown>): string {
     case "translation.needs_attention":
       return `⚠️ Needs attention (AI score ${clean(data["score"], 3)}): ${where}${data["summary"] ? ` — ${clean(data["summary"])}` : ""}`;
     case "digest.weekly":
-      return `📊 Weekly localization digest: ${clean(data["summary"], 1200)}`;
+      // Says it is AI-written to whoever reads the chat (EU AI Act, Article 50).
+      return `📊 Weekly localization digest (AI-generated): ${clean(data["summary"], 1200)}`;
     case "run.finished":
       return `⚙️ Workflow run ${clean(data["status"])}`;
     case "import.completed":

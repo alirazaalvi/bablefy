@@ -127,6 +127,30 @@ describe.skipIf(!hasDb)("MCP tools, every one", () => {
     ];
   };
 
+  it("lets an agent add a string and describe it, in its own organization only", async () => {
+    const w = await world();
+    const call = async (key: string, name: string, args: unknown) =>
+      (await (await rpc(key, name, args)).json()) as {
+        result: { isError?: boolean; content: { text: string }[] };
+      };
+    const made = await call(w.keyForA, "create_string", {
+      projectId: w.projectA,
+      name: "cart.checkout",
+      sourceText: "Check out",
+    });
+    expect(made.result.isError).toBeFalsy();
+    const { keyId } = JSON.parse(made.result.content[0]!.text) as { keyId: string };
+    const note = { projectId: w.projectA, keyId, context: "Button under the cart" };
+    expect((await call(w.keyForA, "set_context", note)).result.isError).toBeFalsy();
+    const rows = await db.admin.q<{ name: string; context: string; targets: string }>(
+      "select k.name, k.context, string_agg(t.locale || ':' || t.status, ',' order by t.locale) as targets from public.keys k join public.translations t on t.key_id = k.id where k.id = $1 group by k.id",
+      [keyId],
+    );
+    expect(rows[0]).toMatchObject({ name: "cart.checkout", context: "Button under the cart" });
+    expect(rows[0]!.targets).toContain("es:untranslated");
+    expect((await call(w.keyForB, "set_context", note)).result.isError).toBe(true);
+  });
+
   it("never fails unexplained, leaks internals, or touches another organization", async () => {
     const w = await world();
     const bad: string[] = [];

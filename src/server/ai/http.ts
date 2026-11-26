@@ -20,6 +20,7 @@ const bodySchema = z.object({
     .max(200),
   overwrite: z.boolean().optional().default(false),
   context: z.string().trim().max(1000).optional(),
+  runId: z.string().uuid().optional(),
 });
 
 export interface Caller {

@@ -149,7 +149,14 @@ export function TmPanel() {
                         />
                       </td>
                     )}
-                    <td className="px-4 py-3">{r.source_text}</td>
+                    <td className="px-4 py-3">
+                      {r.source_text}
+                      {r.context && (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">
+                          {r.context}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{r.target_text}</td>
                     <td className="px-4 py-3 font-mono text-xs">
                       {r.source_locale} → {r.target_locale}

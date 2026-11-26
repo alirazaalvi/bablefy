@@ -64,6 +64,7 @@ async function processProject(
         admin: deps.admin as never,
         userId: null,
         can: async () => true,
+        concurrency: 1,
         translator: deps.translator,
         decrypt: deps.decrypt,
         platformKey: deps.platformKey,

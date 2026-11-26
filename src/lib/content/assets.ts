@@ -22,6 +22,16 @@ export function validateAsset(file: { type: string; size: number }): string | nu
 
 const safeName = (n: string) => n.replace(/[^A-Za-z0-9._-]+/g, "-").slice(-80) || "screenshot";
 
+/** Whether this deployment has somewhere to keep screenshots. */
+export async function fetchStorageAvailable(): Promise<boolean> {
+  try {
+    const res = await fetch("/api/assets");
+    return res.ok && ((await res.json()) as { available?: boolean }).available === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function uploadAsset(
   orgId: string,
   projectId: string,

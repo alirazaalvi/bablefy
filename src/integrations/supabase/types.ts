@@ -323,6 +323,7 @@ export type Database = {
       };
       ai_routing: {
         Row: {
+          judge_model: string | null;
           fallback_enabled: boolean;
           fallback_model: string | null;
           fast_model: string | null;
@@ -331,6 +332,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          judge_model?: string | null;
           fallback_enabled?: boolean;
           fallback_model?: string | null;
           fast_model?: string | null;
@@ -338,6 +340,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          judge_model?: string | null;
           fallback_enabled?: boolean;
           fallback_model?: string | null;
           fast_model?: string | null;
@@ -1451,6 +1454,10 @@ export type Database = {
       };
       project_ai_settings: {
         Row: {
+          group_translate: boolean;
+          audit_sample_percent: number;
+          auto_approve_by_locale: Json;
+          human_only: string[];
           alert_below: number;
           ask_first: boolean;
           auto_approve_min: number | null;
@@ -1464,6 +1471,10 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          group_translate?: boolean;
+          audit_sample_percent?: number;
+          auto_approve_by_locale?: Json;
+          human_only?: string[];
           alert_below?: number;
           ask_first?: boolean;
           auto_approve_min?: number | null;
@@ -1476,6 +1487,10 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          group_translate?: boolean;
+          audit_sample_percent?: number;
+          auto_approve_by_locale?: Json;
+          human_only?: string[];
           alert_below?: number;
           ask_first?: boolean;
           auto_approve_min?: number | null;
@@ -2372,6 +2387,7 @@ export type Database = {
       };
       translation_memory: {
         Row: {
+          context: string;
           created_at: string;
           created_by: string | null;
           id: string;
@@ -2386,6 +2402,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          context?: string;
           created_at?: string;
           created_by?: string | null;
           id?: string;
@@ -2399,6 +2416,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          context?: string;
           created_at?: string;
           created_by?: string | null;
           id?: string;
@@ -3176,7 +3194,14 @@ export type Database = {
         Returns: boolean;
       };
       ai_batch_open: {
-        Args: { _actor: string; _label?: string; _org: string; _project: string; _source: string };
+        Args: {
+          _actor: string;
+          _label?: string;
+          _org: string;
+          _project: string;
+          _run_key?: string;
+          _source: string;
+        };
         Returns: string;
       };
       ai_batch_undo: { Args: { _batch: string }; Returns: Json };
@@ -3211,7 +3236,7 @@ export type Database = {
         Returns: undefined;
       };
       ai_project_over_budget: { Args: { _needed: number; _project: string }; Returns: boolean };
-      ai_project_stats: { Args: { _project: string }; Returns: Json };
+      ai_project_stats: { Args: { _env?: string; _project: string }; Returns: Json };
       ai_qa_findings: {
         Args: { _translation: string };
         Returns: {
@@ -3221,7 +3246,15 @@ export type Database = {
         }[];
       };
       ai_review_queue: {
-        Args: { _limit?: number; _offset?: number; _org: string; _project?: string };
+        Args: {
+          _env?: string;
+          _limit?: number;
+          _locale?: string;
+          _offset?: number;
+          _org: string;
+          _outdated?: boolean;
+          _project?: string;
+        };
         Returns: Json;
       };
       ai_similar_corrections: {
@@ -3300,7 +3333,7 @@ export type Database = {
         Returns: Json;
       };
       bulk_review_translations: {
-        Args: { _decision: string; _ids: string[]; _reason?: string };
+        Args: { _decision: string; _ids: string[]; _reason?: string; _versions?: number[] };
         Returns: {
           error: string;
           id: string;
@@ -3427,14 +3460,41 @@ export type Database = {
         Returns: Json;
       };
       credits_used: { Args: { _org: string }; Returns: number };
+      ai_run_preview: {
+        Args: {
+          _env: string;
+          _limit?: number;
+          _locales?: string[];
+          _project: string;
+          _with_note?: boolean;
+        };
+        Returns: Json;
+      };
+      dashboard_attention: {
+        Args: { _env?: string; _org: string; _project?: string };
+        Returns: {
+          locale: string;
+          low_confidence: number;
+          mine: boolean;
+          missing: number;
+          missing_words: number;
+          outdated: number;
+          outdated_offline: number;
+          project_id: string;
+          project_name: string;
+          rejected: number;
+          review: number;
+        }[];
+      };
       dashboard_activity: {
-        Args: { _limit?: number; _org: string };
+        Args: { _env?: string; _limit?: number; _org: string; _project?: string };
         Returns: {
           action: string;
           actor_id: string;
           actor_name: string;
           at: string;
           detail: string;
+          project_id: string;
           target: string;
         }[];
       };
@@ -3454,6 +3514,7 @@ export type Database = {
           pending_reviews: number;
           total_keys: number;
           total_words: number;
+          untranslated_words: number;
         }[];
       };
       dashboard_throughput: {
@@ -3586,6 +3647,7 @@ export type Database = {
           _env: string;
           _limit?: number;
           _locale?: string;
+          _outdated?: boolean;
           _project: string;
           _q?: string;
           _status?: Database["public"]["Enums"]["translation_status"];
@@ -3966,6 +4028,7 @@ export type Database = {
         Args: { _kind: string; _status: Database["public"]["Enums"]["translation_status"] };
         Returns: boolean;
       };
+      tm_context: { Args: { _context: string }; Returns: string };
       tm_conflicts: { Args: { _limit?: number; _org: string }; Returns: Json };
       tm_delete: { Args: { _ids: string[] }; Returns: number };
       tm_lookup: {

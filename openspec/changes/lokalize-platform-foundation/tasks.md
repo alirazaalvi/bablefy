@@ -10,6 +10,7 @@
 Justification for 8 tasks (upper bound): one migration per domain keeps files disjoint and each migration is tested with it.
 
 **Owns files:**
+
 - `drizzle/migrations/0001_*.sql` … `drizzle/migrations/0008_*.sql`
 - `drizzle/migrations/meta/**`
 - `drizzle/schema.ts`
@@ -55,6 +56,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 2. Design system and shared states
 
 **Owns files:**
+
 - `src/styles.css`
 - `src/routes/__root.tsx`
 - `src/components/tms/status.tsx`
@@ -89,6 +91,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 3. Tenancy and authentication client
 
 **Owns files:**
+
 - `src/lib/tenant.tsx`
 - `src/lib/auth/**`
 - `src/lib/__tests__/tenant*.test.tsx`
@@ -122,7 +125,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: AUTH-6
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/auth/__tests__/profile.test.tsx`
-- [x] 3.6 SSO sign-in entry: domain lookup, IdP redirect, require-SSO enforcement on password sign-in
+- [ ] 3.6 SSO sign-in entry: domain lookup, IdP redirect, require-SSO enforcement on password sign-in (not built: sign-in through SSO is refused and the requirement is not applied)
   - Requirements: AUTH-7
   - Owner: frontend-developer, backend-developer
   - Verification: `bun run test src/lib/auth/__tests__/sso.test.tsx`
@@ -130,6 +133,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 4. Projects and repository sync
 
 **Owns files:**
+
 - `src/routes/_authenticated/projects.tsx`
 - `src/routes/_authenticated/projects.$projectId.tsx`
 - `src/lib/projects/**`
@@ -167,6 +171,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 5. Glossary and translation memory
 
 **Owns files:**
+
 - `src/routes/_authenticated/glossaries.tsx`
 - `src/lib/glossary/**`
 - `src/server/glossary/**`
@@ -202,6 +207,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 6. Team management
 
 **Owns files:**
+
 - `src/routes/_authenticated/team.tsx`
 - `src/routes/accept-invite.tsx`
 - `src/lib/team/**`
@@ -237,6 +243,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 7. Localization content
 
 **Owns files:**
+
 - `src/routes/_authenticated/strings.tsx`
 - `src/lib/content/**`
 - `src/components/tms/editor/**`
@@ -273,7 +280,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: CNT-11, CNT-12
   - Owner: backend-developer, frontend-developer
   - Verification: `bun run test src/server/import-export/__tests__/io.test.ts`
-- [x] 7.8 Screenshot upload and display with type/size validation
+- [ ] 7.8 Screenshot upload and display with type/size validation (built; off until an R2 bucket is bound as SCREENSHOTS, not yet run against a real bucket)
   - Requirements: CNT-13
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/content/__tests__/assets.test.tsx`
@@ -281,6 +288,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 8. Settings and integrations
 
 **Owns files:**
+
 - `src/routes/_authenticated/settings.tsx`
 - `src/lib/settings/**`
 - `src/server/api-keys/**`
@@ -293,7 +301,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
   - Requirements: TEN-7, TEN-8
   - Owner: frontend-developer
   - Verification: `bun run test src/lib/settings/__tests__/org.test.tsx`
-- [x] 8.2 SSO configuration (SAML/OIDC, domains, require SSO) with plan gate
+- [x] 8.2 SSO configuration (SAML/OIDC, domains, require SSO) with plan gate (configuration only; see 3.6)
   - Requirements: AUTH-7
   - Owner: frontend-developer, backend-developer
   - Verification: `bun run test src/lib/settings/__tests__/sso.test.tsx`
@@ -321,6 +329,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 9. AI translation and workflows
 
 **Owns files:**
+
 - `src/routes/_authenticated/workflows.tsx`
 - `src/lib/workflows/**`
 - `src/server/ai/**`
@@ -357,6 +366,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 10. Dashboard
 
 **Owns files:**
+
 - `src/routes/_authenticated/index.tsx`
 - `src/lib/dashboard/**`
 
@@ -386,6 +396,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 11. App shell and platform services
 
 **Owns files:**
+
 - `src/components/tms/AppShell.tsx`
 - `src/components/tms/shell/**`
 - `src/lib/platform/**`
@@ -420,6 +431,7 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 ## 12. Verification gate and cleanup
 
 **Owns files:**
+
 - `src/test/smoke/**`
 - `src/test/e2e/**`
 - `src/test/acceptance/**`
@@ -461,88 +473,89 @@ Justification for 8 tasks (upper bound): one migration per domain keeps files di
 
 ## Requirement coverage matrix
 
-| Requirement | Tasks |
-|---|---|
-| TEN-1 | 1.1, 1.8, 12.3, 12.6 |
-| TEN-2 | 1.1, 3.2 |
-| TEN-3 | 1.1 |
-| TEN-4 | 1.1, 6.5 |
-| TEN-5 | 3.1 |
-| TEN-6 | 3.2 |
-| TEN-7 | 1.1, 8.1 |
-| TEN-8 | 1.1, 8.1 |
-| TEN-9 | 1.1 |
-| AUTH-1 | 3.3, 12.2 |
-| AUTH-2 | 3.3 |
-| AUTH-3 | 3.3 |
-| AUTH-4 | 3.3 |
-| AUTH-5 | 3.4 |
-| AUTH-6 | 3.5 |
-| AUTH-7 | 1.7, 3.6, 8.2 |
-| TEAM-1 | 1.2, 6.1 |
-| TEAM-2 | 1.2, 6.2, 12.2 |
-| TEAM-3 | 1.2, 6.3 |
-| TEAM-4 | 1.2, 6.2 |
-| TEAM-5 | 1.2, 6.4 |
-| TEAM-6 | 1.2, 6.4 |
-| TEAM-7 | 1.2, 6.4 |
-| TEAM-8 | 1.2, 1.4, 6.6, 7.4 |
-| PRJ-1 | 1.3, 4.2, 12.2 |
-| PRJ-2 | 1.3, 1.8, 4.2 |
-| PRJ-3 | 1.3, 4.3 |
-| PRJ-4 | 1.3, 4.3 |
-| PRJ-5 | 1.3, 4.4 |
-| PRJ-6 | 1.3, 4.5, 11.2 |
-| PRJ-7 | 1.3, 4.6 |
-| PRJ-8 | 1.3, 4.1, 4.6 |
-| CNT-1 | 1.4, 7.2 |
-| CNT-2 | 1.4, 7.4 |
-| CNT-3 | 1.4, 7.4 |
-| CNT-4 | 1.4, 7.4, 12.2 |
-| CNT-5 | 1.4, 7.4 |
-| CNT-6 | 1.4, 7.5 |
-| CNT-7 | 1.4, 7.5 |
-| CNT-8 | 1.4, 5.3, 7.5 |
-| CNT-9 | 1.4, 7.3 |
-| CNT-10 | 7.6 |
-| CNT-11 | 7.1, 7.7, 12.2 |
-| CNT-12 | 7.1, 7.7, 12.2 |
-| CNT-13 | 1.4, 7.8 |
-| CNT-14 | 1.4, 7.3, 12.5 |
-| GLS-1 | 1.5, 5.1 |
-| GLS-2 | 5.2 |
-| GLS-3 | 5.3, 9.1 |
-| TM-1 | 1.5, 5.4 |
-| TM-2 | 1.5, 5.4 |
-| TM-3 | 5.5 |
-| TM-4 | 1.5, 5.6 |
-| AIW-1 | 1.6, 8.3 |
-| AIW-2 | 9.1, 12.2 |
-| AIW-3 | 1.6, 9.3 |
-| AIW-4 | 1.6, 9.4, 9.6 |
-| AIW-5 | 9.4 |
-| AIW-6 | 9.6 |
-| AIW-7 | 9.5 |
-| AIW-8 | 1.6, 9.2, 11.6 |
-| DASH-1 | 1.7, 10.1, 10.4, 12.3 |
-| DASH-2 | 10.1 |
-| DASH-3 | 10.2 |
-| DASH-4 | 10.3 |
-| DASH-5 | 1.7, 10.5, 12.5 |
-| DASH-6 | 10.4 |
-| OPS-1 | 1.7, 11.3 |
-| OPS-2 | 1.7, 11.4 |
-| OPS-3 | 1.7, 8.7, 12.3 |
-| OPS-4 | 1.7, 8.4 |
-| OPS-5 | 1.7, 8.5 |
-| OPS-6 | 8.6 |
-| OPS-7 | 1.7, 8.6 |
-| UX-1 | 2.1, 2.2, 2.5 |
-| UX-2 | 2.2, 2.5, 12.4 |
-| UX-3 | 2.4, 11.1 |
-| UX-4 | 11.1, 11.6 |
-| UX-5 | 11.2, 11.5 |
-| UX-6 | 2.3, 12.1 |
+| Requirement | Tasks                 |
+| ----------- | --------------------- |
+| TEN-1       | 1.1, 1.8, 12.3, 12.6  |
+| TEN-2       | 1.1, 3.2              |
+| TEN-3       | 1.1                   |
+| TEN-4       | 1.1, 6.5              |
+| TEN-5       | 3.1                   |
+| TEN-6       | 3.2                   |
+| TEN-7       | 1.1, 8.1              |
+| TEN-8       | 1.1, 8.1              |
+| TEN-9       | 1.1                   |
+| AUTH-1      | 3.3, 12.2             |
+| AUTH-2      | 3.3                   |
+| AUTH-3      | 3.3                   |
+| AUTH-4      | 3.3                   |
+| AUTH-5      | 3.4                   |
+| AUTH-6      | 3.5                   |
+| AUTH-7      | 1.7, 3.6, 8.2         |
+| TEAM-1      | 1.2, 6.1              |
+| TEAM-2      | 1.2, 6.2, 12.2        |
+| TEAM-3      | 1.2, 6.3              |
+| TEAM-4      | 1.2, 6.2              |
+| TEAM-5      | 1.2, 6.4              |
+| TEAM-6      | 1.2, 6.4              |
+| TEAM-7      | 1.2, 6.4              |
+| TEAM-8      | 1.2, 1.4, 6.6, 7.4    |
+| PRJ-1       | 1.3, 4.2, 12.2        |
+| PRJ-2       | 1.3, 1.8, 4.2         |
+| PRJ-3       | 1.3, 4.3              |
+| PRJ-4       | 1.3, 4.3              |
+| PRJ-5       | 1.3, 4.4              |
+| PRJ-6       | 1.3, 4.5, 11.2        |
+| PRJ-7       | 1.3, 4.6              |
+| PRJ-8       | 1.3, 4.1, 4.6         |
+| CNT-1       | 1.4, 7.2              |
+| CNT-2       | 1.4, 7.4              |
+| CNT-3       | 1.4, 7.4              |
+| CNT-4       | 1.4, 7.4, 12.2        |
+| CNT-5       | 1.4, 7.4              |
+| CNT-6       | 1.4, 7.5              |
+| CNT-7       | 1.4, 7.5              |
+| CNT-8       | 1.4, 5.3, 7.5         |
+| CNT-9       | 1.4, 7.3              |
+| CNT-10      | 7.6                   |
+| CNT-11      | 7.1, 7.7, 12.2        |
+| CNT-12      | 7.1, 7.7, 12.2        |
+| CNT-13      | 1.4, 7.8              |
+| CNT-14      | 1.4, 7.3, 12.5        |
+| GLS-1       | 1.5, 5.1              |
+| GLS-2       | 5.2                   |
+| GLS-3       | 5.3, 9.1              |
+| TM-1        | 1.5, 5.4              |
+| TM-2        | 1.5, 5.4              |
+| TM-3        | 5.5                   |
+| TM-4        | 1.5, 5.6              |
+| AIW-1       | 1.6, 8.3              |
+| AIW-2       | 9.1, 12.2             |
+| AIW-3       | 1.6, 9.3              |
+| AIW-4       | 1.6, 9.4, 9.6         |
+| AIW-5       | 9.4                   |
+| AIW-6       | 9.6                   |
+| AIW-7       | 9.5                   |
+| AIW-8       | 1.6, 9.2, 11.6        |
+| DASH-1      | 1.7, 10.1, 10.4, 12.3 |
+| DASH-2      | 10.1                  |
+| DASH-3      | 10.2                  |
+| DASH-4      | 10.3                  |
+| DASH-5      | 1.7, 10.5, 12.5       |
+| DASH-6      | 10.4                  |
+| DASH-7 to DASH-10        | unit, integration, functional | 10.6               |
+| OPS-1       | 1.7, 11.3             |
+| OPS-2       | 1.7, 11.4             |
+| OPS-3       | 1.7, 8.7, 12.3        |
+| OPS-4       | 1.7, 8.4              |
+| OPS-5       | 1.7, 8.5              |
+| OPS-6       | 8.6                   |
+| OPS-7       | 1.7, 8.6              |
+| UX-1        | 2.1, 2.2, 2.5         |
+| UX-2        | 2.2, 2.5, 12.4        |
+| UX-3        | 2.4, 11.1             |
+| UX-4        | 11.1, 11.6            |
+| UX-5        | 11.2, 11.5            |
+| UX-6        | 2.3, 12.1             |
 
 ## Execution waves
 
@@ -556,88 +569,88 @@ Parallel-safety review: no two independent groups share owned files (shared mani
 
 ## Test coverage matrix
 
-| Requirement | Test types required | Covered by tasks |
-|-------------|--------------------|------------------|
-| TEN-1 | integration, functional | 1.1, 1.8, 12.6 |
-| TEN-2 | unit, integration, functional | 1.1, 3.2 |
-| TEN-3 | integration, functional | 1.1 |
-| TEN-4 | unit, integration, functional | 1.1, 6.5 |
-| TEN-5 | unit, integration, functional | 3.1 |
-| TEN-6 | unit, functional | 3.2 |
-| TEN-7 | integration, functional | 1.1, 8.1 |
-| TEN-8 | unit, integration, functional | 1.1, 8.1 |
-| TEN-9 | integration, functional | 1.1 |
-| AUTH-1 | unit, integration, functional | 3.3 |
-| AUTH-2 | unit, integration, functional | 3.3 |
-| AUTH-3 | unit, integration, functional | 3.3 |
-| AUTH-4 | unit, functional | 3.3 |
-| AUTH-5 | unit, integration, functional | 3.4 |
-| AUTH-6 | unit, integration, functional | 3.5 |
-| AUTH-7 | unit, integration, functional | 1.7, 3.6, 8.2 |
-| TEAM-1 | unit, integration, functional | 1.2, 6.1 |
-| TEAM-2 | unit, integration, functional | 1.2, 6.2 |
-| TEAM-3 | unit, integration, functional | 1.2, 6.3 |
-| TEAM-4 | unit, integration, functional | 1.2, 6.2 |
-| TEAM-5 | unit, integration, functional | 1.2, 6.4 |
-| TEAM-6 | unit, integration, functional | 1.2, 6.4 |
-| TEAM-7 | unit, integration, functional | 1.2, 6.4 |
-| TEAM-8 | unit, integration, functional | 1.2, 1.4, 6.6, 7.4 |
-| PRJ-1 | unit, integration, functional | 1.3, 4.2 |
-| PRJ-2 | unit, integration, functional | 1.3, 1.8, 4.2 |
-| PRJ-3 | unit, integration, functional | 1.3, 4.3 |
-| PRJ-4 | unit, integration, functional | 1.3, 4.3 |
-| PRJ-5 | unit, integration, functional | 1.3, 4.4 |
-| PRJ-6 | unit, integration, functional | 1.3, 4.5, 11.2 |
-| PRJ-7 | unit, integration, functional | 1.3, 4.6 |
-| PRJ-8 | unit, integration, functional | 1.3, 4.1, 4.6 |
-| CNT-1 | unit, integration, functional | 1.4, 7.2 |
-| CNT-2 | unit, integration, functional | 1.4, 7.4 |
-| CNT-3 | unit, integration, functional | 1.4, 7.4 |
-| CNT-4 | unit, integration, functional | 1.4, 7.4 |
-| CNT-5 | integration, functional | 1.4, 7.4 |
-| CNT-6 | unit, integration, functional | 1.4, 7.5 |
-| CNT-7 | unit, integration, functional | 1.4, 7.5 |
-| CNT-8 | unit, integration, functional | 1.4, 5.3, 7.5 |
-| CNT-9 | unit, integration, functional | 1.4, 7.3 |
-| CNT-10 | unit, integration, functional | 7.6 |
-| CNT-11 | unit, integration, functional | 7.1, 7.7 |
-| CNT-12 | unit, integration, functional | 7.1, 7.7 |
-| CNT-13 | unit, integration, functional | 1.4, 7.8 |
-| CNT-14 (spec NFR) | performance | 7.3, 12.5 |
-| GLS-1 | unit, integration, functional | 1.5, 5.1 |
-| GLS-2 | unit, integration, functional | 5.2 |
-| GLS-3 | unit, functional | 5.3, 9.1 |
-| TM-1 | integration, functional | 1.5, 5.4 |
-| TM-2 | unit, integration, functional | 1.5, 5.4 |
-| TM-3 | unit, integration, functional | 5.5 |
-| TM-4 | unit, integration, functional | 1.5, 5.6 |
-| AIW-1 | unit, integration, functional | 1.6, 8.3 |
-| AIW-2 | unit, integration, functional | 9.1 |
-| AIW-3 | unit, integration, functional | 1.6, 9.3 |
-| AIW-4 | unit, integration, functional | 1.6, 9.4, 9.6 |
-| AIW-5 | unit, functional | 9.4 |
-| AIW-6 | unit, integration, functional | 9.6 |
-| AIW-7 | unit, integration, functional | 9.5 |
-| AIW-8 | unit, integration, functional | 1.6, 9.2, 11.6 |
-| DASH-1 | unit, integration, functional | 1.7, 10.1, 10.4 |
-| DASH-2 | unit, functional | 10.1 |
-| DASH-3 | unit, functional | 10.2 |
-| DASH-4 | unit, integration, functional | 10.3 |
-| DASH-5 (spec NFR) | performance | 10.5, 12.5 |
-| DASH-6 | unit, functional | 10.4 |
-| OPS-1 | unit, integration, functional | 1.7, 11.3 |
-| OPS-2 | unit, integration, functional | 1.7, 11.4 |
-| OPS-3 | integration, functional | 1.7, 8.7 |
-| OPS-4 | unit, integration, functional | 1.7, 8.4 |
-| OPS-5 | unit, integration, functional | 1.7, 8.5 |
-| OPS-6 | unit, integration, functional | 8.6 |
-| OPS-7 | unit, integration, functional | 1.7, 8.6 |
-| UX-1 | unit, functional | 2.1, 2.2, 2.5 |
-| UX-2 | unit, functional | 2.2, 2.5, 12.4 |
-| UX-3 | unit, functional | 2.4, 11.1 |
-| UX-4 | unit, functional | 11.1, 11.6 |
-| UX-5 | unit, functional | 11.2, 11.5 |
-| UX-6 | unit, functional | 2.3 |
-| (critical journey) | e2e | 12.2 |
-| (success criteria) | acceptance | 12.3 |
-| (new deployable surface) | smoke (repo-level) | 12.1 |
+| Requirement              | Test types required           | Covered by tasks   |
+| ------------------------ | ----------------------------- | ------------------ |
+| TEN-1                    | integration, functional       | 1.1, 1.8, 12.6     |
+| TEN-2                    | unit, integration, functional | 1.1, 3.2           |
+| TEN-3                    | integration, functional       | 1.1                |
+| TEN-4                    | unit, integration, functional | 1.1, 6.5           |
+| TEN-5                    | unit, integration, functional | 3.1                |
+| TEN-6                    | unit, functional              | 3.2                |
+| TEN-7                    | integration, functional       | 1.1, 8.1           |
+| TEN-8                    | unit, integration, functional | 1.1, 8.1           |
+| TEN-9                    | integration, functional       | 1.1                |
+| AUTH-1                   | unit, integration, functional | 3.3                |
+| AUTH-2                   | unit, integration, functional | 3.3                |
+| AUTH-3                   | unit, integration, functional | 3.3                |
+| AUTH-4                   | unit, functional              | 3.3                |
+| AUTH-5                   | unit, integration, functional | 3.4                |
+| AUTH-6                   | unit, integration, functional | 3.5                |
+| AUTH-7                   | unit, integration, functional | 1.7, 3.6, 8.2      |
+| TEAM-1                   | unit, integration, functional | 1.2, 6.1           |
+| TEAM-2                   | unit, integration, functional | 1.2, 6.2           |
+| TEAM-3                   | unit, integration, functional | 1.2, 6.3           |
+| TEAM-4                   | unit, integration, functional | 1.2, 6.2           |
+| TEAM-5                   | unit, integration, functional | 1.2, 6.4           |
+| TEAM-6                   | unit, integration, functional | 1.2, 6.4           |
+| TEAM-7                   | unit, integration, functional | 1.2, 6.4           |
+| TEAM-8                   | unit, integration, functional | 1.2, 1.4, 6.6, 7.4 |
+| PRJ-1                    | unit, integration, functional | 1.3, 4.2           |
+| PRJ-2                    | unit, integration, functional | 1.3, 1.8, 4.2      |
+| PRJ-3                    | unit, integration, functional | 1.3, 4.3           |
+| PRJ-4                    | unit, integration, functional | 1.3, 4.3           |
+| PRJ-5                    | unit, integration, functional | 1.3, 4.4           |
+| PRJ-6                    | unit, integration, functional | 1.3, 4.5, 11.2     |
+| PRJ-7                    | unit, integration, functional | 1.3, 4.6           |
+| PRJ-8                    | unit, integration, functional | 1.3, 4.1, 4.6      |
+| CNT-1                    | unit, integration, functional | 1.4, 7.2           |
+| CNT-2                    | unit, integration, functional | 1.4, 7.4           |
+| CNT-3                    | unit, integration, functional | 1.4, 7.4           |
+| CNT-4                    | unit, integration, functional | 1.4, 7.4           |
+| CNT-5                    | integration, functional       | 1.4, 7.4           |
+| CNT-6                    | unit, integration, functional | 1.4, 7.5           |
+| CNT-7                    | unit, integration, functional | 1.4, 7.5           |
+| CNT-8                    | unit, integration, functional | 1.4, 5.3, 7.5      |
+| CNT-9                    | unit, integration, functional | 1.4, 7.3           |
+| CNT-10                   | unit, integration, functional | 7.6                |
+| CNT-11                   | unit, integration, functional | 7.1, 7.7           |
+| CNT-12                   | unit, integration, functional | 7.1, 7.7           |
+| CNT-13                   | unit, integration, functional | 1.4, 7.8           |
+| CNT-14 (spec NFR)        | performance                   | 7.3, 12.5          |
+| GLS-1                    | unit, integration, functional | 1.5, 5.1           |
+| GLS-2                    | unit, integration, functional | 5.2                |
+| GLS-3                    | unit, functional              | 5.3, 9.1           |
+| TM-1                     | integration, functional       | 1.5, 5.4           |
+| TM-2                     | unit, integration, functional | 1.5, 5.4           |
+| TM-3                     | unit, integration, functional | 5.5                |
+| TM-4                     | unit, integration, functional | 1.5, 5.6           |
+| AIW-1                    | unit, integration, functional | 1.6, 8.3           |
+| AIW-2                    | unit, integration, functional | 9.1                |
+| AIW-3                    | unit, integration, functional | 1.6, 9.3           |
+| AIW-4                    | unit, integration, functional | 1.6, 9.4, 9.6      |
+| AIW-5                    | unit, functional              | 9.4                |
+| AIW-6                    | unit, integration, functional | 9.6                |
+| AIW-7                    | unit, integration, functional | 9.5                |
+| AIW-8                    | unit, integration, functional | 1.6, 9.2, 11.6     |
+| DASH-1                   | unit, integration, functional | 1.7, 10.1, 10.4    |
+| DASH-2                   | unit, functional              | 10.1               |
+| DASH-3                   | unit, functional              | 10.2               |
+| DASH-4                   | unit, integration, functional | 10.3               |
+| DASH-5 (spec NFR)        | performance                   | 10.5, 12.5         |
+| DASH-6                   | unit, functional              | 10.4               |
+| OPS-1                    | unit, integration, functional | 1.7, 11.3          |
+| OPS-2                    | unit, integration, functional | 1.7, 11.4          |
+| OPS-3                    | integration, functional       | 1.7, 8.7           |
+| OPS-4                    | unit, integration, functional | 1.7, 8.4           |
+| OPS-5                    | unit, integration, functional | 1.7, 8.5           |
+| OPS-6                    | unit, integration, functional | 8.6                |
+| OPS-7                    | unit, integration, functional | 1.7, 8.6           |
+| UX-1                     | unit, functional              | 2.1, 2.2, 2.5      |
+| UX-2                     | unit, functional              | 2.2, 2.5, 12.4     |
+| UX-3                     | unit, functional              | 2.4, 11.1          |
+| UX-4                     | unit, functional              | 11.1, 11.6         |
+| UX-5                     | unit, functional              | 11.2, 11.5         |
+| UX-6                     | unit, functional              | 2.3                |
+| (critical journey)       | e2e                           | 12.2               |
+| (success criteria)       | acceptance                    | 12.3               |
+| (new deployable surface) | smoke (repo-level)            | 12.1               |

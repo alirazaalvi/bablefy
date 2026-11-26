@@ -23,7 +23,11 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
   const db = useDb();
   let pool: pg.Pool;
   const runner = () => {
-    pool ??= new pg.Pool({ connectionString: db.url, max: 4 });
+    if (!pool) {
+      pool = new pg.Pool({ connectionString: db.url, max: 4 });
+      // The suite's database is dropped at the end, which closes idle connections under the pool.
+      pool.on("error", () => {});
+    }
     return createPgRunner(async () => {
       const c = await pool.connect();
       return { query: (s, p) => c.query(s, p as unknown[]), release: () => c.release() };
@@ -119,6 +123,51 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
         ...over,
         id,
       });
+
+  it("proposes translating, reviewing or running a workflow, with exact scope and cost, and does none of it", async () => {
+    const s = await setup();
+    await s.submit("greet", "es", "Hola {name}");
+    const [{ id: workflow }] = await db.admin.q<{ id: string }>(
+      "insert into public.workflows(org_id, project_id, name) values ($1,$2,'Nightly sync') returning id",
+      [s.org, s.project],
+    );
+    const ask = (plan: unknown, environment?: string) =>
+      runAction(
+        s.deps(s.owner, () => JSON.stringify(plan)),
+        {
+          action: "ask",
+          projectId: s.project,
+          question: "do it",
+          ...(environment ? { environment } : {}),
+        },
+      ) as Promise<{ answer: string; actions: Record<string, unknown>[] }>;
+    const before = await db.admin.q("select status, value from public.translations order by id");
+
+    const t = await ask({ kind: "translate", locales: ["es", "xx"] });
+    expect(t.actions).toEqual([
+      expect.objectContaining({ type: "translate", count: 3, total: 3, locales: ["es"] }),
+    ]);
+    expect(t.actions[0]!["items"]).toHaveLength(3);
+    expect(Number(t.actions[0]!["credits"])).toBeGreaterThan(0);
+
+    const r = await ask({ kind: "review" });
+    expect(r.actions).toEqual([expect.objectContaining({ type: "review", count: 1 })]);
+
+    const w = await ask({ kind: "workflow", workflow: "nightly SYNC" });
+    expect(w.actions).toEqual([{ type: "workflow", workflowId: workflow, name: "Nightly sync" }]);
+    const unknown = await ask({ kind: "workflow", workflow: "nope" });
+    expect(unknown.actions).toEqual([]);
+    expect(unknown.answer).toContain("Nightly sync");
+
+    // An environment without strings has nothing to translate.
+    const empty = await ask({ kind: "translate" }, "staging");
+    expect(empty.actions).toEqual([]);
+    expect(empty.answer).toMatch(/nothing to translate/i);
+
+    expect(await db.admin.q("select status, value from public.translations order by id")).toEqual(
+      before,
+    );
+  });
 
   it("reviews a translation, stores the score, and caps it when placeholders are lost", async () => {
     const s = await setup();
@@ -643,13 +692,15 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
         overwrite: false,
       },
     );
-    expect(seen[0]).toContain("Be friendly");
-    expect(seen[0]).toContain("Use tú, never usted");
-    expect(seen[0]!.indexOf("Be friendly")).toBeLessThan(seen[0]!.indexOf("Use tú"));
-    expect(seen[0]).toContain('nav.home: "Home" → "Inicio"');
-    expect(seen[0]).toContain('"Posts" → "Publicaciones"');
-    expect(seen[1]).toContain("ICU plural");
-    expect(seen[1]).toContain("one, other");
+    // Strings are translated a few at a time, so find each prompt by what it is about.
+    const plural = seen.find((p) => p.includes("ICU plural"))!;
+    const post = seen.find((p) => p !== plural)!;
+    expect(post).toContain("Be friendly");
+    expect(post).toContain("Use tú, never usted");
+    expect(post.indexOf("Be friendly")).toBeLessThan(post.indexOf("Use tú"));
+    expect(post).toContain('nav.home: "Home" → "Inicio"');
+    expect(post).toContain('"Posts" → "Publicaciones"');
+    expect(plural).toContain("one, other");
   });
 
   it("retries once for broken plurals, then stores a low-confidence draft instead of an AI translation", async () => {
@@ -745,7 +796,13 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
       "select count(*)::int as n from public.usage_events where org_id = $1",
       [s.org],
     );
-    expect(usage[0]!.n).toBe(0);
+    expect(usage[0]!.n).toBe(0); // no platform credits are charged
+    // But what the organization spends on its own key is recorded.
+    const own = await db.admin.q<{ feature: string; chars: number }>(
+      "select feature, chars from public.ai_own_usage where org_id = $1",
+      [s.org],
+    );
+    expect(own).toEqual([{ feature: "translate", chars: 4 }]);
   });
 
   it("runs the autopilot: translates new strings, reviews them, approves above the threshold, skips other projects", async () => {
@@ -790,17 +847,17 @@ describe.skipIf(!hasDb)("AI features end to end", () => {
     const s = await setup();
     const t = await s.submit("greet", "es", "Hola {name}");
     const r = await runAction(
-      s.deps(s.owner, () =>
-        JSON.stringify({
-          back: "Hello {name}",
-          similarity: 97,
-          differences: [{ message: "none" }],
-        }),
+      s.deps(s.owner, (system) =>
+        system.startsWith("Compare")
+          ? JSON.stringify({ similarity: 97, differences: [{ message: "none" }] })
+          : "Hello {name}",
       ),
       { action: "back_translate", translationId: t },
     );
     expect(r).toEqual({ back: "Hello {name}", similarity: 97, differences: ["none"] });
-    expect(s.prompts[0]!.user).toContain("original-source");
+    // The first call translates back without ever seeing the original; only the second compares them.
+    expect(s.prompts[0]!.user).not.toContain("original-source");
+    expect(s.prompts[1]!.user).toContain("original-source");
     await expect(
       runAction(
         s.deps(s.viewer, () => "{}"),

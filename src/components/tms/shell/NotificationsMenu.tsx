@@ -1,3 +1,4 @@
+import { linkTarget } from "@/lib/search";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,7 +64,7 @@ export function NotificationsMenu() {
   const unread = unreadCount(all.filter((n) => !muted.includes(n.kind)));
   const open = (n: NotificationRow) => {
     if (!n.read_at) read.mutate([n.id]);
-    if (n.link) void navigate({ to: n.link } as never);
+    if (n.link) void navigate(linkTarget(n.link) as never);
   };
   return (
     <Popover>

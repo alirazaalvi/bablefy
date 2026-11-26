@@ -20,6 +20,7 @@ describe("dashboard api", () => {
       totalWords: 1920000,
       completionPct: 50,
       pendingReviews: 30,
+      untranslatedWords: 0,
     });
     expect(supabaseMock.rpcCalls[0]).toEqual({
       name: "dashboard_kpis",
@@ -34,6 +35,7 @@ describe("dashboard api", () => {
       totalWords: 0,
       completionPct: 0,
       pendingReviews: 0,
+      untranslatedWords: 0,
     });
   });
 

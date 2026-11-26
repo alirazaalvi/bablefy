@@ -21,6 +21,12 @@ import {
   translationVariants,
 } from "@/server/ai/features";
 import { LlmError } from "@/server/ai/llm";
+import {
+  AI_MARK,
+  recordGenerated,
+  TRANSLATION_ACTIONS,
+  withoutPeople,
+} from "@/server/ai/provenance";
 import { tooMany, type Limiter } from "@/server/ratelimit";
 import { ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
 
@@ -39,6 +45,10 @@ const body = z.discriminatedUnion("action", [
     action: z.literal("ask"),
     projectId: id,
     question: z.string().trim().min(2).max(500),
+    environment: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9_-]{0,31}$/)
+      .optional(),
     history: z
       .array(z.object({ question: z.string().max(500), answer: z.string().max(1500) }))
       .max(6)
@@ -98,6 +108,7 @@ export async function runAction(deps: AiDeps, req: AiRunRequest): Promise<unknow
       return askAssistant(deps, {
         projectId: req.projectId,
         question: req.question,
+        environment: req.environment,
         ...(req.history ? { history: req.history } : {}),
       });
     case "back_translate":
@@ -115,7 +126,7 @@ export async function runAction(deps: AiDeps, req: AiRunRequest): Promise<unknow
     case "translate_text":
       return translateText(deps, req);
     case "summarize_report":
-      return summarizeReport(deps, { orgId: req.orgId, data: req.data });
+      return summarizeReport(deps, { orgId: req.orgId, data: withoutPeople(req.data) });
     case "memory_cleanup":
       return memoryCleanup(deps, req);
   }
@@ -140,7 +151,13 @@ export async function handleAiRun(request: Request, deps: AiRunDeps): Promise<Re
       { ...deps, userId: caller.userId, can: caller.can, canLocale: caller.canLocale },
       parsed.data,
     );
-    return Response.json({ result });
+    if (TRANSLATION_ACTIONS.has(parsed.data.action)) return Response.json({ result });
+    await recordGenerated(deps.admin, parsed.data.action, result);
+    // Machine-readable marking of AI-written text (EU AI Act, Article 50(2)).
+    return Response.json(
+      { result, aiGenerated: AI_MARK() },
+      { headers: { "x-ai-generated": "true" } },
+    );
   } catch (e) {
     if (e instanceof ForbiddenError) return Response.json({ error: e.message }, { status: 403 });
     if (e instanceof BudgetExceededError)

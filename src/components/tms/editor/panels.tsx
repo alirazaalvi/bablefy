@@ -41,7 +41,7 @@ import {
 import { AiFix, TranslateInline } from "@/components/tms/editor/AiPanels";
 import { createKeyIssueFn } from "@/lib/projects/repo-sync.functions";
 import { aiTranslate } from "@/lib/content/ai-translate-port";
-import { deleteAsset, fetchAssets, uploadAsset } from "@/lib/content/assets";
+import { deleteAsset, fetchAssets, uploadAsset, fetchStorageAvailable } from "@/lib/content/assets";
 import type { EnvironmentName } from "@/lib/projects/api";
 
 /** Blocking errors and warnings for the selected translation (CNT-8). */
@@ -755,6 +755,12 @@ export function AssetPanel({
   const fileRef = useRef<HTMLInputElement>(null);
   const { data = [] } = useQuery({ queryKey: key, queryFn: () => fetchAssets(keyId) });
   const refresh = () => qc.invalidateQueries({ queryKey: key });
+  const storage = useQuery({
+    queryKey: tenantKey("storage-available", orgId),
+    queryFn: fetchStorageAvailable,
+    staleTime: Infinity,
+  });
+  const available = storage.data === true;
   const upload = useMutation({
     mutationFn: (f: File) => uploadAsset(orgId, projectId, keyId, f),
     onSuccess: async () => {
@@ -813,12 +819,15 @@ export function AssetPanel({
           <Button
             variant="ghost"
             size="sm"
-            disabled={upload.isPending}
+            disabled={!available || upload.isPending}
             onClick={() => fileRef.current?.click()}
             className="rounded border border-border px-2 py-1 text-xs"
           >
             <ImagePlus className="size-3" /> Screenshot
           </Button>
+          {!available && !storage.isLoading && (
+            <p className="text-[10px] text-muted-foreground">Screenshots are not available yet.</p>
+          )}
         </>
       )}
     </div>

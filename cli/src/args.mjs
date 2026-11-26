@@ -13,6 +13,7 @@ const BOOLEAN = new Set([
   "strict",
   "pseudo",
   "no-cache",
+  "include-outdated",
 ]);
 
 export function parseArgs(argv) {

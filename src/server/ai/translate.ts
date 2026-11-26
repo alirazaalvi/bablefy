@@ -1,9 +1,10 @@
 // Implements AIW-2: TM exact match first, then the configured model with glossary terms injected,
 // placeholders validated (one retry), results stored as `ai` or `draft`, credits charged only for successes.
+import { inParallel } from "@/server/ai/parallel";
 import { glossaryPromptBlock, type MatchedTerm } from "@/lib/glossary/terms";
 import { missingPlaceholders } from "@/server/ai/placeholders";
 import { icuProblems } from "@/server/ai/icu";
-import { translationContext, type ContextStats } from "@/server/ai/context";
+import { translationContext, type ContextStats, styleGuideFor } from "@/server/ai/context";
 import { outputProblems } from "@/server/ai/safety";
 import { TM_EXACT_CONFIDENCE } from "@/server/ai/confidence";
 import {
@@ -15,6 +16,7 @@ import {
   platformModel,
   type Routing,
 } from "@/server/ai/routing";
+import { directMatch, type MemoryMatch } from "@/server/ai/memory";
 import { lazyBatch, type Batch, type BatchSource } from "@/server/ai/batch";
 import type { ProviderId, Translator } from "@/server/ai/providers";
 
@@ -27,6 +29,8 @@ export interface TranslateRequest {
   environment?: string | undefined;
   items: TranslateItem[];
   overwrite: boolean;
+  /** Set by a screen that splits one run into several requests, so the run is undone as one. */
+  runId?: string | undefined;
   /** Optional context for the whole request (where the text appears, tone, audience). Needs a chat model. */
   context?: string | undefined;
 }
@@ -64,6 +68,8 @@ export interface TranslateDeps {
   can: (orgId: string, permission: string) => Promise<boolean>;
   /** Language assignments of the person asking; absent for system runs (workflow, autopilot, API key). */
   canLocale?: ((orgId: string, projectId: string, locale: string) => Promise<boolean>) | undefined;
+  /** Model calls in flight at once; background runs use 1 to stay gentle on the provider's limits. */
+  concurrency?: number | undefined;
   translator: Translator;
   decrypt: (ciphertext: string) => Promise<string>;
   platformKey?: string | undefined;
@@ -86,6 +92,8 @@ const rows = async <T>(q: Resp<unknown[]>, what: string): Promise<T[]> => {
   return (r.data ?? []) as T[];
 };
 const credits = (chars: number) => Math.ceil(chars / 1000);
+/** Model calls in flight for one request. */
+const TRANSLATE_CONCURRENCY = 4;
 
 export async function translateItems(
   deps: TranslateDeps,
@@ -119,6 +127,7 @@ export async function translateItems(
         deps.batchSource ??
         (deps.source === "workflow" ? "workflow" : deps.userId ? "bulk" : "autopilot"),
       actor: deps.userId,
+      runKey: req.runId,
     });
   const keyIds = [...new Set(req.items.map((i) => i.keyId))];
   const keys = await rows<{
@@ -278,6 +287,8 @@ export async function translateItems(
     item: TranslateItem;
     key: (typeof keys)[number];
     tm: string | null;
+    /** Saved translations of exactly this text that were not used as they are; the model sees them. */
+    saved: MemoryMatch[];
     creds: Creds;
   }[] = [];
   const allowedLocales = new Map<string, boolean>();
@@ -315,19 +326,6 @@ export async function translateItems(
       results.set(rid(item), { ...item, status: "skipped" });
       continue;
     }
-    // A note means the requester wants a specific reading, so an old memory match must not silently win.
-    const tm = req.context?.trim()
-      ? { data: null }
-      : await admin
-          .from("translation_memory")
-          .select("target_text")
-          .eq("org_id", project.org_id)
-          .eq("source_locale", project.source_locale)
-          .eq("target_locale", item.locale)
-          .eq("source_text", key.source_text)
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
     let creds: Creds;
     try {
       creds = await credsFor(item.locale);
@@ -339,14 +337,40 @@ export async function translateItems(
       });
       continue;
     }
+    const found = await admin
+      .from("translation_memory")
+      .select("target_text, context")
+      .eq("org_id", project.org_id)
+      .eq("source_locale", project.source_locale)
+      .eq("target_locale", item.locale)
+      .eq("source_text", key.source_text)
+      .order("updated_at", { ascending: false })
+      .limit(20);
+    const matches = (found.data ?? []) as MemoryMatch[];
+    // A note asks for a particular reading, so an old match must not silently win. A provider that takes no context
+    // could do nothing better with the string's own, so there the match is used as before.
+    const direct = req.context?.trim()
+      ? null
+      : directMatch(matches, creds.providerId === "google" ? "" : key.context);
     work.push({
       item,
       key,
-      tm: (tm.data as { target_text: string } | null)?.target_text ?? null,
+      tm: direct?.target_text ?? null,
+      saved: direct ? [] : matches.slice(0, 3),
       creds,
     });
   }
-  const needModel = work.filter((w) => w.tm === null && w.creds.source === "platform");
+  const usesModel = work.filter((w) => w.tm === null);
+  // A project's budget is the team's own limit, so it holds whichever key pays; the plan's quota is for ours only.
+  if (usesModel.length > 0) {
+    const over = await admin.rpc("ai_project_over_budget", {
+      _project: req.projectId,
+      _needed: credits(usesModel.reduce((n, w) => n + w.key.source_text.length, 0)),
+    });
+    if (over.data === true)
+      throw new BudgetExceededError("This project's monthly AI budget is used up.");
+  }
+  const needModel = usesModel.filter((w) => w.creds.source === "platform");
   const needed = credits(needModel.reduce((n, w) => n + w.key.source_text.length, 0));
   if (needModel.length > 0) {
     const q = await admin.rpc("assert_quota", {
@@ -355,12 +379,6 @@ export async function translateItems(
       _source: "platform",
     });
     if (q.error) throw new QuotaExceededError(q.error.message);
-    const over = await admin.rpc("ai_project_over_budget", {
-      _project: req.projectId,
-      _needed: needed,
-    });
-    if (over.data === true)
-      throw new BudgetExceededError("This project's monthly AI budget is used up.");
   }
 
   // Without `overwrite` the write only fills a still-empty translation, so text a person typed while the model was
@@ -418,7 +436,89 @@ export async function translateItems(
     }
   };
 
-  for (const w of work) {
+  const termsFor = async (locale: string, source: string): Promise<MatchedTerm[]> => {
+    if (deps.useGlossary === false) return [];
+    const g = await admin.rpc("glossary_terms_for", {
+      _project: req.projectId,
+      _locale: locale,
+      _source: source,
+    });
+    // Translation goes ahead without terms, but a broken lookup must be visible, not look like an empty glossary.
+    if (g.error) console.error("[ai/translate] glossary lookup failed", g.error.message);
+    return (g.data ?? []) as MatchedTerm[];
+  };
+  const argsFor = (w: (typeof work)[number]) => ({
+    provider: w.creds.providerId,
+    apiKey: w.creds.apiKey,
+    model: modelFor(w.creds),
+    sourceLocale: project.source_locale,
+    targetLocale: w.item.locale,
+    ...(names.has(w.item.locale) ? { targetName: names.get(w.item.locale) } : {}),
+    // Google's basic API takes no context at all.
+    ...(req.context?.trim() && w.creds.providerId !== "google"
+      ? { requestNote: req.context.trim() }
+      : {}),
+  });
+  const problemsIn = (source: string, text: string, locale: string) =>
+    missingPlaceholders(source, text).length > 0 || icuProblems(source, text, locale).length > 0;
+
+  // When the project asks for it, related strings go to the model in one request. Every answer is still checked on its
+  // own, and anything missing or broken is translated one by one below.
+  const grouped = new Map<string, string>();
+  const translateGroup = deps.translator.translateGroup?.bind(deps.translator);
+  if (translateGroup && (await groupsRequested(admin, req.projectId))) {
+    for (const members of relatedGroups(
+      usesModel.filter((w) => isChatProvider(w.creds.providerId)),
+    )) {
+      try {
+        const first = members[0]!;
+        const locale = first.item.locale;
+        const style = await styleGuideFor(admin as never, req.projectId, locale);
+        const terms = await termsFor(locale, members.map((m) => m.key.source_text).join("\n"));
+        const items = [];
+        for (const [i, m] of members.entries()) {
+          const ref = await translationContext(admin as never, {
+            orgId: project.org_id,
+            projectId: req.projectId,
+            sourceLocale: project.source_locale,
+            locale,
+            key: m.key,
+            referenceOnly: true,
+            saved: m.saved,
+          });
+          items.push({
+            id: String(i),
+            key: m.key.name,
+            text: m.key.source_text,
+            context: m.key.context ?? "",
+            maxLength: m.key.max_length,
+            reference: ref.text.slice(0, 600),
+          });
+        }
+        const out = await translateGroup({
+          ...argsFor(first),
+          glossaryBlock: glossaryPromptBlock(terms),
+          contextBlock: style,
+          items,
+        });
+        for (const [i, m] of members.entries()) {
+          const text = out[String(i)]?.trim();
+          const { source_text: source, max_length: max } = m.key;
+          if (
+            text &&
+            !problemsIn(source, text, locale) &&
+            outputProblems(source, text).length === 0 &&
+            (!max || text.length <= max)
+          )
+            grouped.set(rid(m.item), text);
+        }
+      } catch (e) {
+        console.error("[ai/translate] grouped request failed", e instanceof Error ? e.message : e);
+      }
+    }
+  }
+
+  await inParallel(work, deps.concurrency ?? TRANSLATE_CONCURRENCY, async (w) => {
     const { item, key } = w;
     try {
       if (w.tm !== null) {
@@ -426,7 +526,7 @@ export async function translateItems(
         if (s.error) throw new Error(s.error.message);
         if (!s.applied) {
           results.set(rid(item), { ...item, status: "skipped" });
-          continue;
+          return;
         }
         await batch.note(trOf(item.keyId, item.locale)!.id, "translate");
         await audit(item, w.tm, w.creds, "tm", {}, []);
@@ -437,19 +537,9 @@ export async function translateItems(
           _reasons: [{ code: "tm_exact", delta: 0, note: "Exact match from translation memory" }],
         });
         results.set(rid(item), { ...item, status: "ai", value: w.tm, via: "tm" });
-        continue;
+        return;
       }
-      let terms: MatchedTerm[] = [];
-      if (deps.useGlossary !== false) {
-        const g = await admin.rpc("glossary_terms_for", {
-          _project: req.projectId,
-          _locale: item.locale,
-          _source: key.source_text,
-        });
-        // Translation goes ahead without terms, but a broken lookup must be visible, not look like an empty glossary.
-        if (g.error) console.error("[ai/translate] glossary lookup failed", g.error.message);
-        terms = (g.data ?? []) as MatchedTerm[];
-      }
+      const terms = await termsFor(item.locale, key.source_text);
       const ctx = isChatProvider(w.creds.providerId)
         ? await translationContext(admin as never, {
             orgId: project.org_id,
@@ -458,28 +548,23 @@ export async function translateItems(
             locale: item.locale,
             key,
             embedFor: deps.embedFor,
+            saved: w.saved,
           })
         : null;
       const args = {
-        provider: w.creds.providerId,
-        apiKey: w.creds.apiKey,
-        model: modelFor(w.creds),
-        sourceLocale: project.source_locale,
-        targetLocale: item.locale,
-        ...(names.has(item.locale) ? { targetName: names.get(item.locale) } : {}),
+        ...argsFor(w),
         text: key.source_text,
         glossaryBlock: glossaryPromptBlock(terms),
         context: key.context,
         maxLength: key.max_length,
         contextBlock: ctx?.text ?? "",
-        ...(req.context?.trim() && isChatProvider(w.creds.providerId)
-          ? { requestNote: req.context.trim() }
-          : {}),
       };
-      const problems = (text: string) =>
-        missingPlaceholders(key.source_text, text).length > 0 ||
-        icuProblems(key.source_text, text, item.locale).length > 0;
-      let { out, model: usedModel } = await callModel(args, w.creds.source);
+      const problems = (text: string) => problemsIn(key.source_text, text, item.locale);
+      const prepared = grouped.get(rid(item));
+      let { out, model: usedModel } =
+        prepared !== undefined
+          ? { out: prepared, model: args.model }
+          : await callModel(args, w.creds.source);
       if (problems(out)) ({ out, model: usedModel } = await callModel(args, w.creds.source));
       const unsafe = outputProblems(key.source_text, out);
       const lost = problems(out) || out === "" || unsafe.length > 0;
@@ -487,7 +572,7 @@ export async function translateItems(
       if (s.error) throw new Error(s.error.message);
       if (!s.applied) {
         results.set(rid(item), { ...item, status: "skipped" });
-        continue;
+        return;
       }
       await batch.note(trOf(item.keyId, item.locale)!.id, "translate");
       await audit(
@@ -511,6 +596,13 @@ export async function translateItems(
           _source: "platform",
           _run: deps.runId ?? null,
         });
+      else
+        await admin.rpc("record_own_ai_usage", {
+          _org: project.org_id,
+          _project: req.projectId,
+          _chars: key.source_text.length,
+          _feature: "translate",
+        });
       results.set(rid(item), { ...item, status: lost ? "draft" : "ai", value: out, via: "model" });
     } catch (e) {
       results.set(rid(item), {
@@ -519,6 +611,50 @@ export async function translateItems(
         error: e instanceof Error ? e.message : "Translation failed",
       });
     }
-  }
+  });
   return req.items.map((i) => results.get(rid(i))!);
+}
+
+const MAX_GROUP = 20;
+const MAX_GROUP_CHARS = 6000;
+
+async function groupsRequested(admin: TranslateDeps["admin"], projectId: string) {
+  try {
+    const r = await admin
+      .from("project_ai_settings")
+      .select("group_translate")
+      .eq("project_id", projectId)
+      .maybeSingle();
+    return (r.data as { group_translate?: boolean } | null)?.group_translate === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Strings of the same namespace going to the same language and model, at most a request's worth each. */
+function relatedGroups<
+  W extends {
+    item: TranslateItem;
+    key: { name: string; source_text: string };
+    creds: { providerId: string; model: string };
+  },
+>(work: W[]): W[][] {
+  const by = new Map<string, W[][]>();
+  for (const w of work) {
+    const dot = w.key.name.lastIndexOf(".");
+    if (dot < 0) continue;
+    const id = [w.item.locale, w.creds.providerId, w.creds.model, w.key.name.slice(0, dot)].join(
+      "\n",
+    );
+    const groups = by.get(id) ?? by.set(id, [[]]).get(id)!;
+    const last = groups[groups.length - 1]!;
+    const size = last.reduce((n, m) => n + m.key.source_text.length, 0);
+    if (
+      last.length >= MAX_GROUP ||
+      (last.length && size + w.key.source_text.length > MAX_GROUP_CHARS)
+    )
+      groups.push([w]);
+    else last.push(w);
+  }
+  return [...by.values()].flat().filter((g) => g.length > 1);
 }

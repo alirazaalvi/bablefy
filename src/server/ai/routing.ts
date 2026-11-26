@@ -29,6 +29,8 @@ export interface Routing {
   fast_model: string | null;
   fallback_model: string | null;
   fallback_enabled: boolean;
+  /** A model for judging translations, so the one that wrote them does not mark its own work. */
+  judge_model?: string | null | undefined;
 }
 export const NO_ROUTING: Routing = {
   fast_model: null,
@@ -87,6 +89,11 @@ const DEFAULT_FALLBACKS: Record<string, string> = {
 };
 
 /** The model to use for a tier: the organization's fast model when it fits the provider, else the configured one. */
+export function judgeModel(provider: Family, r: Routing): string | null {
+  const m = r.judge_model?.trim();
+  return m && runs(provider, m) ? m : null;
+}
+
 export function modelForTier(provider: Family, configured: string, tier: Tier, r: Routing): string {
   const fast = r.fast_model?.trim();
   return tier === "fast" && fast && runs(provider, fast) ? fast : configured;

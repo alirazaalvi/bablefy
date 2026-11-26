@@ -159,7 +159,7 @@ describe("translateItems", () => {
   });
 
   it("uses an exact translation-memory match without calling the model or consuming credits", async () => {
-    supabaseMock.onTable("translation_memory", () => ({ target_text: "Guardar" }));
+    supabaseMock.onTable("translation_memory", () => [{ target_text: "Guardar", context: "" }]);
     supabaseMock.onTable("keys", () => [key("k2", "Save")]);
     supabaseMock.onTable("translations", () => [tr("k2")]);
     const out = await translateItems(deps(), req([{ keyId: "k2", locale: "es" }]));
@@ -189,8 +189,55 @@ describe("translateItems", () => {
     }
   });
 
+  it("sends the string's context and the note to DeepL in its context field", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const deepl = createTranslator((async (_url: unknown, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({ translations: [{ text: "Guardar" }] });
+    }) as typeof fetch);
+    const base = {
+      provider: "deepl" as const,
+      apiKey: "k",
+      model: "",
+      sourceLocale: "en",
+      targetLocale: "es",
+      text: "Save",
+      glossaryBlock: "",
+      maxLength: null,
+    };
+    await deepl.translate({ ...base, context: "Button label", requestNote: "Banking app" });
+    await deepl.translate({ ...base, context: "" });
+    expect(sent[0]).toMatchObject({ text: ["Save"], context: "Button label\nBanking app" });
+    expect(sent[1]).not.toHaveProperty("context");
+  });
+
+  it("reuses a memory match for a string with context only when it was approved with that context", async () => {
+    supabaseMock.onTable("translation_memory", () => [
+      { target_text: "Ahorrar", context: "Money you  save" },
+      { target_text: "Guardar", context: "" },
+    ]);
+    supabaseMock.onTable("keys", () => [key("k2", "Save", { context: "Money you save" })]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    const same = await translateItems(deps(), req([{ keyId: "k2", locale: "es" }]));
+    expect(same[0]).toMatchObject({ via: "tm", value: "Ahorrar" });
+    expect(calls).toEqual([]);
+  });
+
+  it("gives the model the context and the saved translation when the meaning differs", async () => {
+    supabaseMock.onTable("translation_memory", () => [
+      { target_text: "Guardar", context: "Button that stores a form" },
+    ]);
+    supabaseMock.onTable("keys", () => [key("k2", "Save", { context: "Money you save" })]);
+    supabaseMock.onTable("translations", () => [tr("k2")]);
+    const out = await translateItems(deps(), req([{ keyId: "k2", locale: "es" }]));
+    expect(out[0]).toMatchObject({ via: "model" });
+    const prompt = buildSystemPrompt(calls[0]!);
+    expect(prompt).toContain("Context: Money you save");
+    expect(prompt).toContain('"Guardar" (approved for: Button that stores a form)');
+  });
+
   it("omits the note when it is blank, and does not let an old memory match override a requested reading", async () => {
-    supabaseMock.onTable("translation_memory", () => ({ target_text: "Guardar" }));
+    supabaseMock.onTable("translation_memory", () => [{ target_text: "Guardar", context: "" }]);
     supabaseMock.onTable("keys", () => [key("k2", "Save")]);
     supabaseMock.onTable("translations", () => [tr("k2")]);
     const blank = await translateItems(deps(), {

@@ -17,7 +17,7 @@ export const AI_BATCH = 50;
 
 /**
  * Client for `POST /api/ai/translate` (implemented by the AI group). Contract:
- * request `{projectId, environment, items:[{keyId, locale}], overwrite}` -> response `{results:[{keyId, locale, status, value?, error?}]}`.
+ * request `{projectId, environment, items:[{keyId, locale}], overwrite, runId}` -> response `{results:[{keyId, locale, status, value?, error?}]}`.
  */
 export async function aiTranslate(p: {
   projectId: string;
@@ -31,6 +31,8 @@ export async function aiTranslate(p: {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   const out: AiResult[] = [];
+  // One run is one entry in the undo list, however many requests it takes.
+  const runId = crypto.randomUUID();
   for (let i = 0; i < p.items.length; i += AI_BATCH) {
     const chunk = p.items.slice(i, i + AI_BATCH);
     const res = await fetch("/api/ai/translate", {
@@ -43,6 +45,7 @@ export async function aiTranslate(p: {
         projectId: p.projectId,
         environment: p.env,
         items: chunk,
+        runId,
         overwrite: p.overwrite ?? false,
         ...(p.context?.trim() ? { context: p.context.trim() } : {}),
       }),

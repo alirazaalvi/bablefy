@@ -330,6 +330,26 @@ func sleep(ctx context.Context, retryAfter string, attempt int) bool {
 
 // Operations ---------------------------------------------------------------------------------------------------------
 
+// AiReview: Score translations that await review with AI. Never approves; results are AI-generated.
+//
+//	body environment
+//	body locales
+//	body limit
+func (c *Client) AiReview(ctx context.Context, projectId string, body Params) (any, error) {
+	return c.do(ctx, "POST", "/projects/"+enc(projectId)+"/ai/review", nil, body)
+}
+
+// AiTranslate: Translate untranslated strings with AI (optionally redo outdated AI text). Output needs review; call again while `remaining` is above 0.
+//
+//	body environment
+//	body locales
+//	body include_outdated
+//	body limit
+//	body context
+func (c *Client) AiTranslate(ctx context.Context, projectId string, body Params) (any, error) {
+	return c.do(ctx, "POST", "/projects/"+enc(projectId)+"/ai/translate", nil, body)
+}
+
 // CostEstimate: Estimated cost per language with translation-memory leverage (query: rate_translate, rate_review, project_id, environment).
 //
 //	query rate_translate: Price per word to translate

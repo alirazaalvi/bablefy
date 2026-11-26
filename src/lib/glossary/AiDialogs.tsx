@@ -218,6 +218,7 @@ export function MemoryCleanupDialog() {
                   <fieldset key={i} className="rounded border border-border p-3 text-sm">
                     <legend className="px-1 text-xs text-muted-foreground">
                       {g.sourceLocale} → {g.targetLocale}: “{g.sourceText}”
+                      {g.context ? ` (${g.context})` : ""}
                     </legend>
                     {g.variants.map((v) => (
                       <label key={v.id} className="flex items-center gap-2 py-0.5">

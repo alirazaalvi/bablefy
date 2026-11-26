@@ -5,7 +5,10 @@ import { supabaseMock } from "@/test/helpers/supabase-mock";
 
 let perms = new Set(["projects.configure", "translations.ai"]);
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (options: Record<string, unknown>) => ({ options }),
+  createFileRoute: () => (options: Record<string, unknown>) => ({
+    options,
+    useSearch: () => ({}),
+  }),
 }));
 vi.mock("@/integrations/supabase/client", async () => ({
   supabase: (await import("@/test/helpers/supabase-mock")).supabaseMock.client,

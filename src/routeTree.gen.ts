@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AiTransparencyRouteImport } from './routes/ai-transparency'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
@@ -31,6 +32,7 @@ import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminIssuesRouteImport } from './routes/admin.issues'
 import { Route as AdminOnboardingRouteImport } from './routes/admin.onboarding'
 import { Route as AdminPlansRouteImport } from './routes/admin.plans'
+import { Route as ApiAssetsRouteImport } from './routes/api/assets'
 import { Route as ApiDbRouteImport } from './routes/api/db'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects_.$projectId'
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks.index'
@@ -46,6 +48,7 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPublicClientErrorRouteImport } from './routes/api/public/client-error'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicMcpRouteImport } from './routes/api/public/mcp'
+import { Route as ApiPublicAiContentVerifyRouteImport } from './routes/api/public/ai-content/verify'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
 import { Route as ApiPublicHooksScheduleRouteImport } from './routes/api/public/hooks/schedule'
 import { Route as ApiPublicJobsKindRouteImport } from './routes/api/public/jobs.$kind'
@@ -71,6 +74,11 @@ const AcceptInviteRoute = AcceptInviteRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiTransparencyRoute = AiTransparencyRouteImport.update({
+  id: '/ai-transparency',
+  path: '/ai-transparency',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -168,6 +176,11 @@ const AdminPlansRoute = AdminPlansRouteImport.update({
   path: '/plans',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiAssetsRoute = ApiAssetsRouteImport.update({
+  id: '/api/assets',
+  path: '/api/assets',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDbRoute = ApiDbRouteImport.update({
   id: '/api/db',
   path: '/api/db',
@@ -245,6 +258,12 @@ const ApiPublicMcpRoute = ApiPublicMcpRouteImport.update({
   path: '/api/public/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAiContentVerifyRoute =
+  ApiPublicAiContentVerifyRouteImport.update({
+    id: '/api/public/ai-content/verify',
+    path: '/api/public/ai-content/verify',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksRepoPushRoute = ApiPublicHooksRepoPushRouteImport.update({
   id: '/api/public/hooks/repo-push',
   path: '/api/public/hooks/repo-push',
@@ -314,6 +333,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/accept-invite': typeof AcceptInviteRoute
   '/admin': typeof AdminRouteWithChildren
+  '/ai-transparency': typeof AiTransparencyRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -331,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/onboarding': typeof AdminOnboardingRoute
   '/admin/plans': typeof AdminPlansRoute
+  '/api/assets': typeof ApiAssetsRoute
   '/api/db': typeof ApiDbRoute
   '/admin/': typeof AdminIndexRoute
   '/projects/$projectId': typeof AuthenticatedProjectsProjectIdRoute
@@ -347,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/api/public/ai-content/verify': typeof ApiPublicAiContentVerifyRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -362,6 +384,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/accept-invite': typeof AcceptInviteRoute
+  '/ai-transparency': typeof AiTransparencyRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -379,6 +402,7 @@ export interface FileRoutesByTo {
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/onboarding': typeof AdminOnboardingRoute
   '/admin/plans': typeof AdminPlansRoute
+  '/api/assets': typeof ApiAssetsRoute
   '/api/db': typeof ApiDbRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin': typeof AdminIndexRoute
@@ -396,6 +420,7 @@ export interface FileRoutesByTo {
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants': typeof AdminTenantsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/api/public/ai-content/verify': typeof ApiPublicAiContentVerifyRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -414,6 +439,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/accept-invite': typeof AcceptInviteRoute
   '/admin': typeof AdminRouteWithChildren
+  '/ai-transparency': typeof AiTransparencyRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
@@ -431,6 +457,7 @@ export interface FileRoutesById {
   '/admin/issues': typeof AdminIssuesRoute
   '/admin/onboarding': typeof AdminOnboardingRoute
   '/admin/plans': typeof AdminPlansRoute
+  '/api/assets': typeof ApiAssetsRoute
   '/api/db': typeof ApiDbRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/admin/': typeof AdminIndexRoute
@@ -448,6 +475,7 @@ export interface FileRoutesById {
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/api/public/ai-content/verify': typeof ApiPublicAiContentVerifyRoute
   '/api/public/hooks/repo-push': typeof ApiPublicHooksRepoPushRoute
   '/api/public/hooks/schedule': typeof ApiPublicHooksScheduleRoute
   '/api/public/jobs/$kind': typeof ApiPublicJobsKindRoute
@@ -467,6 +495,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accept-invite'
     | '/admin'
+    | '/ai-transparency'
     | '/auth'
     | '/reset-password'
     | '/verify-email'
@@ -484,6 +513,7 @@ export interface FileRouteTypes {
     | '/admin/issues'
     | '/admin/onboarding'
     | '/admin/plans'
+    | '/api/assets'
     | '/api/db'
     | '/admin/'
     | '/projects/$projectId'
@@ -500,6 +530,7 @@ export interface FileRouteTypes {
     | '/tasks/'
     | '/admin/tenants/'
     | '/admin/users/'
+    | '/api/public/ai-content/verify'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -515,6 +546,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/accept-invite'
+    | '/ai-transparency'
     | '/auth'
     | '/reset-password'
     | '/verify-email'
@@ -532,6 +564,7 @@ export interface FileRouteTypes {
     | '/admin/issues'
     | '/admin/onboarding'
     | '/admin/plans'
+    | '/api/assets'
     | '/api/db'
     | '/'
     | '/admin'
@@ -549,6 +582,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/admin/tenants'
     | '/admin/users'
+    | '/api/public/ai-content/verify'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -566,6 +600,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/accept-invite'
     | '/admin'
+    | '/ai-transparency'
     | '/auth'
     | '/reset-password'
     | '/verify-email'
@@ -583,6 +618,7 @@ export interface FileRouteTypes {
     | '/admin/issues'
     | '/admin/onboarding'
     | '/admin/plans'
+    | '/api/assets'
     | '/api/db'
     | '/_authenticated/'
     | '/admin/'
@@ -600,6 +636,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tasks/'
     | '/admin/tenants/'
     | '/admin/users/'
+    | '/api/public/ai-content/verify'
     | '/api/public/hooks/repo-push'
     | '/api/public/hooks/schedule'
     | '/api/public/jobs/$kind'
@@ -618,9 +655,11 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AcceptInviteRoute: typeof AcceptInviteRoute
   AdminRoute: typeof AdminRouteWithChildren
+  AiTransparencyRoute: typeof AiTransparencyRoute
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ApiAssetsRoute: typeof ApiAssetsRoute
   ApiDbRoute: typeof ApiDbRoute
   ApiAdminSplatRoute: typeof ApiAdminSplatRoute
   ApiAiRunRoute: typeof ApiAiRunRoute
@@ -629,6 +668,7 @@ export interface RootRouteChildren {
   ApiPublicClientErrorRoute: typeof ApiPublicClientErrorRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicMcpRoute: typeof ApiPublicMcpRoute
+  ApiPublicAiContentVerifyRoute: typeof ApiPublicAiContentVerifyRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
   ApiPublicHooksScheduleRoute: typeof ApiPublicHooksScheduleRoute
   ApiPublicJobsKindRoute: typeof ApiPublicJobsKindRoute
@@ -664,6 +704,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-transparency': {
+      id: '/ai-transparency'
+      path: '/ai-transparency'
+      fullPath: '/ai-transparency'
+      preLoaderRoute: typeof AiTransparencyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -799,6 +846,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPlansRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/assets': {
+      id: '/api/assets'
+      path: '/api/assets'
+      fullPath: '/api/assets'
+      preLoaderRoute: typeof ApiAssetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/db': {
       id: '/api/db'
       path: '/api/db'
@@ -902,6 +956,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/mcp'
       fullPath: '/api/public/mcp'
       preLoaderRoute: typeof ApiPublicMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/ai-content/verify': {
+      id: '/api/public/ai-content/verify'
+      path: '/api/public/ai-content/verify'
+      fullPath: '/api/public/ai-content/verify'
+      preLoaderRoute: typeof ApiPublicAiContentVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/repo-push': {
@@ -1058,9 +1119,11 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AcceptInviteRoute: AcceptInviteRoute,
   AdminRoute: AdminRouteWithChildren,
+  AiTransparencyRoute: AiTransparencyRoute,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ApiAssetsRoute: ApiAssetsRoute,
   ApiDbRoute: ApiDbRoute,
   ApiAdminSplatRoute: ApiAdminSplatRoute,
   ApiAiRunRoute: ApiAiRunRoute,
@@ -1069,6 +1132,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicClientErrorRoute: ApiPublicClientErrorRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicMcpRoute: ApiPublicMcpRoute,
+  ApiPublicAiContentVerifyRoute: ApiPublicAiContentVerifyRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,
   ApiPublicHooksScheduleRoute: ApiPublicHooksScheduleRoute,
   ApiPublicJobsKindRoute: ApiPublicJobsKindRoute,

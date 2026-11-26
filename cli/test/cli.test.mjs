@@ -514,3 +514,62 @@ describe("response cache", () => {
     expect(requests.every((r) => r.inm === null)).toBe(true);
   });
 });
+
+describe("AI translate and review", () => {
+  it("translates in rounds until nothing is left, and says the result needs review", async () => {
+    Object.assign(routes, projectRoute());
+    let left = 3;
+    routes[`POST /projects/${PROJECT}/ai/translate`] = () => {
+      const done = Math.min(left, 2);
+      left -= done;
+      return { translated: done, flagged: 0, skipped: 0, errors: [], remaining: left };
+    };
+    const r = await run(["translate", "--include-outdated", "--locale", "es,de"], {
+      cwd: sandbox({}, {}),
+    });
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/Translated 3 strings with AI/);
+    expect(r.stdout).toMatch(/need review/);
+    const posts = requests.filter((q) => q.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[0].body).toEqual({ locales: ["es", "de"], include_outdated: true });
+  });
+
+  it("stops when a round makes no progress and fails with --strict", async () => {
+    Object.assign(routes, projectRoute());
+    routes[`POST /projects/${PROJECT}/ai/translate`] = () => ({
+      translated: 0,
+      flagged: 0,
+      skipped: 0,
+      errors: [{ key_id: "k1", locale: "es", error: "provider timed out" }],
+      remaining: 1,
+    });
+    const r = await run(["translate", "--strict"], { cwd: sandbox({}, {}) });
+    expect(r.code).toBe(1);
+    expect(r.stdout).toMatch(/provider timed out/);
+    expect(requests.filter((q) => q.method === "POST")).toHaveLength(1);
+  });
+
+  it("prints review scores and fails below --fail-under", async () => {
+    Object.assign(routes, projectRoute());
+    routes[`POST /projects/${PROJECT}/ai/review`] = () => ({
+      ai_generated: true,
+      remaining: 0,
+      reviewed: [
+        { translation_id: "t1", locale: "es", score: 95, summary: "Good." },
+        { translation_id: "t2", locale: "de", score: 40, summary: "Wrong term." },
+      ],
+    });
+    const r = await run(["review", "--fail-under", "70"], { cwd: sandbox({}, {}) });
+    expect(r.code).toBe(1);
+    expect(r.stdout).toMatch(/de\s+40\s+Wrong term/);
+    expect(r.stdout).toMatch(/1 scored below 70/);
+    expect(r.stdout).toMatch(/Nothing was approved/);
+  });
+
+  it("rejects an invalid --fail-under before calling the API", async () => {
+    const r = await run(["review", "--fail-under", "x"], { cwd: sandbox({}, {}) });
+    expect(r.code).toBe(1);
+    expect(requests).toHaveLength(0);
+  });
+});

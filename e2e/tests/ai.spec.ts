@@ -699,3 +699,54 @@ test.describe("bulk AI translation", () => {
     await expect(runs).toContainText("2 translated");
   });
 });
+
+test.describe("trust settings and assistant runs", () => {
+  test("saves who must check what, and keeps it after a reload", async ({ page }) => {
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Trust Co");
+    await createProject(page, "trust-app", "es");
+    await page.goto("/projects");
+    await page.getByRole("link", { name: /trust-app/ }).click();
+    const ai = page.getByRole("region", { name: "AI", exact: true });
+    await ai.getByLabel("Always needs a person (tags or key prefixes)").fill("legal, payments");
+    await ai.getByLabel("Spot check: % of auto-approvals held for a person").fill("10");
+    await ai.getByLabel("Translate related strings together").click();
+    await ai.getByRole("button", { name: "Save AI automation" }).click();
+    await expect(page.getByText("AI automation saved")).toBeVisible();
+    await page.reload();
+    await expect(ai.getByLabel("Always needs a person (tags or key prefixes)")).toHaveValue(
+      "legal, payments",
+    );
+    await expect(ai.getByLabel("Spot check: % of auto-approvals held for a person")).toHaveValue(
+      "10",
+    );
+    await expect(ai.getByLabel("Translate related strings together")).toBeChecked();
+
+    await page.goto("/settings");
+    const routing = page.getByLabel("Model for AI review (optional)");
+    await routing.fill("claude-haiku-5-5");
+    await page.getByRole("button", { name: "Save routing" }).click();
+    await expect(page.getByText("Model routing saved")).toBeVisible();
+    await page.reload();
+    await expect(routing).toHaveValue("claude-haiku-5-5");
+  });
+
+  test("translates what is missing only after the person confirms", async ({ page }) => {
+    await signUpVerifiedWithOrg(page, uniqueEmail(), "Run Co");
+    await createProject(page, "run-app", "es");
+    await addKey(page, "run.one", "Hello");
+    await addKey(page, "run.two", "Goodbye");
+    const untranslated = () =>
+      sql(
+        `select count(*)::int as n from public.translations t join public.keys k on k.id = t.key_id where k.name like 'run.%' and t.locale = 'es' and t.status = 'untranslated'`,
+      );
+    await page.goto("/assistant");
+    await page.getByLabel("Ask the assistant").fill("translate what is missing");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    const card = page.getByRole("group", { name: "Suggested translation" });
+    await expect(card).toContainText("Translate 2 untranslated strings");
+    expect(JSON.stringify(await untranslated())).toContain("2");
+    await card.getByRole("button", { name: "Translate 2" }).click();
+    await expect(card.getByRole("status")).toContainText("Translated 2. They await review.");
+    expect(JSON.stringify(await untranslated())).toContain("0");
+  });
+});

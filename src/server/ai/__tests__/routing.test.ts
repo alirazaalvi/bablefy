@@ -422,7 +422,7 @@ describe("GitHub Models as a provider", () => {
 
   it("an organization whose default is GitHub Models runs on its token and is not metered", async () => {
     const made: LlmConfig[] = [];
-    const quota = vi.fn(async () => ({ data: null, error: null }));
+    const calls: string[] = [];
     const d: AiDeps = {
       admin: {
         rpc: async (name: string) =>
@@ -431,7 +431,7 @@ describe("GitHub Models as a provider", () => {
                 data: { source: "organization", provider: "github", model: "openai/gpt-4.1" },
                 error: null,
               }
-            : (quota(), { data: null, error: null }),
+            : (calls.push(name), { data: null, error: null }),
         from: (table: string) => {
           const rows =
             table === "provider_configs"
@@ -463,6 +463,7 @@ describe("GitHub Models as a provider", () => {
     expect(await o.llm.complete({ system: "s", user: "u" })).toBe("ok");
     expect(made[0]).toEqual({ provider: "github", apiKey: "dec(c)", model: "openai/gpt-4.1" });
     expect(o.source).toBe("organization");
-    expect(quota).not.toHaveBeenCalled();
+    // No platform quota or credits; the use of their own key is only recorded, and counted against the project budget.
+    expect(calls.sort()).toEqual(["ai_project_over_budget", "record_own_ai_usage"]);
   });
 });

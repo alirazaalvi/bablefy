@@ -25,13 +25,20 @@ export const ios: FormatAdapter = {
       /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;|(\S)/g;
     let line = 1;
     let last = 0;
+    // The comment directly above an entry describes it.
+    let note: string | undefined;
     for (let m = re.exec(text); m; m = re.exec(text)) {
       line += (text.slice(last, m.index).match(/\n/g) ?? []).length;
       last = m.index;
-      if (m[1] !== undefined && m[2] !== undefined) c.add(unescape(m[1]), unescape(m[2]), line);
-      else if (m[3] !== undefined) {
+      if (m[1] !== undefined && m[2] !== undefined) {
+        c.add(unescape(m[1]), unescape(m[2]), line, note);
+        note = undefined;
+      } else if (m[3] !== undefined) {
         c.errors.push({ line, message: `Unexpected "${m[3]}"; expected "key" = "value";` });
         break;
+      } else {
+        const body = m[0].replace(/^\/\*|\*\/$|^\/\//g, "").trim();
+        note = body === "No comment provided by engineer." ? undefined : body;
       }
     }
     return c.result();

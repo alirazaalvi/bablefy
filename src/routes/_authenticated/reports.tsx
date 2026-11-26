@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/tms/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AiNotice } from "@/components/tms/AiNotice";
 import { summarizeReport } from "@/lib/ai/api";
 import { AiCalibrationPanel, AiUsagePanel } from "@/lib/reports/AiPanels";
 import { downloadText } from "@/lib/glossary/api";
@@ -111,9 +112,12 @@ function Reports() {
             </Button>
           </div>
           {insight.data ? (
-            <p className="whitespace-pre-wrap text-sm" role="status">
-              {insight.data}
-            </p>
+            <>
+              <p className="whitespace-pre-wrap text-sm" role="status" data-ai-generated="true">
+                {insight.data}
+              </p>
+              <AiNotice>AI-generated. Check the figures before you share it.</AiNotice>
+            </>
           ) : (
             <p className="text-xs text-muted-foreground">
               A plain-language read of the figures below: where progress stands, which languages

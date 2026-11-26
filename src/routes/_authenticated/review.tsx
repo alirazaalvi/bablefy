@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DataState } from "@/components/tms/DataState";
 import { PageHeader, Pill } from "@/components/tms/status";
@@ -16,18 +16,32 @@ import {
 import { reviewTranslation } from "@/lib/content/api";
 import { errorMessage } from "@/lib/errors";
 import { fetchProjects } from "@/lib/projects/api";
+import { useEnvironment } from "@/lib/projects/environment";
+import { localeName } from "@/lib/locales";
+import { queueSearch } from "@/lib/search";
 import { tenantKey, useTenant } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/review")({
+  validateSearch: queueSearch,
   head: () => ({
     meta: [
       { title: "Review queue · Bablefy" },
       { name: "description", content: "Translations waiting for review, riskiest first." },
     ],
   }),
-  component: ReviewQueue,
+  component: ReviewPage,
 });
+
+/** A link with other filters starts the page afresh. */
+function ReviewPage() {
+  const search = Route.useSearch();
+  return <ReviewQueue key={JSON.stringify(search)} />;
+}
+
+/** Reasons that moved the score, or that explain why a person is being asked. */
+const isWorthSaying = (c: { code?: string; delta: number }) =>
+  c.delta !== 0 || c.code === "needs_person" || c.code === "audit_sample";
 
 function ReviewQueue() {
   const { current, hasPermission } = useTenant();
@@ -35,17 +49,32 @@ function ReviewQueue() {
   const qc = useQueryClient();
   const canApprove = hasPermission("translations.approve");
   const canAi = hasPermission("translations.ai");
-  const [projectId, setProjectId] = useState("");
+  const initial = Route.useSearch();
+  const { env, setEnv } = useEnvironment();
+  useEffect(() => {
+    if (initial.env) setEnv(initial.env);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the link chooses the environment once
+  }, []);
+  const [projectId, setProjectId] = useState(initial.project ?? "");
+  const [locale, setLocale] = useState(initial.locale ?? "");
+  const [outdated, setOutdated] = useState(initial.outdated ?? false);
   const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState<{ id: string; reason: string } | null>(null);
   const projects = useQuery({
     queryKey: tenantKey("projects", orgId, "active"),
     queryFn: () => fetchProjects(orgId),
   });
-  const queueKey = tenantKey("review-queue", orgId, projectId, page);
+  const queueKey = tenantKey("review-queue", orgId, env, projectId, locale, outdated, page);
   const queue = useQuery({
     queryKey: queueKey,
-    queryFn: () => fetchReviewQueue(orgId, { ...(projectId ? { projectId } : {}), page }),
+    queryFn: () =>
+      fetchReviewQueue(orgId, {
+        ...(projectId ? { projectId } : {}),
+        ...(locale ? { locale } : {}),
+        ...(outdated ? { outdated: true } : {}),
+        env,
+        page,
+      }),
     placeholderData: (p) => p,
   });
   const overview = useQuery({
@@ -80,7 +109,7 @@ function ReviewQueue() {
     <div>
       <PageHeader
         title="Review queue"
-        subtitle={`${queue.data?.total ?? 0} waiting · lowest AI score first`}
+        subtitle={`${queue.data?.total ?? 0} waiting in ${env} · lowest AI score first`}
         actions={
           canAi && unscored.length > 0 ? (
             <Button
@@ -110,6 +139,31 @@ function ReviewQueue() {
             </option>
           ))}
         </select>
+        <label className="ml-3 inline-flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={outdated}
+            onChange={(e) => {
+              setOutdated(e.target.checked);
+              setPage(1);
+            }}
+          />
+          Source changed only
+        </label>
+        {locale && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-3"
+            aria-label={`Remove the ${localeName(locale)} filter`}
+            onClick={() => {
+              setLocale("");
+              setPage(1);
+            }}
+          >
+            {localeName(locale)} ✕
+          </Button>
+        )}
         {overview.data && (
           <p className="text-xs text-muted-foreground" role="status">
             Routing: {overview.data.pending.auto} clear the auto-approve line
@@ -137,7 +191,8 @@ function ReviewQueue() {
                     <span className="font-mono text-xs">{r.key}</span>{" "}
                     <span className="text-xs text-muted-foreground">
                       {r.locale} · {r.project}
-                    </span>
+                    </span>{" "}
+                    {r.outdated && <Pill>source changed</Pill>}
                   </div>
                   {(r.confidence ?? r.score) === null ? (
                     <Pill>Not scored</Pill>
@@ -156,10 +211,10 @@ function ReviewQueue() {
                 <div className="mt-2 text-xs text-muted-foreground">{r.source_text}</div>
                 <div className="mt-0.5 break-words">{r.value}</div>
                 {r.summary && <p className="mt-1 text-xs text-muted-foreground">{r.summary}</p>}
-                {r.confidence_reasons.some((c) => c.delta !== 0) && (
+                {r.confidence_reasons.some(isWorthSaying) && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {r.confidence_reasons
-                      .filter((c) => c.delta !== 0)
+                      .filter(isWorthSaying)
                       .map((c) => c.note)
                       .join(" · ")}
                   </p>

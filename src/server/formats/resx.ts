@@ -43,7 +43,13 @@ export const resx: FormatAdapter = {
       }
       const v = /<value>([\s\S]*?)<\/value>/.exec(m[2]!)?.[1] ?? "";
       const cdata = /^<!\[CDATA\[([\s\S]*)\]\]>$/.exec(v.trim());
-      c.add(decodeXml(name), cdata ? cdata[1]! : decodeXml(v), lineOf(text, m.index));
+      const comment = /<comment>([\s\S]*?)<\/comment>/.exec(m[2]!)?.[1];
+      c.add(
+        decodeXml(name),
+        cdata ? cdata[1]! : decodeXml(v),
+        lineOf(text, m.index),
+        comment === undefined ? undefined : decodeXml(comment),
+      );
     }
     if (c.entries.length === 0 && c.errors.length === 0 && !/<root[\s>]/.test(text))
       c.errors.push({ message: "Not a RESX file: no <root> element" });

@@ -211,8 +211,13 @@ const noAuth: AuthApi = {
   resend: refuse,
 };
 
-export function createDbClient(transport: Transport, auth: AuthApi = noAuth) {
-  const storage = {
+export function createDbClient(
+  transport: Transport,
+  auth: AuthApi = noAuth,
+  /** Object storage, where the caller has one; otherwise every call says it is not configured. */
+  files?: unknown,
+) {
+  const none = {
     from: (_bucket?: string) => {
       const fail = async () => ({ data: null, error: { message: NO_STORAGE } });
       return {
@@ -234,7 +239,7 @@ export function createDbClient(transport: Transport, auth: AuthApi = noAuth) {
     rpc: (name: string, args: Record<string, unknown> = {}) =>
       new Query(transport, "", { name, args }),
     auth: auth as AuthApi & Record<string, (...a: never[]) => unknown>,
-    storage,
+    storage: (files as typeof none | undefined) ?? none,
     channel,
     removeChannel: async () => "ok",
   };

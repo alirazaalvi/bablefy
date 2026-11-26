@@ -145,7 +145,14 @@ export async function deliverPending(
       const body = JSON.stringify(
         chat
           ? chatBody(hook.format as ChatFormat, d.event, d.payload)
-          : { id: d.id, event: d.event, created_at: d.created_at, data: d.payload },
+          : {
+              id: d.id,
+              event: d.event,
+              created_at: d.created_at,
+              data: d.payload,
+              // The digest is written by AI; say so in a form software can read.
+              ...(d.event === "digest.weekly" ? { ai_generated: true } : {}),
+            },
       );
       const t = Math.floor((deps.now?.() ?? Date.now()) / 1000);
       const res = await f(hook.url, {

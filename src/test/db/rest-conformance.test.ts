@@ -117,6 +117,23 @@ describe.skipIf(!hasDb)("REST API conformance, every route", () => {
       routes,
       {
         admin: admin(),
+        ai: async () => ({
+          admin: admin() as never,
+          decrypt: async (c) => c,
+          platformKey: "k",
+          translator: { translate: async (a) => a.text },
+          makeLlm: () => ({
+            complete: async () =>
+              JSON.stringify({
+                accuracy: 90,
+                fluency: 90,
+                terminology: 90,
+                tone: 90,
+                issues: [],
+                summary: "Fine.",
+              }),
+          }),
+        }),
         authenticateKey: (req) => authenticateApiKey(req, admin() as never),
         verifyUser: async (token) =>
           w.tokens[token] ? { userId: w.tokens[token]!, db: userDb(w.tokens[token]!) } : null,

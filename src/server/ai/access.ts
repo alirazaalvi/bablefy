@@ -5,6 +5,7 @@ import {
   createRoutedLlm,
   fallbackModel,
   isChatProvider,
+  judgeModel,
   modelForTier,
   NO_ROUTING,
   platformAllows,
@@ -85,7 +86,7 @@ async function loadRouting(admin: Db, orgId: string): Promise<Routing> {
   try {
     const { data } = await admin
       .from("ai_routing")
-      .select("fast_model, fallback_model, fallback_enabled")
+      .select("fast_model, fallback_model, fallback_enabled, judge_model")
       .eq("org_id", orgId)
       .maybeSingle();
     return data
@@ -93,6 +94,7 @@ async function loadRouting(admin: Db, orgId: string): Promise<Routing> {
           fast_model: data.fast_model ?? null,
           fallback_model: data.fallback_model ?? null,
           fallback_enabled: data.fallback_enabled !== false,
+          judge_model: data.judge_model ?? null,
         }
       : NO_ROUTING;
   } catch {
@@ -150,7 +152,9 @@ export async function openLlm(
   const configured = cfg.model;
   // On the platform key only allowlisted models run, whatever the organization's settings say.
   const allowed = (m: string) => source !== "platform" || platformAllows(m);
-  const tiered = modelForTier(cfg.provider, configured, tierOf(feature), routing);
+  const tiered =
+    (feature === "review" && judgeModel(cfg.provider, routing)) ||
+    modelForTier(cfg.provider, configured, tierOf(feature), routing);
   const primary: LlmConfig = { ...cfg, model: allowed(tiered) ? tiered : configured };
   const candidates: Candidate[] = [
     { model: primary.model, provider: primary.provider, make: async () => deps.makeLlm(primary) },
@@ -216,14 +220,15 @@ export async function openLlm(
             throw new AiUnavailableError(q.error.message);
           throw new QuotaExceededError(q.error.message);
         }
-        if (projectId) {
-          const over = await deps.admin.rpc("ai_project_over_budget", {
-            _project: projectId,
-            _needed: credits(inChars + 2000),
-          });
-          if (over.data === true)
-            throw new BudgetExceededError("This project's monthly AI budget is used up.");
-        }
+      }
+      // A project's budget is the team's own limit, so it holds whichever key pays.
+      if (projectId) {
+        const over = await deps.admin.rpc("ai_project_over_budget", {
+          _project: projectId,
+          _needed: credits(inChars + 2000),
+        });
+        if (over.data === true)
+          throw new BudgetExceededError("This project's monthly AI budget is used up.");
       }
       let out: string;
       try {
@@ -234,6 +239,13 @@ export async function openLlm(
       }
       if (source === "platform")
         await deps.admin.rpc("record_ai_usage", {
+          _org: orgId,
+          _project: projectId,
+          _chars: inChars + out.length,
+          _feature: feature,
+        });
+      else
+        await deps.admin.rpc("record_own_ai_usage", {
           _org: orgId,
           _project: projectId,
           _chars: inChars + out.length,

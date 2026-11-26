@@ -1,3 +1,4 @@
+import { workflowSearch } from "@/lib/search";
 import { AiWorkflowBuilder } from "@/lib/workflows/AiBuilder";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -27,6 +28,7 @@ import { createTriggerFn } from "@/lib/workflows/workflows.functions";
 import * as api from "@/lib/workflows/api";
 
 export const Route = createFileRoute("/_authenticated/workflows")({
+  validateSearch: workflowSearch,
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -45,8 +47,14 @@ export const Route = createFileRoute("/_authenticated/workflows")({
       },
     ],
   }),
-  component: Workflows,
+  component: WorkflowsRoute,
 });
+
+/** A link to another project or run starts the page afresh. */
+function WorkflowsRoute() {
+  const search = Route.useSearch();
+  return <Workflows key={JSON.stringify(search)} />;
+}
 
 const ICON: Record<api.StepKind, { icon: typeof Bot; tone: string }> = {
   extract: { icon: GitBranch, tone: "text-primary bg-primary/15 border-primary/40" },
@@ -70,9 +78,10 @@ function Workflows() {
   const orgId = current!.id;
   const canEdit = hasPermission("projects.configure");
   const canRun = hasPermission("translations.ai");
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const initial = Route.useSearch();
+  const [projectId, setProjectId] = useState<string | null>(initial.project ?? null);
   const [editing, setEditing] = useState<api.WorkflowStep | null>(null);
-  const [detail, setDetail] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(initial.run ?? null);
 
   const projects = useQuery({
     queryKey: tenantKey("projects", orgId, "active"),
@@ -398,7 +407,8 @@ function StepDialog({
           <DialogTitle>{step ? api.STEP_META[step.kind].title : ""}</DialogTitle>
           <DialogDescription>
             Quality threshold routes results to review (at or above) or to low-confidence drafts
-            (below). Nothing is ever approved automatically.
+            (below). The score comes from the automatic checks (placeholders, length, glossary), not
+            from AI review. This step never approves anything.
           </DialogDescription>
         </DialogHeader>
         <form

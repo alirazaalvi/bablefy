@@ -176,7 +176,7 @@ export function OrganizationSection() {
         </div>
         <Row
           title="Data region"
-          hint="Recorded when the organization was created and cannot be changed."
+          hint="A preference recorded at creation. Data is currently stored in the United States."
         >
           <Pill>{org.data?.region}</Pill>
         </Row>
@@ -757,8 +757,10 @@ const PROVIDER_HELP: Record<ProviderId, string> = {
   openai: "Use an API key from the OpenAI platform.",
   github:
     "Create a fine-grained personal access token on GitHub (Settings → Developer settings) with the Models permission set to read. Requests count against that GitHub account's GitHub Models limits. GitHub does not let other applications use a Copilot sign-in, so this uses GitHub Models instead. Model names look like openai/gpt-4.1-mini.",
-  deepl: "Translation only; AI review and the assistant need a chat model provider.",
-  google: "Translation only; AI review and the assistant need a chat model provider.",
+  deepl:
+    "Translation only: your glossary, key context and style guide are not sent to DeepL. AI review and the assistant need a chat model provider.",
+  google:
+    "Translation only: your glossary, key context and style guide are not sent to Google Translate. AI review and the assistant need a chat model provider.",
 };
 
 export function ApiKeysSection() {
@@ -2023,7 +2025,7 @@ export function ModelRoutingSection() {
               />
               <p className="text-xs text-muted-foreground">
                 Source checks, string notes, glossary suggestions and summaries. Translation, review
-                and the assistant always use your configured model.
+                and the assistant do not use it.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -2037,6 +2039,19 @@ export function ModelRoutingSection() {
               />
               <p className="text-xs text-muted-foreground">
                 Tried when the main model is down, overloaded or declines a request.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="judge-model">Model for AI review (optional)</Label>
+              <Input
+                id="judge-model"
+                placeholder="your configured model"
+                value={value.judge_model ?? ""}
+                onChange={(e) => setForm({ ...value, judge_model: e.target.value || null })}
+              />
+              <p className="text-xs text-muted-foreground">
+                A different model from the one that translates is less likely to approve its own
+                mistakes.
               </p>
             </div>
           </div>

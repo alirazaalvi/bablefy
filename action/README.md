@@ -53,11 +53,15 @@ jobs:
 
 | Input               | Default     | Notes                                                                    |
 | ------------------- | ----------- | ------------------------------------------------------------------------ |
-| `command`           | `pull`      | `pull`, `push` or `pretranslate`.                                        |
+| `command`           | `pull`      | `pull`, `push`, `pretranslate`, `translate` or `review`.                 |
 | `api-key`           | required    | Use a secret. `read` pulls; `write` pushes. Prefer a key with an expiry. |
 | `args`              | empty       | Extra flags, e.g. `--locale es,de --all`.                                |
 | `working-directory` | `.`         | Where `bablefy.json` lives.                                              |
 | `api-url`           | the default | For another deployment (required if `bablefy.json` names one).           |
 | `cli-version`       | bundled CLI | Set to install `bablefy@<version>` from npm instead.                     |
 
-Pushed strings arrive as drafts; nothing is approved automatically.
+To translate new strings with AI as soon as they are pushed, add a second step with `command: translate`. For a
+quality gate, use `command: review` with `args: --fail-under 70`. Both need a `write` key and use AI credits or your
+provider key.
+
+Pushed strings arrive as drafts and AI translations await review; nothing is approved automatically.

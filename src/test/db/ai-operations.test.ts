@@ -215,6 +215,32 @@ describe.skipIf(!hasDb)("AI operations storage", () => {
       await (await db.as(await db.user())).q("select 1 from public.ai_generations"),
     ).toHaveLength(0);
   });
+  it("applies a project's budget to the organization's own key too, without touching its quota", async () => {
+    const s = await setup();
+    await s.o.q(
+      "insert into public.project_ai_settings(project_id, org_id, monthly_credit_budget) values ($1,$2,5)",
+      [s.project, s.org],
+    );
+    const over = async () =>
+      (
+        await s.svc.q<{ r: boolean }>("select public.ai_project_over_budget($1, 1) as r", [
+          s.project,
+        ])
+      )[0]!.r;
+    expect(await over()).toBe(false);
+    await s.svc.q("select public.record_own_ai_usage($1,$2,5000,'review')", [s.org, s.project]);
+    expect(await over()).toBe(true);
+    const [{ used }] = await db.admin.q<{ used: string }>(
+      "select public.credits_used($1) as used",
+      [s.org],
+    );
+    expect(Number(used)).toBe(0);
+    const [{ t }] = await s.o.q<{ t: { units: number; calls: number } }>(
+      "select public.ai_own_usage_total($1) as t",
+      [s.org],
+    );
+    expect(t).toEqual({ units: 5, calls: 1 });
+  });
 });
 
 describe.skipIf(!hasDb)("retention", () => {

@@ -2,6 +2,7 @@
 // week's localization progress once and post it. Bounded per run; each organization is sent at most once every six days.
 import { openLlm, type AiDeps } from "@/server/ai/access";
 import { DATA_RULE, untrusted } from "@/server/ai/llm";
+import { recordGenerated } from "@/server/ai/provenance";
 
 interface Work {
   org_id: string;
@@ -48,6 +49,7 @@ async function sendAll(
         })
       ).trim();
       if (!summary) continue;
+      await recordGenerated(deps.admin, "digest", summary);
       const sent = await deps.admin.rpc("ai_digest_send", { _org: w.org_id, _summary: summary });
       if (sent.error) throw new Error(sent.error.message);
       out.sent++;

@@ -69,6 +69,9 @@ export function TenantForm({ onDone }: { onDone?: () => void }) {
             <option key={r}>{r}</option>
           ))}
         </select>
+        <p className="text-xs text-muted-foreground">
+          Recorded as your preference. Data is currently stored in the United States.
+        </p>
       </div>
       <DialogFooter>
         <Button type="submit" disabled={busy}>

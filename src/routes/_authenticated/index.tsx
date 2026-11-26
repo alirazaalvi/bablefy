@@ -1,4 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AttentionPanel } from "@/lib/dashboard/AttentionPanel";
+import { fetchAttentionCounts } from "@/lib/dashboard/attention";
+import { NumberLink, type Place } from "@/lib/dashboard/NumberLink";
+import { localeName } from "@/lib/locales";
 import { useState } from "react";
 import { GettingStarted } from "@/lib/dashboard/GettingStarted";
 import { setupProgress, setupSteps } from "@/lib/dashboard/setup";
@@ -12,6 +16,7 @@ import { relativeTime } from "@/lib/team/format";
 import { fetchProjects } from "@/lib/projects/api";
 import { useEnvironment } from "@/lib/projects/environment";
 import {
+  activityLink,
   compact,
   completionTone,
   describeActivity,
@@ -92,40 +97,64 @@ function Dashboard() {
     queryFn: () => fetchThroughput(orgId, scope, env),
   });
   const activity = useQuery({
-    queryKey: tenantKey("dash-activity", orgId),
-    queryFn: () => fetchActivity(orgId),
+    queryKey: tenantKey("dash-activity", orgId, scope, env),
+    queryFn: () => fetchActivity(orgId, { projectId: scope, env }),
+  });
+  // The same counts the attention panel reads, used here to say which project a number is in.
+  const counts = useQuery({
+    queryKey: tenantKey("dash-attention", orgId, scope, env),
+    queryFn: () => fetchAttentionCounts(orgId, scope, env),
   });
   const k = kpis.data;
-  const cards = [
-    {
-      label: "Total keys",
-      value: (k?.totalKeys ?? 0).toLocaleString(),
-      note: `${env} environment`,
-      to: null as null | "review" | "untranslated",
-      tone: "",
-    },
-    {
-      label: "Words to translate",
-      value: compact(k?.totalWords ?? 0),
-      note: "source words",
-      to: null,
-      tone: "",
-    },
-    {
-      label: "Completion",
-      value: `${k?.completionPct ?? 0}%`,
-      note: "approved translations",
-      to: "untranslated" as const,
-      tone: completionTone(k?.completionPct ?? 0),
-    },
-    {
-      label: "Pending reviews",
-      value: (k?.pendingReviews ?? 0).toLocaleString(),
-      note: "waiting for approval",
-      to: "review" as const,
-      tone: "text-warning",
-    },
-  ];
+  const inProject = scope ? { project: scope } : {};
+  /** Where a number lives, per project: the strings screen shows one project at a time. */
+  const places = (
+    pick: (c: NonNullable<typeof counts.data>[number]) => number,
+    search: Record<string, string>,
+  ): Place[] => {
+    const by = new Map<string, Place>();
+    for (const c of counts.data ?? []) {
+      const n = pick(c);
+      if (n <= 0) continue;
+      const p = by.get(c.projectId) ?? {
+        id: c.projectId,
+        label: c.project,
+        count: 0,
+        search: { project: c.projectId, ...search },
+      };
+      by.set(c.projectId, { ...p, count: p.count! + n });
+    }
+    return [...by.values()];
+  };
+  const only = scope ?? (projects.data?.length === 1 ? projects.data[0]!.id : null);
+  /** One destination when a single project is shown, otherwise a list of projects to choose from. */
+  const stringsPlaces = (
+    pick: Parameters<typeof places>[0],
+    search: Record<string, string>,
+  ): Place[] =>
+    only
+      ? [{ id: only, label: "Strings", search: { project: only, ...search } }]
+      : places(pick, search);
+  const everyProject = (): Place[] =>
+    only
+      ? [{ id: only, label: "Strings", search: { project: only } }]
+      : (projects.data ?? []).map((p) => ({
+          id: p.id,
+          label: p.name,
+          search: { project: p.id },
+        }));
+  const cardBody = (label: string, value: string, note: string, tone = "") => (
+    <>
+      <div className="text-xs uppercase text-muted-foreground">{label}</div>
+      <div className={cn("mt-1 font-mono text-2xl font-medium", tone)}>{value}</div>
+      <div className="text-xs text-muted-foreground">{note}</div>
+    </>
+  );
+  const cardClass = "panel block w-full p-5 text-left hover:bg-accent/40";
+  const totalKeys = (k?.totalKeys ?? 0).toLocaleString();
+  const words = compact(k?.untranslatedWords ?? 0);
+  const pct = `${k?.completionPct ?? 0}%`;
+  const pending = (k?.pendingReviews ?? 0).toLocaleString();
   const bars = throughputBars(throughput.data ?? []);
   const empty = !projects.isLoading && (projects.data?.length ?? 0) === 0;
   const steps = setupSteps({
@@ -199,33 +228,52 @@ function Dashboard() {
                 }}
               />
             )}
+            <AttentionPanel
+              key={`${orgId}:${env}:${scope ?? ""}`}
+              env={env}
+              projectId={scope}
+              projects={projects.data ?? []}
+            />
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-              {cards.map((c) => {
-                const body = (
-                  <>
-                    <div className="text-xs uppercase text-muted-foreground">{c.label}</div>
-                    <div className={cn("mt-1 font-mono text-2xl font-medium", c.tone)}>
-                      {c.value}
-                    </div>
-                    <div className="text-xs text-muted-foreground">{c.note}</div>
-                  </>
-                );
-                return c.to ? (
-                  <Link
-                    key={c.label}
-                    to="/strings"
-                    search={{ status: c.to }}
-                    className="panel p-5 hover:bg-accent/40"
-                    aria-label={`${c.label}: ${c.value}. Open ${c.to} strings`}
-                  >
-                    {body}
-                  </Link>
-                ) : (
-                  <div key={c.label} className="panel p-5">
-                    {body}
-                  </div>
-                );
-              })}
+              <NumberLink
+                places={everyProject()}
+                className={cardClass}
+                label={`Total keys: ${totalKeys}. Open strings`}
+              >
+                {cardBody("Total keys", totalKeys, `${env} environment`)}
+              </NumberLink>
+              <NumberLink
+                places={stringsPlaces((c) => c.missing, { status: "untranslated" })}
+                className={cardClass}
+                label={`Words to translate: ${words}. Open untranslated strings`}
+              >
+                {cardBody("Words to translate", words, "missing or rejected, all languages")}
+              </NumberLink>
+              <NumberLink
+                places={everyProject()}
+                className={cardClass}
+                label={`Completion: ${pct}. Open strings by status`}
+              >
+                {cardBody(
+                  "Completion",
+                  pct,
+                  "approved translations",
+                  completionTone(k?.completionPct ?? 0),
+                )}
+              </NumberLink>
+              <Link
+                to="/review"
+                search={inProject}
+                className={cardClass}
+                aria-label={`Pending reviews: ${pending}. Open the review queue`}
+              >
+                {cardBody(
+                  "Pending reviews",
+                  pending,
+                  "waiting for approval",
+                  k?.pendingReviews ? "text-warning" : "",
+                )}
+              </Link>
             </div>
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
               <div className="col-span-1 xl:col-span-2 py-4">
@@ -234,20 +282,44 @@ function Dashboard() {
                   <p className="text-xs text-muted-foreground">No target languages yet.</p>
                 ) : (
                   <div className="grid grid-cols-3 gap-4 2xl:grid-cols-6">
-                    {locales.map((l) => (
-                      <div key={l.locale} className="flex flex-col items-center gap-1 py-4">
-                        <div className="relative">
-                          <Gauge pct={l.pct} className={completionTone(l.pct)} />
-                          <span className="absolute inset-0 grid place-items-center font-mono text-xs">
-                            {l.pct}%
+                    {locales.map((l) => {
+                      const left = l.total - l.approved;
+                      return (
+                        <NumberLink
+                          key={l.locale}
+                          places={
+                            left === 0
+                              ? everyProject().map((p) => ({
+                                  ...p,
+                                  search: { ...p.search, locale: l.locale },
+                                }))
+                              : stringsPlaces(
+                                  (c) =>
+                                    c.locale === l.locale
+                                      ? c.missing + c.rejected + c.review + c.outdated
+                                      : 0,
+                                  { locale: l.locale },
+                                )
+                          }
+                          label={`${localeName(l.locale)}: ${l.pct}% approved, ${left} left. Open strings`}
+                          className="flex w-full flex-col items-center gap-1 rounded py-4 hover:bg-accent/40"
+                        >
+                          <span className="relative block">
+                            <Gauge pct={l.pct} className={completionTone(l.pct)} />
+                            <span className="absolute inset-0 grid place-items-center font-mono text-xs">
+                              {l.pct}%
+                            </span>
                           </span>
-                        </div>
-                        <div className="text-xs font-medium">{l.locale.toUpperCase()}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {l.approved.toLocaleString()} / {l.total.toLocaleString()}
-                        </div>
-                      </div>
-                    ))}
+                          <span className="text-xs font-medium">{l.locale.toUpperCase()}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {left ? `${left.toLocaleString()} left` : "All approved"}
+                          </span>
+                          <span className="sr-only">
+                            {l.approved.toLocaleString()} / {l.total.toLocaleString()}
+                          </span>
+                        </NumberLink>
+                      );
+                    })}
                   </div>
                 )}
                 <div className="mt-4 text-xs font-medium">Weekly throughput (words)</div>
@@ -268,6 +340,29 @@ function Dashboard() {
                     </div>
                   ))}
                 </div>
+                <table className="sr-only">
+                  <caption>Weekly throughput in words</caption>
+                  <thead>
+                    <tr>
+                      <th>Week</th>
+                      <th>AI translated</th>
+                      <th>Human approved</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(throughput.data ?? []).map((w) => (
+                      <tr key={w.weekStart}>
+                        <td>{w.weekStart}</td>
+                        <td>{w.aiWords.toLocaleString()} words</td>
+                        <td>{w.humanWords.toLocaleString()} words</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This week: {(throughput.data?.at(-1)?.aiWords ?? 0).toLocaleString()} AI,{" "}
+                  {(throughput.data?.at(-1)?.humanWords ?? 0).toLocaleString()} approved by people.
+                </p>
                 <div className="mt-2 flex gap-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <span className="size-2 rounded-sm bg-ai/70" />
@@ -290,6 +385,8 @@ function Dashboard() {
                   <ul className="space-y-5 text-xs">
                     {(activity.data ?? []).map((a, i) => {
                       const d = describeActivity(a);
+                      const to = activityLink(a);
+                      const line = `${a.actorName ? `${a.actorName}: ` : ""}${d.text}`;
                       const Icon =
                         a.action === "ai_translated"
                           ? Sparkles
@@ -304,11 +401,26 @@ function Dashboard() {
                           />
                           <div className="flex-1">
                             <div>
-                              {a.actorName ? `${a.actorName}: ` : ""}
-                              {d.text}
+                              {to ? (
+                                <Link
+                                  to={to.to as "/strings"}
+                                  search={(to.search ?? {}) as never}
+                                  className="underline-offset-2 hover:underline"
+                                >
+                                  {line}
+                                </Link>
+                              ) : (
+                                line
+                              )}
                             </div>
                             <div className="mt-0.5 flex items-center gap-2">
-                              <StatusBadge status={d.status} />
+                              {d.outcome ? (
+                                <span className="font-medium text-danger">
+                                  {d.outcome === "failed" ? "Failed" : "Canceled"}
+                                </span>
+                              ) : (
+                                <StatusBadge status={d.status} />
+                              )}
                               <span className="text-xs text-muted-foreground">
                                 {relativeTime(a.at)}
                               </span>
@@ -318,6 +430,12 @@ function Dashboard() {
                       );
                     })}
                   </ul>
+                  <Link
+                    to="/activity"
+                    className="mt-4 inline-block text-xs text-primary underline-offset-2 hover:underline"
+                  >
+                    View all activity
+                  </Link>
                 </DataState>
               </div>
             </div>

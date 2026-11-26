@@ -91,7 +91,7 @@ beforeEach(() => {
   }));
   supabaseMock.onTable("translation_memory", (c) => {
     const src = String(c.filters.find(([, col]) => col === "source_text")?.[2]);
-    return tm[src] ? { target_text: tm[src] } : null;
+    return tm[src] ? [{ target_text: tm[src], context: "" }] : [];
   });
   supabaseMock.onRpc("qa_findings", (a) => findings[String(a["_translation"])] ?? []);
   supabaseMock.onRpc("system_set_translation", () => null);

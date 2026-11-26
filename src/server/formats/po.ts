@@ -22,10 +22,23 @@ export const po: FormatAdapter = {
   parse(text) {
     const c = new EntryCollector();
     let field: "msgctxt" | "msgid" | "msgstr" | null = null;
-    let cur: { msgid?: string; msgstr?: string; line: number } | null = null;
+    let cur: {
+      msgid?: string;
+      msgstr?: string;
+      msgctxt?: string;
+      notes: string[];
+      line: number;
+    } | null = null;
+    // Comments precede the entry they describe.
+    let notes: string[] = [];
     const flush = () => {
       if (cur && cur.msgid !== undefined && cur.msgid !== "")
-        c.add(cur.msgid, cur.msgstr ?? "", cur.line);
+        c.add(
+          cur.msgid,
+          cur.msgstr ?? "",
+          cur.line,
+          [...cur.notes, cur.msgctxt ? `(context: ${cur.msgctxt})` : ""].join(" "),
+        );
       cur = null;
       field = null;
     };
@@ -34,14 +47,20 @@ export const po: FormatAdapter = {
       const n = i + 1;
       if (line === "" || line.startsWith("#")) {
         if (line === "") flush();
+        // "#." comes from the source code and "# " from a translator; "#:", "#," and "#|" are bookkeeping.
+        const note = /^#(?:\.|\s)\s*(.+)$/.exec(line)?.[1];
+        if (note) notes.push(note);
         return;
       }
       let m = /^(msgctxt|msgid|msgstr)\s+"(.*)"$/.exec(line);
       if (m) {
         const f = m[1] as "msgctxt" | "msgid" | "msgstr";
         if (f === "msgid" && cur?.msgid !== undefined) flush();
-        cur ??= { line: n };
-        if (f !== "msgctxt") cur[f] = unq(m[2]!);
+        if (!cur) {
+          cur = { line: n, notes };
+          notes = [];
+        }
+        cur[f] = unq(m[2]!);
         field = f;
         return;
       }
@@ -50,11 +69,10 @@ export const po: FormatAdapter = {
         return;
       }
       m = /^"(.*)"$/.exec(line);
-      if (m && cur && field && field !== "msgctxt") {
+      if (m && cur && field) {
         cur[field] = (cur[field] ?? "") + unq(m[1]!);
         return;
       }
-      if (m && field === "msgctxt") return;
       c.errors.push({ line: n, message: `Unrecognized line: ${line.slice(0, 40)}` });
     });
     flush();

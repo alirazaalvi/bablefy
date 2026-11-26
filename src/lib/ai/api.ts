@@ -98,7 +98,25 @@ export type AssistantAction =
       notes: string;
       doNotTranslate: boolean;
       translations: Record<string, string>;
-    };
+    }
+  | {
+      type: "translate";
+      items: { keyId: string; locale: string }[];
+      count: number;
+      total: number;
+      locales: string[];
+      environment: string;
+      credits: number;
+    }
+  | {
+      type: "review";
+      translationIds: string[];
+      count: number;
+      total: number;
+      locales: string[];
+      environment: string;
+    }
+  | { type: "workflow"; workflowId: string; name: string };
 export interface AssistantReply {
   answer: string;
   matches: AssistantMatch[];
@@ -110,12 +128,14 @@ export const askAssistant = (
   projectId: string,
   question: string,
   history: { question: string; answer: string }[] = [],
+  environment?: string,
 ) =>
   aiRun<AssistantReply>({
     action: "ask",
     projectId,
     question,
     ...(history.length ? { history } : {}),
+    ...(environment ? { environment } : {}),
   });
 
 export const backTranslate = (translationId: string) =>
@@ -170,6 +190,8 @@ export const summarizeReport = (orgId: string, data: unknown) =>
 
 export interface CleanupGroup {
   sourceText: string;
+  /** What the text meant in these segments, when recorded. */
+  context?: string;
   sourceLocale: string;
   targetLocale: string;
   variants: { id: string; targetText: string }[];
@@ -220,11 +242,19 @@ export interface QueueRow {
   auto_approved: boolean;
   confidence: number | null;
   confidence_reasons: { code: string; delta: number; note: string }[];
+  /** The source text changed after this was translated. */
+  outdated?: boolean;
 }
-export async function fetchReviewQueue(orgId: string, p: { projectId?: string; page: number }) {
+export async function fetchReviewQueue(
+  orgId: string,
+  p: { projectId?: string; page: number; env?: string; locale?: string; outdated?: boolean },
+) {
   const { data, error } = await supabase.rpc("ai_review_queue", {
     _org: orgId,
     ...(p.projectId ? { _project: p.projectId } : {}),
+    ...(p.env ? { _env: p.env } : {}),
+    ...(p.locale ? { _locale: p.locale } : {}),
+    ...(p.outdated ? { _outdated: true } : {}),
     _limit: 25,
     _offset: (p.page - 1) * 25,
   });
@@ -242,6 +272,14 @@ export interface AiSettings {
   auto_approve_min: number | null;
   alert_below: number;
   monthly_credit_budget: number | null;
+  /** Send strings of the same namespace to the model together. */
+  group_translate: boolean;
+  /** Tags or key prefixes that are never approved automatically. */
+  human_only: string[];
+  /** Share of would-be auto-approvals held back for a person to check. */
+  audit_sample_percent: number;
+  /** Thresholds that replace auto_approve_min for a language; 101 means never. */
+  auto_approve_by_locale: Record<string, number>;
 }
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   auto_translate: false,
@@ -251,12 +289,16 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
   auto_approve_min: null,
   alert_below: 70,
   monthly_credit_budget: null,
+  group_translate: false,
+  human_only: [],
+  audit_sample_percent: 0,
+  auto_approve_by_locale: {},
 };
 export async function fetchAiSettings(projectId: string): Promise<AiSettings> {
   const { data, error } = await supabase
     .from("project_ai_settings")
     .select(
-      "auto_translate, auto_review, auto_learn, ask_first, auto_approve_min, alert_below, monthly_credit_budget",
+      "auto_translate, auto_review, auto_learn, ask_first, auto_approve_min, alert_below, monthly_credit_budget, group_translate, human_only, audit_sample_percent, auto_approve_by_locale",
     )
     .eq("project_id", projectId)
     .maybeSingle();
@@ -271,6 +313,12 @@ export async function saveAiSettings(orgId: string, projectId: string, s: AiSett
     (!Number.isInteger(s.monthly_credit_budget) || s.monthly_credit_budget < 0)
   )
     throw new Error("The monthly budget must be a whole number of credits, or empty for no limit.");
+  if (
+    !Number.isInteger(s.audit_sample_percent) ||
+    s.audit_sample_percent < 0 ||
+    s.audit_sample_percent > 100
+  )
+    throw new Error("The spot-check share must be a whole number from 0 to 100.");
   const { error } = await supabase
     .from("project_ai_settings")
     .upsert(
@@ -278,6 +326,24 @@ export async function saveAiSettings(orgId: string, projectId: string, s: AiSett
       { onConflict: "project_id" },
     );
   if (error) throw new Error(errorMessage(error));
+}
+
+export interface ThresholdSuggestion {
+  locale: string;
+  decided: number;
+  accepted: number;
+  suggested: number | null;
+}
+export async function fetchThresholdSuggestions(
+  orgId: string,
+  projectId: string,
+): Promise<ThresholdSuggestion[]> {
+  const { data, error } = await supabase.rpc(
+    "ai_threshold_suggestions" as never,
+    { _org: orgId, _project: projectId } as never,
+  );
+  if (error) throw new Error(errorMessage(error));
+  return (data as unknown as ThresholdSuggestion[]) ?? [];
 }
 
 export interface StyleGuide {
@@ -328,6 +394,8 @@ export async function saveStyleGuide(
 
 // Usage, calibration, audit trail, routing -----------------------------------------------------------------------
 export interface UsageBreakdown {
+  /** Spent on the organization's own provider key, in thousands of characters. Not part of the quota. */
+  own_key?: { units: number; calls: number } | undefined;
   period_start: string;
   used: number;
   quota: number | null;
@@ -335,9 +403,15 @@ export interface UsageBreakdown {
   by_project: { project: string; credits: number; budget: number | null }[];
 }
 export async function fetchUsageBreakdown(orgId: string): Promise<UsageBreakdown> {
-  const { data, error } = await supabase.rpc("ai_usage_breakdown", { _org: orgId });
+  const [{ data, error }, own] = await Promise.all([
+    supabase.rpc("ai_usage_breakdown", { _org: orgId }),
+    supabase.rpc("ai_own_usage_total" as never, { _org: orgId } as never),
+  ]);
   if (error) throw new Error(errorMessage(error));
-  return data as unknown as UsageBreakdown;
+  return {
+    ...(data as unknown as UsageBreakdown),
+    own_key: (own.data as unknown as UsageBreakdown["own_key"]) ?? undefined,
+  };
 }
 export interface CalibrationRow {
   bucket: string;
@@ -503,6 +577,7 @@ export interface ModelRouting {
   fast_model: string | null;
   fallback_model: string | null;
   fallback_enabled: boolean;
+  judge_model?: string | null;
 }
 export const DEFAULT_ROUTING: ModelRouting = {
   fast_model: null,
@@ -512,7 +587,7 @@ export const DEFAULT_ROUTING: ModelRouting = {
 export async function fetchModelRouting(orgId: string): Promise<ModelRouting> {
   const { data, error } = await supabase
     .from("ai_routing")
-    .select("fast_model, fallback_model, fallback_enabled")
+    .select("fast_model, fallback_model, fallback_enabled, judge_model")
     .eq("org_id", orgId)
     .maybeSingle();
   if (error) throw new Error(errorMessage(error));
@@ -520,7 +595,7 @@ export async function fetchModelRouting(orgId: string): Promise<ModelRouting> {
 }
 const MODEL_ID = /^[A-Za-z0-9._:/-]{1,80}$/;
 export async function saveModelRouting(orgId: string, r: ModelRouting) {
-  for (const m of [r.fast_model, r.fallback_model])
+  for (const m of [r.fast_model, r.fallback_model, r.judge_model])
     if (m && !MODEL_ID.test(m))
       throw new Error(
         "A model id uses letters, digits and . _ : / - only, for example claude-haiku-5-5.",
@@ -531,6 +606,7 @@ export async function saveModelRouting(orgId: string, r: ModelRouting) {
       fast_model: r.fast_model?.trim() || null,
       fallback_model: r.fallback_model?.trim() || null,
       fallback_enabled: r.fallback_enabled,
+      judge_model: r.judge_model?.trim() || null,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "org_id" },

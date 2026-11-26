@@ -3,11 +3,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AiNotice } from "@/components/tms/AiNotice";
 import { PageHeader } from "@/components/tms/status";
 import { Button } from "@/components/ui/button";
 import {
   askAssistant,
   checkConsistency,
+  reviewWithAi,
   translateDocument,
   type AssistantAction,
   type AssistantReply,
@@ -15,7 +17,9 @@ import {
 import { downloadText, readFileText, saveTerm } from "@/lib/glossary/api";
 import { createTask } from "@/lib/tasks/api";
 import { useEnvironment } from "@/lib/projects/environment";
+import { aiTranslate, summarizeAi } from "@/lib/content/ai-translate-port";
 import { saveTranslation } from "@/lib/content/api";
+import { startRun } from "@/lib/workflows/api";
 import { errorMessage } from "@/lib/errors";
 import { fetchLocales, fetchProjects } from "@/lib/projects/api";
 import { tenantKey, useTenant } from "@/lib/tenant";
@@ -51,12 +55,14 @@ function Assistant() {
     queryFn: () => fetchProjects(orgId),
   });
   const pid = projectId || projects.data?.[0]?.id || "";
+  const { env } = useEnvironment();
   const ask = useMutation({
     mutationFn: (q: string) =>
       askAssistant(
         pid,
         q,
         log.slice(-6).map((x) => ({ question: x.question, answer: x.reply.answer })),
+        env,
       ),
     onSuccess: (reply, q) => {
       setLog((l) => {
@@ -93,10 +99,23 @@ function Assistant() {
       else toast.success(msg);
     },
   });
-  const { env } = useEnvironment();
   const act = useMutation({
     mutationFn: async (v: { index: number; n: number; a: AssistantAction }) => {
-      if (v.a.type === "task")
+      let msg = "";
+      if (v.a.type === "translate") {
+        const r = summarizeAi(
+          await aiTranslate({ projectId: pid, env: v.a.environment, items: v.a.items }),
+        );
+        if (!r.translated && r.failed.length) throw new Error(r.failed[0]!.error);
+        msg = `Translated ${r.translated}${r.failed.length ? `, ${r.failed.length} failed` : ""}. They await review.`;
+      } else if (v.a.type === "review") {
+        const done = await reviewWithAi(v.a.translationIds);
+        const approved = done.filter((d) => d.autoApproved).length;
+        msg = `Reviewed ${done.length}${approved ? `, ${approved} approved by your project's rule` : ""}.`;
+      } else if (v.a.type === "workflow") {
+        await startRun(v.a.workflowId);
+        msg = "Workflow started";
+      } else if (v.a.type === "task") {
         await createTask({
           projectId: pid,
           env,
@@ -107,7 +126,8 @@ function Assistant() {
           due: null,
           assignees: [],
         });
-      else
+        msg = "Task created";
+      } else {
         await saveTerm(orgId, {
           projectId: pid,
           term: v.a.term,
@@ -116,10 +136,11 @@ function Assistant() {
           notes: v.a.notes,
           translations: v.a.translations,
         });
-      return v;
+        msg = "Glossary term added";
+      }
+      return { ...v, msg };
     },
-    onSuccess: (v) => {
-      const msg = v.a.type === "task" ? "Task created" : "Glossary term added";
+    onSuccess: ({ msg, ...v }) => {
       setLog((l) =>
         l.map((x, i) => (i === v.index ? { ...x, done: { ...(x.done ?? {}), [v.n]: msg } } : x)),
       );
@@ -140,9 +161,12 @@ function Assistant() {
     <div>
       <PageHeader
         title="Assistant"
-        subtitle="Ask about a project or propose a bulk edit. Nothing changes until you apply it."
+        subtitle="Ask about a project, propose a bulk edit or have it start work. Nothing happens until you confirm."
       />
       <div className="max-w-3xl space-y-5 p-5 lg:p-8">
+        <AiNotice>
+          You are chatting with an AI system. Its answers are generated and can be wrong.
+        </AiNotice>
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Project"
@@ -166,7 +190,7 @@ function Assistant() {
         >
           <input
             aria-label="Ask the assistant"
-            placeholder="e.g. Show drafts in German · Make the error messages less formal in French"
+            placeholder="e.g. Translate what is missing in German · Make the error messages less formal in French"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
@@ -185,7 +209,8 @@ function Assistant() {
               aria-label={`Answer to ${ex.question}`}
             >
               <p className="text-xs text-muted-foreground">“{ex.question}”</p>
-              <p>{ex.reply.answer}</p>
+              <p data-ai-generated="true">{ex.reply.answer}</p>
+              <p className="text-[11px] text-muted-foreground">AI-generated</p>
               {ex.reply.proposals.length > 0 ? (
                 <>
                   <ul className="space-y-2">
@@ -253,57 +278,40 @@ function Assistant() {
                   </ul>
                 )
               )}
-              {ex.reply.actions.map((a, n) => (
-                <div
-                  key={n}
-                  className="rounded border border-border p-2.5"
-                  role="group"
-                  aria-label={a.type === "task" ? "Suggested task" : "Suggested glossary term"}
-                >
-                  {a.type === "task" ? (
+              {ex.reply.actions.map((a, n) => {
+                const card = actionCard(a);
+                return (
+                  <div
+                    key={n}
+                    className="rounded border border-border p-2.5"
+                    role="group"
+                    aria-label={card.label}
+                  >
                     <p>
-                      <span className="font-medium">{a.title}</span>{" "}
-                      <span className="text-xs text-muted-foreground">
-                        {a.kind} · {a.locale}
-                      </span>
-                      {a.description && (
-                        <span className="block text-xs text-muted-foreground">{a.description}</span>
+                      <span className="font-medium">{card.title}</span>{" "}
+                      <span className="text-xs text-muted-foreground">{card.meta}</span>
+                      {card.note && (
+                        <span className="block text-xs text-muted-foreground">{card.note}</span>
                       )}
                     </p>
-                  ) : (
-                    <p>
-                      <span className="font-medium">{a.term}</span>{" "}
-                      <span className="text-xs text-muted-foreground">
-                        {a.doNotTranslate
-                          ? "do not translate"
-                          : Object.entries(a.translations)
-                              .map(([l, v]) => `${l}: ${v}`)
-                              .join(" · ")}
-                      </span>
-                    </p>
-                  )}
-                  <div className="mt-2 flex justify-end">
-                    {ex.done?.[n] ? (
-                      <span role="status" className="text-xs text-muted-foreground">
-                        {ex.done[n]}
-                      </span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        disabled={
-                          act.isPending ||
-                          (a.type === "task"
-                            ? !hasPermission("tasks.manage")
-                            : !hasPermission("glossary.manage"))
-                        }
-                        onClick={() => act.mutate({ index, n, a })}
-                      >
-                        {a.type === "task" ? "Create task" : "Add to glossary"}
-                      </Button>
-                    )}
+                    <div className="mt-2 flex justify-end">
+                      {ex.done?.[n] ? (
+                        <span role="status" className="text-xs text-muted-foreground">
+                          {ex.done[n]}
+                        </span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          disabled={act.isPending || !hasPermission(card.permission)}
+                          onClick={() => act.mutate({ index, n, a })}
+                        >
+                          {card.button}
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
               {ex.reply.truncated && (
                 <p className="text-xs text-muted-foreground">Showing the first 50 matches.</p>
               )}
@@ -314,6 +322,62 @@ function Assistant() {
       </div>
     </div>
   );
+}
+
+/** What a suggested action will do, in words the person can check before running it. */
+function actionCard(a: AssistantAction) {
+  const some = (n: number, total: number) => (total > n ? `${n} of ${total}` : `${n}`);
+  switch (a.type) {
+    case "translate":
+      return {
+        label: "Suggested translation",
+        title: `Translate ${some(a.count, a.total)} untranslated strings`,
+        meta: `${a.locales.join(", ")} · ${a.environment} · about ${a.credits} credit${a.credits === 1 ? "" : "s"}`,
+        note: "Results await review. You can undo the run from the project's recent AI runs.",
+        button: `Translate ${a.count}`,
+        permission: "translations.ai" as const,
+      };
+    case "review":
+      return {
+        label: "Suggested review",
+        title: `Review ${some(a.count, a.total)} translations with AI`,
+        meta: `${a.locales.join(", ")} · ${a.environment}`,
+        note: "If the project approves high scores automatically, that rule applies.",
+        button: `Review ${a.count}`,
+        permission: "translations.ai" as const,
+      };
+    case "workflow":
+      return {
+        label: "Suggested workflow run",
+        title: a.name,
+        meta: "workflow",
+        note: "Runs the workflow's steps as configured.",
+        button: "Run workflow",
+        permission: "translations.ai" as const,
+      };
+    case "task":
+      return {
+        label: "Suggested task",
+        title: a.title,
+        meta: `${a.kind} · ${a.locale}`,
+        note: a.description,
+        button: "Create task",
+        permission: "tasks.manage" as const,
+      };
+    case "glossary":
+      return {
+        label: "Suggested glossary term",
+        title: a.term,
+        meta: a.doNotTranslate
+          ? "do not translate"
+          : Object.entries(a.translations)
+              .map(([l, v]) => `${l}: ${v}`)
+              .join(" · "),
+        note: "",
+        button: "Add to glossary",
+        permission: "glossary.manage" as const,
+      };
+  }
 }
 
 /** Looks for source terms translated several ways in one language. */

@@ -27,7 +27,15 @@ export const arb: FormatAdapter = {
     for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
       if (k.startsWith("@")) continue;
       if (typeof v !== "string") c.errors.push({ message: `"${k}" must be a string` });
-      else c.add(k, v);
+      else {
+        const meta = (data as Record<string, unknown>)[`@${k}`] as { description?: unknown } | null;
+        c.add(
+          k,
+          v,
+          undefined,
+          typeof meta?.description === "string" ? meta.description : undefined,
+        );
+      }
     }
     return c.result();
   },

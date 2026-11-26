@@ -509,7 +509,8 @@ describe.skipIf(!hasDb)("platform services", () => {
       expect(k).toMatchObject({
         total_keys: "4",
         total_words: "12",
-        completion_pct: 38,
+        // Rounded down (3 of 8): a project must never read as further along than it is.
+        completion_pct: 37,
         pending_reviews: "1",
       });
       const [p] = await s.q<{ total_keys: string }>("select * from public.dashboard_kpis($1, $2)", [

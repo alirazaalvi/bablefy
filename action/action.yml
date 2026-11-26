@@ -7,11 +7,11 @@ branding:
 
 inputs:
   command:
-    description: "One of: pull, push, pretranslate."
+    description: "One of: pull, push, pretranslate, translate, review."
     required: true
     default: pull
   api-key:
-    description: A Bablefy API key (store it as a secret). `read` is enough to pull; push and pretranslate need `write`.
+    description: A Bablefy API key (store it as a secret). `read` is enough to pull; everything else needs `write`.
     required: true
   args:
     description: Extra flags for the command, e.g. `--locale es,de --all` or `--overwrite`.
@@ -44,8 +44,8 @@ runs:
         COMMAND: ${{ inputs.command }}
       run: |
         case "$COMMAND" in
-          pull|push|pretranslate) ;;
-          *) echo "::error::command must be pull, push or pretranslate (got '$COMMAND')"; exit 2 ;;
+          pull|push|pretranslate|translate|review) ;;
+          *) echo "::error::command must be pull, push, pretranslate, translate or review (got '$COMMAND')"; exit 2 ;;
         esac
     - uses: actions/setup-node@v4
       with:

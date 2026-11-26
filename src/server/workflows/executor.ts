@@ -1,4 +1,5 @@
 // Implements AIW-4 / AIW-5: executes a persisted workflow run step by step on the job runner.
+import { directMatch, type MemoryMatch } from "@/server/ai/memory";
 import { defaultEnvironment } from "@/server/environments";
 import { QuotaExceededError, type ItemResult, type TranslateItem } from "@/server/ai/translate";
 
@@ -132,23 +133,28 @@ const STEPS: Record<string, (ctx: Ctx) => Promise<StepCounts>> = {
     let applied = 0;
     for (const r of rows) {
       const key = must(
-        await ctx.deps.admin.from("keys").select("source_text").eq("id", r.key_id).maybeSingle(),
+        await ctx.deps.admin
+          .from("keys")
+          .select("source_text, context")
+          .eq("id", r.key_id)
+          .maybeSingle(),
         "Loading key",
-      ) as { source_text: string } | null;
+      ) as { source_text: string; context?: string | null } | null;
       if (!key) continue;
-      const tm = must(
+      const matches = must(
         await ctx.deps.admin
           .from("translation_memory")
-          .select("target_text")
+          .select("target_text, context")
           .eq("org_id", ctx.project.org_id)
           .eq("source_locale", ctx.project.source_locale)
           .eq("target_locale", r.locale)
           .eq("source_text", key.source_text)
           .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+          .limit(20),
         "Reading translation memory",
-      ) as { target_text: string } | null;
+      ) as MemoryMatch[] | null;
+      // A match approved for another meaning is left to the model step, which sees both.
+      const tm = directMatch(matches ?? [], key.context);
       if (!tm) continue;
       const route = routeStatus(100, ctx.config.quality_threshold ?? 80);
       const s = await setTranslation(ctx, r, tm.target_text, route.status, route.lowConfidence);

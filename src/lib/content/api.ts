@@ -66,6 +66,8 @@ export interface ListParams {
   q?: string | null;
   after?: { name: string; id: string } | null;
   limit?: number;
+  /** Only strings whose source text changed after they were translated. */
+  outdated?: boolean;
 }
 
 export async function listKeys(p: ListParams): Promise<KeyRow[]> {
@@ -79,6 +81,7 @@ export async function listKeys(p: ListParams): Promise<KeyRow[]> {
     _after_name: p.after?.name ?? null,
     _after_id: p.after?.id ?? null,
     _limit: p.limit ?? 50,
+    ...(p.outdated ? { _outdated: true } : {}),
   });
   return rows ?? [];
 }
@@ -317,6 +320,8 @@ export async function bulkReview(
   ids: string[],
   decision: "approve" | "reject",
   reason: string | null = null,
+  /** The versions the person saw, in the order of `ids`: anything edited since is refused. */
+  versions: number[] | null = null,
 ): Promise<BulkResult[]> {
   if (ids.length > BULK_LIMIT)
     throw new Error(`Select at most ${BULK_LIMIT} items; narrow the filter.`);
@@ -325,6 +330,7 @@ export async function bulkReview(
       _ids: ids,
       _decision: decision,
       _reason: reason,
+      ...(versions ? { _versions: versions } : {}),
     })) ?? []
   );
 }

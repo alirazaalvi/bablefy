@@ -16,6 +16,8 @@ export function lazyBatch(
     source: BatchSource;
     actor: string | null;
     label?: string | undefined;
+    /** Requests carrying the same key belong to one run and share one batch. */
+    runKey?: string | undefined;
   },
 ): Batch {
   let opened: Promise<string | null> | null = null;
@@ -27,6 +29,7 @@ export function lazyBatch(
         _source: init.source,
         _actor: init.actor,
         _label: init.label ?? null,
+        ...(init.runKey ? { _run_key: init.runKey } : {}),
       });
       if (r.error) {
         console.error("[ai/batch] open failed", r.error.message);

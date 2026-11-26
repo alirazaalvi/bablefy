@@ -14,7 +14,10 @@ vi.mock("@tanstack/react-router", () => ({
     string,
     unknown
   >) => (
-    <a href={`${to}${search ? `?status=${search["status"]}` : ""}`} {...(rest as object)}>
+    <a
+      href={`${to}${search && Object.keys(search).length ? `?${new URLSearchParams(search)}` : ""}`}
+      {...(rest as object)}
+    >
       {children}
     </a>
   ),
@@ -64,7 +67,15 @@ beforeEach(() => {
     "dashboard_kpis",
     (a) => (
       kpiArgs.push(a),
-      [{ total_keys: "200", total_words: "1920000", completion_pct: 50, pending_reviews: "30" }]
+      [
+        {
+          total_keys: "200",
+          total_words: "2000000",
+          untranslated_words: "1920000",
+          completion_pct: 50,
+          pending_reviews: "30",
+        },
+      ]
     ),
   );
   supabaseMock.onRpc("dashboard_completion", () => [
@@ -121,18 +132,50 @@ describe("dashboard page", () => {
       expect(document.body.textContent).not.toContain(sample);
   });
 
-  it("links the completion and pending-review cards to pre-filtered strings", async () => {
+  it("opens the review queue from pending reviews and the right project from the other numbers", async () => {
     renderPage();
     await screen.findByText("200");
     expect(screen.getByRole("link", { name: /Pending reviews: 30/ })).toHaveAttribute(
       "href",
-      "/strings?status=review",
+      "/review",
     );
-    expect(screen.getByRole("link", { name: /Completion: 50%/ })).toHaveAttribute(
+    // Two projects: a number spread over them asks which one first.
+    expect(screen.getByRole("button", { name: /Completion: 50%/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Project scope"), { target: { value: "p2" } });
+    expect(await screen.findByRole("link", { name: /Completion: 50%/ })).toHaveAttribute(
       "href",
-      "/strings?status=untranslated",
+      "/strings?project=p2",
     );
-    expect(screen.getByRole("link", { name: /Open Strings/ })).toHaveAttribute("href", "/strings");
+    expect(screen.getByRole("link", { name: /Words to translate/ })).toHaveAttribute(
+      "href",
+      "/strings?project=p2&status=untranslated",
+    );
+    expect(screen.getByRole("link", { name: /Pending reviews/ })).toHaveAttribute(
+      "href",
+      "/review?project=p2",
+    );
+    expect(screen.getByRole("link", { name: /Spanish: 80% approved, 20 left/ })).toHaveAttribute(
+      "href",
+      "/strings?project=p2&locale=es",
+    );
+  });
+
+  it("shows a failed import as failed, never as approved", async () => {
+    supabaseMock.onRpc("dashboard_activity", () => [
+      {
+        at: new Date().toISOString(),
+        actor_name: null,
+        action: "import_completed",
+        target: "p1",
+        detail: "failed",
+        project_id: "p1",
+      },
+    ]);
+    renderPage();
+    const link = await screen.findByRole("link", { name: "File import failed" });
+    expect(link).toHaveAttribute("href", "/projects/p1");
+    expect(link.closest("li")).toHaveTextContent("Failed");
+    expect(link.closest("li")).not.toHaveTextContent("Approved");
   });
 
   it("scopes figures to a project and to the selected environment", async () => {
