@@ -16,6 +16,7 @@ Lokalize Enterprise is a multi-tenant translation management system (TMS). Today
 ## Capabilities
 
 ### New Capabilities
+
 - `tenancy-access`: Organizations, memberships, roles, custom permission matrix, tenant isolation, tenant switching, organization lifecycle.
 - `authentication`: Email/password, Google, password reset, profile, route guarding, per-organization SSO (SAML/OIDC).
 - `team-management`: Member directory, invitations, role changes, removal, ownership transfer, language-pair assignments.
@@ -28,6 +29,7 @@ Lokalize Enterprise is a multi-tenant translation management system (TMS). Today
 - `app-experience`: Design tokens, accessibility, responsiveness, shell navigation, loading/empty/error states.
 
 ### Modified Capabilities
+
 <!-- None: openspec/specs/ is empty; all capabilities are new. -->
 
 ## Success Criteria
