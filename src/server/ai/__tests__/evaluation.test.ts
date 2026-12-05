@@ -7,10 +7,8 @@ describe("AI quality evaluation", () => {
     expect(datasetVersion).toBeTruthy();
     expect(new Set(cases.map((item) => item.locale)).size).toBeGreaterThanOrEqual(5);
     expect(new Set(cases.map((item) => item.kind))).toEqual(new Set(["translation", "review"]));
-    expect(new Set(cases.map((item) => item.category))).toEqual(
-      expect.objectContaining(
-        new Set(["placeholder", "plural", "terminology", "context", "meaning"]),
-      ),
+    expect([...new Set(cases.map((item) => item.category))]).toEqual(
+      expect.arrayContaining(["placeholder", "plural", "terminology", "context", "meaning"]),
     );
     expect(new Set(cases.map((item) => item.id)).size).toBe(cases.length);
   });
@@ -40,5 +38,17 @@ describe("AI quality evaluation", () => {
     expect(report.success).toBe(false);
     expect(JSON.stringify(report)).not.toContain("secret-example");
     expect(report.results.every((item) => item.error)).toBe(true);
+  });
+
+  it("does not expose provider error details which may contain encoded credentials", async () => {
+    const report = await evaluate({
+      mode: "live",
+      apiKey: "secret-example",
+      model: "model",
+      runCase: async () => {
+        throw new Error("provider error: secret%2Dexample");
+      },
+    });
+    expect(JSON.stringify(report)).not.toContain("secret%2Dexample");
   });
 });

@@ -171,8 +171,7 @@ export async function evaluate(options: Options) {
         passed,
         elapsedMs: options.mode === "offline" ? 0 : Date.now() - start,
       });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+    } catch {
       results.push({
         id: item.id,
         locale: item.locale,
@@ -180,7 +179,7 @@ export async function evaluate(options: Options) {
         kind: item.kind,
         passed: false,
         elapsedMs: Date.now() - start,
-        error: options.apiKey ? message.split(options.apiKey).join("[redacted]") : message,
+        error: "Provider request failed",
       });
     }
   }
