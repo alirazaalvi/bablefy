@@ -356,3 +356,9 @@ describe("triggers (AIW-7)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
+
+it("does not claim the platform engine is active without a verified key", async () => {
+  renderPage();
+  expect(await screen.findByText(/Platform key required for AI requests/)).toBeInTheDocument();
+  expect(screen.queryByText("active engine")).toBeNull();
+});

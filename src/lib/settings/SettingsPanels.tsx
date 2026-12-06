@@ -568,14 +568,14 @@ export function ProvidersSection() {
   return (
     <Section
       title="Machine translation"
-      description="The platform provider is used unless your organization connects its own AI account below. Your own key is not metered."
+      description="Your organization can connect its own AI account below. Otherwise, the platform provider requires a configured platform key. Your own key is not metered."
     >
       <Row
         title="Default model"
         hint={
           using
             ? `Using your ${using.provider} key (not metered).`
-            : "Using the platform provider (metered against your MT credits)."
+            : "Platform provider availability depends on a configured platform key. If available, usage is metered against your MT credits."
         }
       >
         <select

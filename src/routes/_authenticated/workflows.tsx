@@ -316,10 +316,10 @@ function Workflows() {
                       {providerInfo.data?.model ?? "…"} ·{" "}
                       {providerInfo.data?.source === "organization"
                         ? "not metered"
-                        : "uses MT credits"}
+                        : "Platform key required for AI requests · uses MT credits"}
                     </div>
                   </div>
-                  <Pill>active engine</Pill>
+                  <Pill>configured engine</Pill>
                 </div>
               </div>
               <section className="mt-8">

@@ -247,7 +247,7 @@ describe("single sign-on (AUTH-7)", () => {
 describe("machine translation (AIW-1)", () => {
   it("saves the default model and explains platform metering", async () => {
     renderPage();
-    expect(await screen.findByText(/Using the platform provider/)).toBeInTheDocument();
+    expect(await screen.findByText(/Platform provider availability depends on a configured platform key/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Default model"), {
       target: { value: "claude-opus-5-5" },
     });
@@ -468,4 +468,9 @@ describe("audit log (OPS-3)", () => {
     await screen.findByLabelText("Organization name");
     expect(screen.queryByText("Audit log")).toBeNull();
   });
+});
+
+it("does not claim the platform provider works when its key status is unknown", async () => {
+  renderPage();
+  expect(await screen.findByText(/Platform provider availability depends on a configured platform key/)).toBeInTheDocument();
 });

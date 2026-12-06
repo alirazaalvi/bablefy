@@ -236,6 +236,7 @@ function Projects() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pl">Target locales</Label>
+              <p className="text-xs text-muted-foreground">Select one or more languages, then press Escape or click outside the list.</p>
               <LocaleInput
                 id="pl"
                 multiple

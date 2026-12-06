@@ -111,13 +111,14 @@ export const guides: Guide[] = [
   },
   {
     id: "delivery",
+    stepRoutes: ["/review", "/strings", "/projects"],
     title: "Deliver translations",
     summary: "Export files, sync a repository or use over-the-air delivery and SDKs.",
     route: "/projects",
     steps: [
       "Approve translations before delivery.",
       "Export a file from Strings, or connect a repository in the project settings.",
-      "For over-the-air delivery, create a distribution in the project and use its read-only URL with an SDK.",
+      "Create a distribution in the project. In JavaScript, use createBablefy with its read-only URL and locale, then call init() and t(). The SDK is not yet published; use the sdk/js folder from the repository.",
     ],
   },
   {

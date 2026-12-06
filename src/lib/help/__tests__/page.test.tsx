@@ -119,3 +119,19 @@ describe("Help page", () => {
     expect(screen.getByRole("heading", { name: "Translate and review" })).toBeTruthy();
   });
 });
+
+it("opens Strings from the delivery export step", () => {
+  window.history.replaceState({}, "", "/help?guide=delivery");
+  renderPage();
+  fireEvent.click(screen.getByRole("button", {name:"Next step"}));
+  expect(screen.getByRole("link", {name:"Open Strings"})).toHaveAttribute("href", "/strings");
+});
+
+it("gives a concrete SDK starting point on the delivery guide", () => {
+  window.history.replaceState({}, "", "/help?guide=delivery");
+  renderPage();
+  fireEvent.click(screen.getByRole("button", {name:"Next step"}));
+  fireEvent.click(screen.getByRole("button", {name:"Next step"}));
+  expect(screen.getByText(/createBablefy/)).toBeInTheDocument();
+  expect(screen.getByText(/not yet published/)).toBeInTheDocument();
+});

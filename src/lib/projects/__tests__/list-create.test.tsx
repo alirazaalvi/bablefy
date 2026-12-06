@@ -155,3 +155,10 @@ describe("projects page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("already exists");
   });
 });
+
+it("explains how to finish selecting target locales", async () => {
+  renderPage();
+  await screen.findByText("mobile-app");
+  fireEvent.click(screen.getByRole("button", {name:/New project/}));
+  expect(screen.getByText(/Select one or more languages.*Escape/)).toBeInTheDocument();
+});
