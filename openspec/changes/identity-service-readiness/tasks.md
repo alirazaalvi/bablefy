@@ -5,7 +5,7 @@
 **Owns files:**
 - `src/server/auth/service.ts`, `src/server/auth/instance.ts`, `src/server/auth/http.ts`, `src/server/auth/capabilities.ts`, `src/server/auth/__tests__/capabilities*`, `src/server/email/**`, `src/routes/api/auth/capabilities.ts`
 - `src/lib/auth/**`, `src/routes/auth.tsx`, `src/lib/team/TeamPanels.tsx`, `src/lib/team/__tests__/team-page.test.tsx`, `src/lib/settings/SettingsPanels.tsx`, `src/lib/settings/__tests__/settings-page.test.tsx`
-- `docs/identity/**`, `e2e/tests/identity-readiness.spec.ts`
+- `README.md`, `docs/identity/**`, `e2e/tests/identity-readiness.spec.ts`
 
 **Depends on:** deployment-configuration-safety for trusted server configuration; reconcile foundation AUTH-3, AUTH-5 and AUTH-7 as an explicit conflict before foundation archival.
 
