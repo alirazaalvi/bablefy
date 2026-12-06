@@ -41,11 +41,7 @@ import {
 } from "@/lib/ai/api";
 import * as api from "@/lib/settings/api";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  saveProviderKeyFn,
-  testProviderKeyFn,
-  saveSsoSecretFn,
-} from "@/lib/settings/settings.functions";
+import { saveProviderKeyFn, testProviderKeyFn } from "@/lib/settings/settings.functions";
 import { McpConnect } from "@/lib/settings/McpConnect";
 
 const select = "h-9 rounded-md border border-input bg-background px-2 text-sm";
@@ -296,201 +292,37 @@ export function PlanUsageSection() {
 export function SsoSection() {
   const { current, hasPermission } = useTenant();
   const orgId = current!.id;
-  const refresh = useRefresh("sso");
-  const sso = useQuery({ queryKey: tenantKey("sso", orgId), queryFn: () => api.fetchSso(orgId) });
   const canManage = hasPermission("sso.manage");
-  const enterprise = current!.plan === "Enterprise";
-  const [form, setForm] = useState<api.SsoInput | null>(null);
-  const [secret, setSecret] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const c = sso.data;
-  const f: api.SsoInput = form ?? {
-    protocol: c?.protocol ?? "saml",
-    domains: c?.domains.join(", ") ?? "",
-    metadataUrl: c?.metadata_url ?? "",
-    issuer: c?.issuer ?? "",
-    clientId: c?.client_id ?? "",
-    defaultRole: c?.default_role ?? "viewer",
-    requireSso: c?.require_sso ?? false,
-    enabled: c?.enabled ?? true,
-  };
-  const set = (p: Partial<api.SsoInput>) => setForm({ ...f, ...p });
-  const save = useMutation({
-    mutationFn: async () => {
-      await api.saveSso(orgId, f);
-      if (f.protocol === "oidc" && secret.trim())
-        await saveSsoSecretFn({ data: { orgId, secret } });
-    },
-    onSuccess: async () => {
-      setProblem(null);
-      setSecret("");
-      setForm(null);
-      await refresh();
-      toast.success("Single sign-on saved");
-    },
-    onError: (e) => setProblem(errorMessage(e)),
+  const refresh = useRefresh("sso");
+  const sso = useQuery({
+    queryKey: tenantKey("sso", orgId),
+    queryFn: () => api.fetchSso(orgId),
+    enabled: canManage,
   });
   const remove = useMutation({
-    mutationFn: () => api.deleteSso(c!.id),
+    mutationFn: () => api.deleteSso(sso.data!.id),
     onSuccess: async () => {
       await refresh();
-      toast.success("Single sign-on removed");
+      toast.success("Single sign-on configuration removed");
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (error) => toast.error(errorMessage(error)),
   });
   return (
-    <Section
-      title="Single sign-on"
-      description="SAML or OIDC for your email domains. Available on the Enterprise plan."
-    >
-      <DataState
-        isLoading={sso.isLoading}
-        error={sso.error as Error | null}
-        onRetry={() => sso.refetch()}
-      >
-        {!canManage ? (
-          <Row
-            title={
-              c
-                ? `SSO is ${c.enabled ? "enabled" : "disabled"} for ${c.domains.join(", ")}`
-                : "SSO is not configured"
-            }
-            hint="Only the owner can change single sign-on."
-          />
-        ) : !enterprise ? (
-          <Row
-            title="Single sign-on requires the Enterprise plan"
-            hint="Contact Bablefy to upgrade this organization."
-          />
-        ) : (
-          <form
-            noValidate
-            className="grid gap-4 p-5 md:grid-cols-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const p = api.validateSso(f);
-              setProblem(p);
-              if (!p) save.mutate();
-            }}
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="sso-protocol">Protocol</Label>
-              <select
-                id="sso-protocol"
-                className={cn(select, "w-full")}
-                value={f.protocol}
-                onChange={(e) => set({ protocol: e.target.value as "saml" | "oidc" })}
-              >
-                <option value="saml">SAML</option>
-                <option value="oidc">OIDC</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="sso-domains">Email domains</Label>
-              <Input
-                id="sso-domains"
-                placeholder="acme.com, acme.io"
-                value={f.domains}
-                onChange={(e) => set({ domains: e.target.value })}
-              />
-            </div>
-            {f.protocol === "saml" ? (
-              <div className="space-y-1.5 md:col-span-2">
-                <Label htmlFor="sso-meta">Identity provider metadata URL</Label>
-                <Input
-                  id="sso-meta"
-                  value={f.metadataUrl}
-                  onChange={(e) => set({ metadataUrl: e.target.value })}
-                />
-              </div>
-            ) : (
-              <>
-                <div className="space-y-1.5">
-                  <Label htmlFor="sso-issuer">Issuer URL</Label>
-                  <Input
-                    id="sso-issuer"
-                    value={f.issuer}
-                    onChange={(e) => set({ issuer: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="sso-client">Client ID</Label>
-                  <Input
-                    id="sso-client"
-                    value={f.clientId}
-                    onChange={(e) => set({ clientId: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1.5 md:col-span-2">
-                  <Label htmlFor="sso-secret">Client secret</Label>
-                  <Input
-                    id="sso-secret"
-                    type="password"
-                    autoComplete="off"
-                    placeholder={c ? "Leave blank to keep the stored secret" : ""}
-                    value={secret}
-                    onChange={(e) => setSecret(e.target.value)}
-                  />
-                </div>
-              </>
-            )}
-            <div className="space-y-1.5">
-              <Label htmlFor="sso-role">Role for new SSO members</Label>
-              <select
-                id="sso-role"
-                className={cn(select, "w-full")}
-                value={f.defaultRole}
-                onChange={(e) => set({ defaultRole: e.target.value as OrgRole })}
-              >
-                {ROLES.filter((r) => r !== "owner").map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col justify-end gap-2 text-sm">
-              <label className="flex items-center gap-2">
-                <Switch
-                  checked={f.requireSso}
-                  onCheckedChange={(v) => set({ requireSso: v })}
-                  aria-label="Require SSO"
-                  disabled
-                />
-                Require SSO (not available yet: password sign-in stays on)
-              </label>
-              <label className="flex items-center gap-2">
-                <Switch
-                  checked={f.enabled}
-                  onCheckedChange={(v) => set({ enabled: v })}
-                  aria-label="Enabled"
-                />
-                Enabled
-              </label>
-            </div>
-            {problem && (
-              <p role="alert" className="text-xs text-danger md:col-span-2">
-                {problem}
-              </p>
-            )}
-            <div className="flex gap-2 md:col-span-2">
-              <Button type="submit" disabled={save.isPending}>
-                Save single sign-on
-              </Button>
-              {c && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate()}
-                >
-                  Remove
-                </Button>
-              )}
-            </div>
-          </form>
-        )}
-      </DataState>
+    <Section title="Single sign-on" description="This installation does not support SSO sign-in.">
+      <Row
+        title="Single sign-on is unavailable"
+        hint="Saved SSO requirements are not enforced in this version. Password sign-in remains available."
+      />
+      {canManage && sso.data && (
+        <Row
+          title="Existing configuration"
+          hint="Remove this legacy configuration until SSO sign-in is implemented."
+        >
+          <Button variant="outline" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            Remove SSO configuration
+          </Button>
+        </Row>
+      )}
     </Section>
   );
 }

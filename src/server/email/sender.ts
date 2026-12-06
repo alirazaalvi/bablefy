@@ -28,20 +28,26 @@ export function createEmailSender(
   const url = env.EMAIL_API_URL ?? "https://api.resend.com/emails";
   return {
     async send(m) {
-      const res = await fetchImpl(url, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${env.EMAIL_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: env.EMAIL_FROM,
-          to: [m.to],
-          subject: m.subject,
-          html: m.html,
-          text: m.text,
-        }),
-      });
+      let res: Response;
+      try {
+        res = await fetchImpl(url, {
+          method: "POST",
+          signal: AbortSignal.timeout(10_000),
+          headers: {
+            Authorization: `Bearer ${env.EMAIL_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: env.EMAIL_FROM,
+            to: [m.to],
+            subject: m.subject,
+            html: m.html,
+            text: m.text,
+          }),
+        });
+      } catch {
+        throw new Error("Email delivery failed");
+      }
       if (!res.ok) throw new Error(`Email provider rejected the message (HTTP ${res.status})`);
     },
   };

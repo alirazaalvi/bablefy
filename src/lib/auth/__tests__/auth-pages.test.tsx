@@ -128,7 +128,22 @@ describe("auth page", () => {
     expect(supabaseMock.auth.resetPasswordForEmail).toHaveBeenCalled();
   });
 
-  it("routes organizations that require SSO to the identity provider", async () => {
+  it("does not offer unsupported SSO and explains when email recovery is unavailable", async () => {
+    supabaseMock.auth.resetPasswordForEmail.mockResolvedValueOnce({
+      data: {},
+      error: Object.assign({ message: "unavailable" }, { code: "mail_unavailable" }),
+    });
+    render(<AuthPage />);
+    expect(screen.queryByRole("button", { name: "Sign in with SSO" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    fill("any@example.test");
+    submit("Send reset link");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      /password recovery is unavailable/i,
+    );
+  });
+
+  it("reports unavailable SSO without bypassing an existing SSO requirement", async () => {
     supabaseMock.onRpc("sso_lookup", () => [
       { org_id: "o1", connection_id: "c1", protocol: "saml", require_sso: true },
     ]);
@@ -140,7 +155,13 @@ describe("auth page", () => {
     render(<AuthPage />);
     fill("p@acme.com", "password1");
     submit("Sign in");
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://idp.example.com/sso"));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(/single sign-on is unavailable/i),
+      ),
+    );
+    expect(assign).not.toHaveBeenCalled();
+    expect(supabaseMock.auth.signInWithSSO).not.toHaveBeenCalled();
     expect(supabaseMock.auth.signInWithPassword).not.toHaveBeenCalled();
   });
 });

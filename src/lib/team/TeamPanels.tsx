@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Minus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -258,24 +258,33 @@ export function InviteDialog({
   onOpenChange: (o: boolean) => void;
 }) {
   const { current } = useTenant();
+  const activeOrg = useRef(current?.id);
+  activeOrg.current = current?.id;
   const refresh = useInvalidate("invitations");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<OrgRole>("translator");
   const [problem, setProblem] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<{ orgId: string; value: string } | null>(null);
+  const [deliveryFailed, setDeliveryFailed] = useState(false);
   const invite = useMutation({
     mutationFn: async () => {
-      const issued = await api.createInvitation(current!.id, email, role);
-      return sendInvitationEmailFn({ data: { token: issued.token } });
+      const orgId = current!.id;
+      const issued = await api.createInvitation(orgId, email, role);
+      const out = await sendInvitationEmailFn({ data: { token: issued.token } });
+      return { orgId, out };
     },
-    onSuccess: async (out) => {
+    onSuccess: async ({ orgId, out }) => {
+      if (activeOrg.current !== orgId) return;
       await refresh();
       if (out.sent) {
         toast.success(`Invitation sent to ${email.trim()}`);
         onOpenChange(false);
         setEmail("");
         setLink(null);
-      } else setLink(out.link);
+      } else {
+        setDeliveryFailed(out.reason === "delivery_failed");
+        setLink({ orgId, value: out.link });
+      }
       setProblem(null);
     },
     onError: (e) => setProblem(errorMessage(e)),
@@ -294,14 +303,17 @@ export function InviteDialog({
           <DialogTitle>Invite member</DialogTitle>
           <DialogDescription>They receive a link that is valid for 7 days.</DialogDescription>
         </DialogHeader>
-        {link ? (
+        {link?.orgId === current!.id ? (
           <div className="space-y-3 text-sm">
-            <p>Email delivery is not configured. Share this link with {email.trim()}:</p>
+            <p>
+              {deliveryFailed ? "Email delivery failed." : "Email delivery is not configured."}{" "}
+              Share this link with {email.trim()}:
+            </p>
             <div className="flex gap-2">
               <Input
                 readOnly
                 aria-label="Invitation link"
-                value={link}
+                value={link.value}
                 onFocus={(e) => e.currentTarget.select()}
               />
               <Button
@@ -309,7 +321,9 @@ export function InviteDialog({
                 variant="outline"
                 aria-label="Copy link"
                 onClick={() =>
-                  navigator.clipboard?.writeText(link).then(() => toast.success("Link copied"))
+                  navigator.clipboard
+                    ?.writeText(link.value)
+                    .then(() => toast.success("Link copied"))
                 }
               >
                 <Copy />
@@ -374,7 +388,14 @@ export function InviteDialog({
 
 export function InvitationsPanel() {
   const { current, hasPermission } = useTenant();
+  const activeOrg = useRef(current?.id);
+  activeOrg.current = current?.id;
   const refresh = useInvalidate("invitations");
+  const [manualLink, setManualLink] = useState<{
+    orgId: string;
+    link: string;
+    failed: boolean;
+  } | null>(null);
   const { data = [], isLoading } = useQuery({
     queryKey: tenantKey("invitations", current!.id),
     queryFn: () => api.fetchInvitations(current!.id),
@@ -382,16 +403,16 @@ export function InvitationsPanel() {
   });
   const resend = useMutation({
     mutationFn: async (id: string) => {
+      const orgId = current!.id;
       const i = await api.resendInvitation(id);
-      return sendInvitationEmailFn({ data: { token: i.token } });
+      const out = await sendInvitationEmailFn({ data: { token: i.token } });
+      return { orgId, out };
     },
-    onSuccess: async (o) => {
+    onSuccess: async ({ orgId, out }) => {
+      if (activeOrg.current !== orgId) return;
       await refresh();
-      if (o.sent) toast.success("Invitation resent");
-      else
-        navigator.clipboard
-          ?.writeText(o.link)
-          .then(() => toast.success("Email is not configured; the new link was copied"));
+      if (out.sent) toast.success("Invitation resent");
+      else setManualLink({ orgId, link: out.link, failed: out.reason === "delivery_failed" });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -407,6 +428,20 @@ export function InvitationsPanel() {
   return (
     <section className="mt-10">
       <h2 className="mb-5 text-base font-semibold">Pending invitations</h2>
+      {manualLink?.orgId === current!.id && (
+        <div className="mb-4 space-y-2 text-sm" role="status">
+          <p>
+            {manualLink.failed ? "Email delivery failed." : "Email delivery is not configured."}{" "}
+            Share the new invitation link manually.
+          </p>
+          <Input
+            readOnly
+            aria-label="Resent invitation link"
+            value={manualLink.link}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </div>
+      )}
       <div className="panel divide-y divide-border">
         {data.map((i) => (
           <div key={i.id} className="flex flex-wrap items-center gap-3 px-6 py-3 text-sm">

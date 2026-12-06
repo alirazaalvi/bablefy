@@ -116,3 +116,64 @@ describe("sendInvitationEmail", () => {
     expect(base.sender.send).not.toHaveBeenCalled();
   });
 });
+
+it("returns a manual link and a safe delivery-failed state when the provider throws", async () => {
+  const invitation = {
+    email: "new@example.test",
+    role: "translator",
+    status: "pending",
+    invited_by: "u1",
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  };
+  const admin = {
+    rpc: async () => ({ data: "hash", error: null }),
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: invitation, error: null }) }),
+      }),
+    }),
+  };
+  const out = await sendInvitationEmail(
+    {
+      admin,
+      sender: {
+        send: async () => {
+          throw new Error("secret-value");
+        },
+      },
+      userId: "u1",
+      origin: "https://app.example.test",
+    },
+    { token: "test-token" },
+  ).catch(() => ({ sent: "threw" }));
+  expect(out).toEqual({
+    sent: false,
+    link: "https://app.example.test/accept-invite?token=test-token",
+    reason: "delivery_failed",
+  });
+  expect(JSON.stringify(out)).not.toContain("secret-value");
+});
+
+it("does not expose provider network errors containing secrets", async () => {
+  const sender = createEmailSender(
+    { EMAIL_API_KEY: "secret-value", EMAIL_FROM: "from@example.test" },
+    async () => {
+      throw new Error("network secret-value");
+    },
+  );
+  const error = await sender!
+    .send({ to: "a@example.test", subject: "x", text: "x", html: "x" })
+    .catch((value) => value as Error);
+  expect(String(error)).not.toContain("secret-value");
+  expect(String(error)).toMatch(/delivery/i);
+});
+
+it("sets a timeout on email delivery requests", async () => {
+  const request = vi.fn(async (_url: string, _init?: RequestInit) => new Response("{}"));
+  const sender = createEmailSender(
+    { EMAIL_API_KEY: "key", EMAIL_FROM: "from@example.test" },
+    request as typeof fetch,
+  );
+  await sender!.send({ to: "a@example.test", subject: "x", text: "x", html: "x" });
+  expect(request.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+});

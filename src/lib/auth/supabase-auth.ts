@@ -99,8 +99,8 @@ export function createAuthApi(tokens: TokenClient): AuthApi {
       return { error: null };
     },
     async resetPasswordForEmail(email: string) {
-      await tokens.requestReset(email);
-      return { data: {}, error: null };
+      const error = await tokens.requestReset(email);
+      return { data: {}, error };
     },
     /** Completes a reset started by the emailed link. */
     async resetPassword(token: string, password: string) {

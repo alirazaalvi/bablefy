@@ -9,9 +9,9 @@
 
 **Depends on:** deployment-configuration-safety for trusted server configuration; reconcile foundation AUTH-3, AUTH-5 and AUTH-7 as an explicit conflict before foundation archival.
 
-- [ ] 1.1 Implement server capability state and tests without exposing credentials for IDR-1, IDR-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.2 Update sign-in and password-recovery UI with configured and unavailable integration tests for IDR-1, IDR-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: frontend-developer, tester.
-- [ ] 1.3 Test invitation fallback and authorization and document supported identity/mail modes with browser acceptance checks for IDR-2, IDR-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: frontend-developer, tester.
+- [x] 1.1 Implement server capability state and tests without exposing credentials for IDR-1, IDR-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.2 Update sign-in and password-recovery UI with configured and unavailable integration tests for IDR-1, IDR-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: frontend-developer, tester.
+- [x] 1.3 Test invitation fallback and authorization and document supported identity/mail modes with browser acceptance checks for IDR-2, IDR-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: frontend-developer, tester.
 
 ## Requirement coverage matrix
 

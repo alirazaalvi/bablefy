@@ -1,3 +1,4 @@
+import { identityCapabilities } from "./capabilities";
 // Authentication service: sign-up, sign-in, refresh-token rotation, sign-out, password change and reset.
 // Storage and atomic rules live in SQL (auth.* functions); this layer hashes passwords and signs tokens.
 import { signAccessToken, signJwt, verifyJwt, b64url, ISSUER } from "./jwt";
@@ -15,7 +16,7 @@ export type Sql = (sql: string, params: unknown[]) => Promise<Record<string, unk
 
 export class AuthError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 409 | 429,
+    readonly status: 400 | 401 | 403 | 409 | 429 | 503,
     readonly code: string,
     message: string,
     /** Extra fields for the JSON body, e.g. the second-factor challenge token. */
@@ -196,6 +197,7 @@ export function createAuthService(deps: AuthDeps) {
   }
 
   return {
+    capabilities: () => identityCapabilities(!!deps.sendResetEmail),
     async signUp(
       input: { email: string; password: string; name?: string | undefined },
       userAgent: string | null = null,
@@ -222,8 +224,8 @@ export function createAuthService(deps: AuthDeps) {
       }
       if (deps.sendVerificationEmail && origin) {
         // A failed email must not block sign-up; the user can ask for another from the banner.
-        await sendVerification(id, origin).catch((e) =>
-          console.error("[auth] verification email failed", e),
+        await sendVerification(id, origin).catch(() =>
+          console.error("[auth] verification email delivery failed"),
         );
       } else await deps.sql("select auth.mark_verified($1)", [id]);
       return startSession(id, userAgent);
@@ -481,8 +483,14 @@ export function createAuthService(deps: AuthDeps) {
       }
     },
 
-    /** Always resolves; the caller shows the same message whether or not the account exists. */
+    /** Delivery availability is installation-wide; account existence is never disclosed. */
     async requestReset(emailInput: string, origin: string): Promise<void> {
+      if (!deps.sendResetEmail)
+        throw new AuthError(
+          503,
+          "mail_unavailable",
+          "Password recovery is unavailable. Contact your administrator.",
+        );
       const email = String(emailInput ?? "")
         .trim()
         .toLowerCase();
@@ -498,8 +506,7 @@ export function createAuthService(deps: AuthDeps) {
       if (deps.sendResetEmail)
         await deps
           .sendResetEmail(email, link)
-          .catch((e) => console.error("[auth] reset email failed", e));
-      else console.warn("[auth] password reset requested but no email provider is configured");
+          .catch(() => console.error("[auth] reset email delivery failed"));
     },
 
     async resetPassword(token: string, password: string): Promise<void> {

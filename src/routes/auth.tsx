@@ -15,7 +15,6 @@ import {
   signInWithPassword,
   completeMfaSignIn,
   signUpWithPassword,
-  startSso,
 } from "@/lib/auth/flows";
 
 export const Route = createFileRoute("/auth")({
@@ -54,6 +53,7 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [sent, setSent] = useState(false);
+  const [recoveryUnavailable, setRecoveryUnavailable] = useState(false);
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
 
@@ -63,29 +63,23 @@ function AuthPage() {
     });
   }, [navigate, target]);
 
-  async function sso() {
-    const r = await startSso(email);
-    if (!r.ok) {
-      toast.error(r.message);
-      return;
-    }
-    window.location.assign(r.url);
-  }
-
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setUnconfirmed(false);
     try {
       if (mode === "forgot") {
-        await requestPasswordReset(email);
+        const result = await requestPasswordReset(email);
+        setRecoveryUnavailable(result === "unavailable");
         setSent(true);
         return;
       }
       if (mode === "in") {
         const found = await lookupSso(email);
         if (found?.requireSso) {
-          await sso();
+          toast.error(
+            "Single sign-on is unavailable on this installation. Contact your administrator.",
+          );
           return;
         }
         const r = await signInWithPassword(email, password);
@@ -97,7 +91,9 @@ function AuthPage() {
           }
           if (r.reason === "unconfirmed") setUnconfirmed(true);
           if (r.reason === "sso_required") {
-            await sso();
+            toast.error(
+              "Single sign-on is unavailable on this installation. Contact your administrator.",
+            );
             return;
           }
           toast.error(r.message);
@@ -193,7 +189,9 @@ function AuthPage() {
           </form>
         ) : mode === "forgot" && sent ? (
           <p role="status" className="mt-6 text-sm">
-            If an account exists for that address, a reset link is on its way.
+            {recoveryUnavailable
+              ? "Password recovery is unavailable on this installation. Contact your administrator."
+              : "If an account exists for that address, a reset link is on its way."}
           </p>
         ) : (
           <form onSubmit={submit} className={mode === "forgot" ? "mt-6 space-y-4" : "space-y-4"}>
@@ -245,9 +243,6 @@ function AuthPage() {
               }}
             >
               Forgot password?
-            </button>
-            <button type="button" className="text-primary" onClick={sso}>
-              Sign in with SSO
             </button>
           </div>
         )}

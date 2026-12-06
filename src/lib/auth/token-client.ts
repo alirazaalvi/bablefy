@@ -223,8 +223,11 @@ export function createTokenClient(post: Post, now: () => number = () => Date.now
       await refresh();
       return null;
     },
-    async requestReset(email: string): Promise<void> {
-      await post("/api/auth/reset", { email });
+    async requestReset(email: string): Promise<AuthFailure | null> {
+      const result = await post("/api/auth/reset", { email });
+      return result.status === 503 && result.body["code"] === "mail_unavailable"
+        ? failure(result)
+        : null;
     },
     async resetPassword(token: string, password: string): Promise<AuthFailure | null> {
       const r = await post("/api/auth/reset/confirm", { token, password });

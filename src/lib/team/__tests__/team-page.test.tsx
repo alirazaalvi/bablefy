@@ -5,8 +5,10 @@ import { supabaseMock } from "@/test/helpers/supabase-mock";
 
 let perms = new Set(["team.manage"]);
 let role = "admin";
+let orgId = "org1";
 const sendFn = vi.fn(
-  async (_: unknown) => ({ sent: true }) as { sent: true } | { sent: false; link: string },
+  async (_: unknown) =>
+    ({ sent: true }) as { sent: true } | { sent: false; link: string; reason?: "delivery_failed" },
 );
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: Record<string, unknown>) => ({ options }),
@@ -19,7 +21,7 @@ vi.mock("@/lib/team/team.functions", () => ({ sendInvitationEmailFn: (a: unknown
 vi.mock("@/lib/tenant", async (orig) => ({
   ...(await orig<typeof import("@/lib/tenant")>()),
   useTenant: () => ({
-    current: { id: "org1", name: "Acme", role },
+    current: { id: orgId, name: "Acme", role },
     userId: "me",
     hasPermission: (p: string) => perms.has(p),
     can: (r: string[]) => r.includes(role),
@@ -71,6 +73,7 @@ beforeEach(() => {
   supabaseMock.reset();
   perms = new Set(["team.manage"]);
   role = "admin";
+  orgId = "org1";
   sendFn.mockClear();
   sendFn.mockResolvedValue({ sent: true });
   vi.mocked(toast.success).mockClear();
@@ -260,6 +263,97 @@ describe("invitations (TEAM-2, TEAM-4)", () => {
     expect(await screen.findByLabelText("Invitation link")).toHaveValue(
       "https://app/accept-invite?token=abc",
     );
+  });
+
+  it("shows a manual invitation link and a safe message when delivery fails", async () => {
+    supabaseMock.onRpc("create_invitation", () => ({
+      id: "i2",
+      token: "t".repeat(40),
+      expires_at: "x",
+      email: "new@acme.com",
+    }));
+    sendFn.mockResolvedValue({
+      sent: false,
+      link: "https://app/accept-invite?token=manual",
+      reason: "delivery_failed",
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Invite member" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@acme.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+    expect(await screen.findByText(/Email delivery failed/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Invitation link")).toHaveValue(
+      "https://app/accept-invite?token=manual",
+    );
+  });
+
+  it("does not show a resent invitation link after switching organizations", async () => {
+    sendFn.mockResolvedValue({
+      sent: false,
+      link: "https://app/accept-invite?token=manual",
+      reason: "delivery_failed",
+    });
+    supabaseMock.onRpc("resend_invitation", () => ({
+      id: "i1",
+      token: "n".repeat(40),
+      expires_at: "x",
+      email: "new@acme.com",
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resend invitation to new@acme.com" }),
+    );
+    expect(await screen.findByLabelText("Resent invitation link")).toHaveValue(
+      "https://app/accept-invite?token=manual",
+    );
+    orgId = "org2";
+    view.rerender(tree());
+    await waitFor(() => expect(screen.queryByLabelText("Resent invitation link")).toBeNull());
+  });
+
+  it("does not reveal a delayed invitation result after an organization switch", async () => {
+    supabaseMock.onRpc("create_invitation", () => ({
+      id: "i2",
+      token: "t".repeat(40),
+      expires_at: "x",
+      email: "new@acme.com",
+    }));
+    let finish!: (value: { sent: false; link: string; reason: "delivery_failed" }) => void;
+    sendFn.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    fireEvent.click(await screen.findByRole("button", { name: "Invite member" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@acme.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+    await waitFor(() => expect(sendFn).toHaveBeenCalled());
+    orgId = "org2";
+    view.rerender(tree());
+    finish({
+      sent: false,
+      link: "https://app/accept-invite?token=private",
+      reason: "delivery_failed",
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Send invitation" })).not.toBeDisabled(),
+    );
+    expect(screen.queryByLabelText("Invitation link")).toBeNull();
+    expect(document.body.textContent).not.toContain("token=private");
   });
 
   it("shows duplicate-invite errors from the backend in the dialog", async () => {

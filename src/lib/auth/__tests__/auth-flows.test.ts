@@ -125,6 +125,14 @@ describe("auth flows", () => {
       await expect(requestPasswordReset("ghost@x.com")).resolves.toBeUndefined();
     });
 
+    it("reports only installation-wide mail unavailability while keeping account errors generic", async () => {
+      supabaseMock.auth.resetPasswordForEmail.mockResolvedValueOnce({
+        data: {},
+        error: Object.assign({ message: "unavailable" }, { code: "mail_unavailable" }),
+      });
+      await expect(requestPasswordReset("any@example.test")).resolves.toBe("unavailable");
+    });
+
     it("sets the new password with the emailed token", async () => {
       expect(await completePasswordReset("new-password", "tok")).toEqual({ ok: true });
       expect(supabaseMock.auth.resetPassword).toHaveBeenCalledWith("tok", "new-password");

@@ -189,64 +189,20 @@ describe("plan and usage (OPS-7)", () => {
   });
 });
 
-describe("single sign-on (AUTH-7)", () => {
-  it("is gated by plan and role", async () => {
-    plan = "Starter";
+describe("identity capability readiness", () => {
+  it("clearly marks unsupported SSO unavailable and does not offer a configuration form", async () => {
     renderPage();
-    expect(
-      await screen.findByText("Single sign-on requires the Enterprise plan"),
-    ).toBeInTheDocument();
-    document.body.innerHTML = "";
-    plan = "Enterprise";
+    expect(await screen.findByText("Single sign-on is unavailable")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save single sign-on" })).toBeNull();
+  });
+});
+
+describe("single sign-on readiness", () => {
+  it("does not fetch organization SSO configuration without management permission", async () => {
     perms = new Set(["org.manage"]);
     renderPage();
-    expect(await screen.findByText("SSO is not configured")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Email domains")).toBeNull();
-  });
-
-  it("validates, saves a SAML connection and keeps secrets out of the form", async () => {
-    renderPage();
-    fireEvent.change(await screen.findByLabelText("Email domains"), {
-      target: { value: "bad domain!" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save single sign-on" }));
-    expect(await screen.findByText(/not a valid domain/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Email domains"), { target: { value: "acme.com" } });
-    fireEvent.change(screen.getByLabelText("Identity provider metadata URL"), {
-      target: { value: "https://idp.example.com/meta" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save single sign-on" }));
-    await waitFor(() =>
-      expect(
-        supabaseMock.calls.find((c) => c.table === "sso_connections" && c.op === "upsert")?.payload,
-      ).toMatchObject({
-        org_id: "org1",
-        protocol: "saml",
-        domains: ["acme.com"],
-        default_role: "viewer",
-      }),
-    );
-    expect(saveSsoSecretFn).not.toHaveBeenCalled();
-  });
-
-  it("sends the OIDC client secret through the server function only", async () => {
-    renderPage();
-    fireEvent.change(await screen.findByLabelText("Protocol"), { target: { value: "oidc" } });
-    fireEvent.change(screen.getByLabelText("Email domains"), { target: { value: "acme.com" } });
-    fireEvent.change(screen.getByLabelText("Issuer URL"), {
-      target: { value: "https://login.acme.com" },
-    });
-    fireEvent.change(screen.getByLabelText("Client ID"), { target: { value: "abc" } });
-    fireEvent.change(screen.getByLabelText("Client secret"), {
-      target: { value: "super-secret-value" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save single sign-on" }));
-    await waitFor(() =>
-      expect(saveSsoSecretFn).toHaveBeenCalledWith({
-        data: { orgId: "org1", secret: "super-secret-value" },
-      }),
-    );
-    expect(JSON.stringify(supabaseMock.calls)).not.toContain("super-secret-value");
+    expect(await screen.findByText("Single sign-on is unavailable")).toBeInTheDocument();
+    expect(supabaseMock.calls.some((call) => call.table === "sso_connections")).toBe(false);
   });
 });
 

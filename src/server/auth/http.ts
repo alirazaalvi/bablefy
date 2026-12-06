@@ -80,7 +80,10 @@ export async function handleAuth(
   try {
     if (!deps.secret || deps.secret.length < 32) throw new Error("JWT_SECRET is not configured");
     const route = path.replace(/^\/+|\/+$/g, "");
-    if (request.method !== "POST" && !(request.method === "GET" && route === "me"))
+    if (
+      request.method !== "POST" &&
+      !(request.method === "GET" && ["me", "capabilities"].includes(route))
+    )
       return json(405, { error: "Method not allowed" });
     if (
       request.method === "POST" &&
@@ -195,6 +198,9 @@ export async function handleAuth(
       case "me":
         if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
         return json(200, { user: await deps.service.me(who.sub) });
+      case "capabilities":
+        if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
+        return json(200, deps.service.capabilities());
       case "password":
         if (!who) throw new AuthError(401, "not_authenticated", "Not signed in");
         await deps.service.changePassword(who.sub, who.sid, {

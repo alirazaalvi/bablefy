@@ -11,7 +11,8 @@ export interface InvitationAdmin {
 }
 
 /** Result when no provider is configured: the inviter gets the link to share manually. */
-export type SendOutcome = { sent: true } | { sent: false; link: string };
+export type SendOutcome =
+  { sent: true } | { sent: false; link: string; reason?: "delivery_failed" };
 
 export async function sendInvitationEmail(
   deps: { admin: InvitationAdmin; sender: EmailSender | null; userId: string; origin: string },
@@ -36,6 +37,11 @@ export async function sendInvitationEmail(
     role: String(inv["role"]),
     link,
   });
-  await deps.sender.send({ to: String(inv["email"]), ...msg });
-  return { sent: true };
+  try {
+    await deps.sender.send({ to: String(inv["email"]), ...msg });
+    return { sent: true };
+  } catch {
+    console.error("[email] invitation delivery failed");
+    return { sent: false, link, reason: "delivery_failed" };
+  }
 }

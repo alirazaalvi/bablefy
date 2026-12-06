@@ -173,3 +173,23 @@ describe("token client", () => {
     });
   });
 });
+
+it("exposes only the installation-wide reset unavailable response", async () => {
+  const unavailable = setup({
+    "/api/auth/reset": () => ({
+      status: 503,
+      body: { error: "Password recovery unavailable", code: "mail_unavailable" },
+    }),
+  });
+  expect(await unavailable.tokens.requestReset("known@example.test")).toMatchObject({
+    status: 503,
+    code: "mail_unavailable",
+  });
+  const other = setup({
+    "/api/auth/reset": () => ({
+      status: 404,
+      body: { error: "User not found", code: "not_found" },
+    }),
+  });
+  expect(await other.tokens.requestReset("unknown@example.test")).toBeNull();
+});

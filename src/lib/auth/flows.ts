@@ -130,11 +130,12 @@ export async function verifyEmailToken(token: string): Promise<Ok | Fail> {
 }
 
 /** Always resolves without revealing whether the account exists (AUTH-5). */
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(email: string): Promise<"unavailable" | void> {
   try {
-    await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
+    if (error?.code === "mail_unavailable") return "unavailable";
   } catch {
     // Deliberately swallowed: the UI shows the same confirmation either way.
   }
