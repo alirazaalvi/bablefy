@@ -26,3 +26,5 @@ The user approved correcting all five ownership and dependency gaps. The task ow
 ## Entitlement integration ownership follow-up
 
 ENT-1 and ENT-2 require the trusted installation mode used by PostgreSQL enforcement to agree with the application and self-hosted startup. The original entitlement file list omitted the database entry point, Compose startup and operator documentation needed to establish and verify that boundary. ENT-3 also requires updating the existing plan-usage API, which reads hosted plan rows directly. The task-group ownership now includes those integration files after the configuration and self-hosted work was merged.
+
+The full security audit further showed that mode verification must execute in the existing database transaction prelude before the tenant or anonymous role switch, without exposing a new anonymous function. The entitlement group now owns the affected runner and integration tests as well as the existing settings component test.

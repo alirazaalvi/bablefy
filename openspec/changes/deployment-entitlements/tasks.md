@@ -4,9 +4,9 @@
 
 **Owns files:**
 - `drizzle/migrations/*_deployment_entitlements.sql`, `src/test/db/deployment-entitlements.test.ts`
-- `src/server/entitlements/**`, `src/lib/entitlements/**`, `src/routes/api/entitlements/**`, `src/server/db/instance.ts`
+- `src/server/entitlements/**`, `src/lib/entitlements/**`, `src/routes/api/entitlements/**`, `src/server/db/instance.ts`, `src/server/db/runner.ts`, `src/server/db/neon.ts`, `src/server/db/pg-dev.ts`, `src/server/db/__tests__/self-host-runner.test.ts`
 - `compose.yaml`, `Dockerfile`, `scripts/self-host/**`, `docs/self-host/**`
-- `src/lib/settings/EntitlementsPanel.tsx`, `src/lib/settings/SettingsPanels.tsx`, `src/lib/settings/api.ts`, `src/lib/settings/__tests__/api.test.ts`, `src/lib/settings/__tests__/entitlements*`, `src/routes/_authenticated/settings.tsx`, `e2e/tests/deployment-entitlements.spec.ts`
+- `src/lib/settings/EntitlementsPanel.tsx`, `src/lib/settings/SettingsPanels.tsx`, `src/lib/settings/api.ts`, `src/lib/settings/__tests__/api.test.ts`, `src/lib/settings/__tests__/settings-page.test.tsx`, `src/lib/settings/__tests__/entitlements*`, `src/routes/_authenticated/settings.tsx`, `e2e/tests/deployment-entitlements.spec.ts`
 
 **Depends on:** deployment-configuration-safety for trusted deployment mode. Reconcile in-flight foundation TEN-2, TEN-9, OPS-7 and AIW-8 rather than duplicating their existing rules; saas-billing-lifecycle consumes hosted entitlements.
 
