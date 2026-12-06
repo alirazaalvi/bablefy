@@ -21,3 +21,8 @@ The user approved correcting all five ownership and dependency gaps. The task ow
 - The seven specs and audit notes are now committed locally as `f352c5e`, so the executor's base-contains-spec prerequisite is satisfied. No remote was pushed.
 - The deployment-configuration isolated worktree baseline passed: TypeScript validation and 42 smoke/CLI tests. This is baseline evidence, not implementation completion.
 - The task wording names general test categories; execution still needs concrete red/green evidence and the full coverage matrix for each requirement. Structural `openspec validate` passing does not prove that coverage.
+
+
+## Entitlement integration ownership follow-up
+
+ENT-1 and ENT-2 require the trusted installation mode used by PostgreSQL enforcement to agree with the application and self-hosted startup. The original entitlement file list omitted the database entry point, Compose startup and operator documentation needed to establish and verify that boundary. ENT-3 also requires updating the existing plan-usage API, which reads hosted plan rows directly. The task-group ownership now includes those integration files after the configuration and self-hosted work was merged.
