@@ -4,8 +4,9 @@
 
 **Owns files:**
 - `.github/workflows/deploy.yml`, `.github/workflows/hosted-smoke.yml`
-- `docs/operations/hosted/**`, `src/test/hosted/**`, `e2e/hosted/**`
-- `src/server/hosted-readiness/**`, `src/routes/api/public/hosted-readiness.ts`, `src/lib/settings/SettingsPanels.tsx`, `src/lib/settings/__tests__/hosted-region*`
+- `docs/operations/hosted/**`, `src/test/hosted/**`, `e2e/hosted/**`, `scripts/hosted/**`
+- `scripts/deploy-worker.mjs`, `cli/test/deploy-worker.test.mjs`, `src/routeTree.gen.ts`
+- `src/server/hosted-readiness/**`, `src/routes/api/public/hosted-readiness.ts`, `src/lib/settings/SettingsPanels.tsx`, `src/lib/settings/__tests__/hosted-region*`, `src/lib/hosted-readiness/**`, `src/components/tms/NewTenantDialog.tsx`, `src/routes/_authenticated/settings.tsx`
 
 **Depends on:** deployment-configuration-safety and deployment-entitlements, including the shared settings panel; reconcile and retain foundation TEN-1, TEN-5 and OPS-3. Screenshot storage and persona reports remain governed by their respective in-flight changes.
 

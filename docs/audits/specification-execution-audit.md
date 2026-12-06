@@ -39,3 +39,8 @@ IDR-2 needs the existing auth HTTP handler to return a uniform mail-unavailable 
 The identity group also owns the existing team-panel test so delivery failure and organization-switch handling for manual invitation links can be verified without weakening the prior invitation tests.
 
 The root README also described unconfigured recovery as silently accepted. Identity readiness now owns that documentation so it can reflect the uniform unavailable response.
+
+
+## Hosted operations integration ownership follow-up
+
+HSO-3 must replace hard-coded location claims in both settings and organization creation, pass the operator-provided location into the generated Worker configuration, and update the generated route for the readiness endpoint. HSO-2 also requires locally testable release-gate scripts. The task-group ownership now includes these integration surfaces.
