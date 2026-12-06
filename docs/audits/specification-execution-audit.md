@@ -35,3 +35,5 @@ Concurrent platform AI requests were confirmed to pass the same remaining-credit
 ## Identity readiness integration ownership follow-up
 
 IDR-2 needs the existing auth HTTP handler to return a uniform mail-unavailable result before looking up an account. IDR-1 also needs the existing SSO settings view to stop presenting an unavailable provider as operational. The task group now owns those integration files and the affected settings test. Signed-out users receive only the same non-secret recovery-unavailable response for every address; detailed capabilities remain authenticated.
+
+The identity group also owns the existing team-panel test so delivery failure and organization-switch handling for manual invitation links can be verified without weakening the prior invitation tests.
