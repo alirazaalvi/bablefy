@@ -4,7 +4,7 @@
 
 **Owns files:**
 - `src/server/config/**`, `src/lib/config/**`, `src/test/config/**`, `src/server.ts`, `src/server/__tests__/configuration*`
-- `cli/src/config.mjs`, `cli/test/**`, `scripts/sdk-gen/**`, `sdk/**`
+- `cli/src/config.mjs`, `cli/README.md`, `cli/test/**`, `scripts/sdk-gen/**`, `sdk/**`
 - `wrangler.json`, `package.json`, `scripts/preflight-deploy.sh`, `scripts/deploy-worker.*`, `docs/configuration/**`
 
 **Depends on:** none. Provide the configuration contract consumed by self-hosted-deployment; preserve existing CLI trust protections. The release-governance change follows this change for shared SDK metadata.
