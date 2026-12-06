@@ -1,6 +1,7 @@
 export interface Persona {
   id: string;
-  role: string;
+  role: "owner" | "admin" | "manager" | "translator" | "reviewer" | "viewer";
+  platformAdmin?: boolean;
   goals: readonly string[];
 }
 
@@ -12,6 +13,6 @@ export const personas: readonly Persona[] = [
   { id: "translator", role: "translator", goals: ["content", "translation", "help"] },
   { id: "reviewer", role: "reviewer", goals: ["review", "collaboration", "ai"] },
   { id: "viewer", role: "viewer", goals: ["content", "collaboration", "help"] },
-  { id: "developer", role: "developer", goals: ["delivery", "integration", "content"] },
-  { id: "platform-admin", role: "platform-admin", goals: ["platform-administration"] },
+  { id: "developer", role: "manager", goals: ["delivery", "integration", "content"] },
+  { id: "platform-admin", role: "owner", platformAdmin: true, goals: ["platform-administration"] },
 ];

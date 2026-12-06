@@ -34,3 +34,8 @@ describe("persona catalog", () => {
     );
   });
 });
+
+it("maps specialist personas to real organization roles", () => {
+  expect(personas.find((persona) => persona.id === "developer")?.role).toBe("manager");
+  expect(personas.find((persona) => persona.id === "platform-admin")).toMatchObject({role:"owner",platformAdmin:true});
+});
