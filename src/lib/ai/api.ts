@@ -24,6 +24,14 @@ export async function aiRun<T>(body: Record<string, unknown>): Promise<T> {
   return json.result as T;
 }
 
+export const askHelp = (orgId: string, question: string, currentGuide?: string) =>
+  aiRun<{ guide: string | null }>({
+    action: "help",
+    orgId,
+    question,
+    ...(currentGuide ? { currentGuide } : {}),
+  });
+
 export interface ReviewIssue {
   type: string;
   message: string;

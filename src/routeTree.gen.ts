@@ -20,6 +20,7 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
 import { Route as AuthenticatedGlossariesRouteImport } from './routes/_authenticated/glossaries'
+import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
@@ -114,6 +115,11 @@ const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
 const AuthenticatedGlossariesRoute = AuthenticatedGlossariesRouteImport.update({
   id: '/glossaries',
   path: '/glossaries',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHelpRoute = AuthenticatedHelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
@@ -340,6 +346,7 @@ export interface FileRoutesByFullPath {
   '/activity': typeof AuthenticatedActivityRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
+  '/help': typeof AuthenticatedHelpRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/review': typeof AuthenticatedReviewRoute
@@ -391,6 +398,7 @@ export interface FileRoutesByTo {
   '/activity': typeof AuthenticatedActivityRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
+  '/help': typeof AuthenticatedHelpRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/reports': typeof AuthenticatedReportsRoute
   '/review': typeof AuthenticatedReviewRoute
@@ -446,6 +454,7 @@ export interface FileRoutesById {
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/glossaries': typeof AuthenticatedGlossariesRoute
+  '/_authenticated/help': typeof AuthenticatedHelpRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
@@ -502,6 +511,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/assistant'
     | '/glossaries'
+    | '/help'
     | '/projects'
     | '/reports'
     | '/review'
@@ -553,6 +563,7 @@ export interface FileRouteTypes {
     | '/activity'
     | '/assistant'
     | '/glossaries'
+    | '/help'
     | '/projects'
     | '/reports'
     | '/review'
@@ -607,6 +618,7 @@ export interface FileRouteTypes {
     | '/_authenticated/activity'
     | '/_authenticated/assistant'
     | '/_authenticated/glossaries'
+    | '/_authenticated/help'
     | '/_authenticated/projects'
     | '/_authenticated/reports'
     | '/_authenticated/review'
@@ -760,6 +772,13 @@ declare module '@tanstack/react-router' {
       path: '/glossaries'
       fullPath: '/glossaries'
       preLoaderRoute: typeof AuthenticatedGlossariesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/help': {
+      id: '/_authenticated/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof AuthenticatedHelpRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/projects': {
@@ -1056,6 +1075,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
   AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
   AuthenticatedGlossariesRoute: typeof AuthenticatedGlossariesRoute
+  AuthenticatedHelpRoute: typeof AuthenticatedHelpRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
@@ -1073,6 +1093,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedActivityRoute: AuthenticatedActivityRoute,
   AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
   AuthenticatedGlossariesRoute: AuthenticatedGlossariesRoute,
+  AuthenticatedHelpRoute: AuthenticatedHelpRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,

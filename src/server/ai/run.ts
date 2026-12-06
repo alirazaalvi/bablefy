@@ -29,9 +29,16 @@ import {
 } from "@/server/ai/provenance";
 import { tooMany, type Limiter } from "@/server/ratelimit";
 import { ForbiddenError, QuotaExceededError } from "@/server/ai/translate";
+import { selectHelpGuide } from "@/server/ai/help";
 
 const id = z.string().uuid();
 const body = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("help"),
+    orgId: id,
+    question: z.string().trim().min(2).max(500),
+    currentGuide: z.string().max(40).optional(),
+  }),
   z.object({ action: z.literal("review"), translationIds: z.array(id).min(1).max(20) }),
   z.object({ action: z.literal("fix"), translationId: id }),
   z.object({ action: z.literal("lint_source"), projectId: id, keyIds: z.array(id).min(1).max(20) }),
@@ -94,6 +101,8 @@ export interface AiRunDeps extends Omit<AiDeps, "userId" | "can"> {
 
 export async function runAction(deps: AiDeps, req: AiRunRequest): Promise<unknown> {
   switch (req.action) {
+    case "help":
+      return selectHelpGuide(deps, req);
     case "review":
       return reviewTranslations(deps, { translationIds: req.translationIds, autoApprove: true });
     case "fix":

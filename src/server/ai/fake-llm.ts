@@ -11,6 +11,11 @@ const data = (user: string, label: RegExp): { label: string; body: string }[] =>
 export function createFakeLlm(): Llm {
   return {
     async complete({ system, user }) {
+      if (system.includes("You select a Bablefy help guide")) {
+        const q = data(user, /^request$/)[0]?.body ?? "";
+        const guide = /translat/i.test(q) ? "translate" : /invite|team/i.test(q) ? "team" : null;
+        return JSON.stringify({ guide });
+      }
       if (system.includes("senior localization reviewer")) {
         const t = data(user, /^translation$/)[0]?.body ?? "";
         const bad = /malo|BAD/i.test(t);

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AiNotice } from "@/components/tms/AiNotice";
 import { PageHeader } from "@/components/tms/status";
@@ -23,6 +23,7 @@ import { startRun } from "@/lib/workflows/api";
 import { errorMessage } from "@/lib/errors";
 import { fetchLocales, fetchProjects } from "@/lib/projects/api";
 import { tenantKey, useTenant } from "@/lib/tenant";
+import { helpHandoff } from "@/lib/help/guides";
 
 export const Route = createFileRoute("/_authenticated/assistant")({
   head: () => ({
@@ -42,6 +43,11 @@ interface Exchange {
 }
 
 function Assistant() {
+  const { current } = useTenant();
+  return <AssistantWorkspace key={current!.id} />;
+}
+
+function AssistantWorkspace() {
   const { current, hasPermission } = useTenant();
   const orgId = current!.id;
   const canAi = hasPermission("translations.ai");
@@ -50,10 +56,21 @@ function Assistant() {
   const [question, setQuestion] = useState("");
   const [log, setLog] = useState<Exchange[]>([]);
   const [picked, setPicked] = useState<Record<number, Set<string>>>({});
+  const handoffApplied = useRef(false);
   const projects = useQuery({
     queryKey: tenantKey("projects", orgId, "active"),
     queryFn: () => fetchProjects(orgId),
   });
+  useEffect(() => {
+    if (handoffApplied.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const handoff = helpHandoff(params, orgId, projects.data ?? []);
+    if (handoff) {
+      handoffApplied.current = true;
+      setProjectId(handoff.projectId);
+      setQuestion(handoff.prompt);
+    }
+  }, [orgId, projects.data]);
   const pid = projectId || projects.data?.[0]?.id || "";
   const { env } = useEnvironment();
   const ask = useMutation({

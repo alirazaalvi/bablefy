@@ -19,6 +19,7 @@ import {
   Users,
   Activity,
   ClipboardCheck,
+  CircleHelp,
   Sparkles,
   X,
 } from "lucide-react";
@@ -45,6 +46,7 @@ import { resendConfirmation } from "@/lib/auth/flows";
 import { useEnvironment } from "@/lib/projects/environment";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { guideForPath } from "@/lib/help/guides";
 import { toast } from "sonner";
 
 const NAV = [
@@ -58,6 +60,7 @@ const NAV = [
   { to: "/reports", label: "Reports", icon: BarChart3, admin: false },
   { to: "/workflows", label: "AI Workflows", icon: Bot, admin: false },
   { to: "/glossaries", label: "Glossaries & Memory", icon: BookOpen, admin: false },
+  { to: "/help", label: "Help", icon: CircleHelp, admin: false },
   { to: "/team", label: "Team & RBAC", icon: Users, admin: true },
   { to: "/settings", label: "Settings", icon: Settings, admin: true },
 ] as const;
@@ -120,7 +123,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           )}
         </Link>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-1 px-2 pt-3 lg:px-3">
+        <nav
+          aria-label="Main"
+          className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pt-3 lg:px-3"
+        >
           {nav.map((n, i) => {
             const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
             return (
@@ -297,6 +303,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-2 xl:gap-3">
             <SearchBox />
+            <Button asChild variant="ghost" size="sm">
+              <a
+                href={`/help?guide=${encodeURIComponent(guideForPath(path))}`}
+                aria-label="Help for this page"
+              >
+                <CircleHelp /> <span className="hidden sm:inline">Help</span>
+              </a>
+            </Button>
             {hasPermission("keys.manage") && (
               <Button onClick={() => setAddKey(true)} className="shadow-none">
                 <Plus /> <span className="hidden sm:inline">Add Key</span>
