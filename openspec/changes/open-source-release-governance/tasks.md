@@ -4,7 +4,7 @@
 
 **Owns files:**
 - `LICENSE`, `NOTICE`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/**`
-- `package.json`, `cli/package.json`, `sdk/js/package.json`, `scripts/check-release-metadata.*`
+- `package.json`, `cli/package.json`, SDK package metadata under `sdk/**`, `scripts/check-release-metadata.*`
 - `docs/releasing/**`, `.github/workflows/release-check.yml`
 
 **Depends on:** deployment-configuration-safety for shared SDK metadata. The user selected a permissive shared-core model, but the exact permissive license and rights review require maintainer/legal approval before publication. Coordinate release compatibility with self-hosted-deployment.

@@ -6,7 +6,7 @@ The current Worker identity and client defaults point at one hosted service and 
 
 ## Decisions and boundaries
 
-Create a typed installation configuration contract with mode, externally visible origin, service identity and optional integrations. Values are server-side unless explicitly public. For self-host clients require an explicit trusted destination before sending credentials; preserve the hosted default only for an explicitly selected hosted profile. Keep SDK generators and generated clients consistent, and use validated configuration in both runtimes.
+Create a typed installation configuration contract with mode, externally visible origin, service identity and optional integrations. Values are server-side unless explicitly public. For self-host clients require an explicit trusted destination before sending credentials; preserve the hosted default only for an explicitly selected hosted profile. Keep SDK generators and generated clients consistent, and use validated configuration in both runtimes. Integrate validation at the existing `src/server.ts` entry and wire generated Worker configuration into the deployment scripts.
 
 ## Alternatives and trade-offs
 

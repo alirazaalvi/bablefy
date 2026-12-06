@@ -20,4 +20,4 @@ In scope: the seven separately scoped changes listed below. Existing RLS, `org_i
 - `open-source-release-governance`: release/license governance; follows configuration for shared SDK metadata, with exact-license approval gate.
 - `saas-billing-lifecycle`: later-phase provider-neutral hosted billing; follows entitlements and hosted operations, with commercial/provider approval gates.
 
-Cross-change file overlaps require sequencing: `deployment-configuration-safety` owns generated SDK files before release governance touches SDK metadata. No automatic archive, commit, push, deployment, or public release is part of this specification task.
+Cross-change file overlaps require sequencing: `deployment-configuration-safety` owns generated SDK files and deployment scripts before release governance touches package metadata. Deployment entitlements owns the settings panel before hosted operations updates location disclosure. No automatic archive, commit, push, deployment, or public release is part of this specification task.

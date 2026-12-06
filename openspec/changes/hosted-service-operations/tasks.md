@@ -7,7 +7,7 @@
 - `docs/operations/hosted/**`, `src/test/hosted/**`, `e2e/hosted/**`
 - `src/server/hosted-readiness/**`, `src/routes/api/public/hosted-readiness.ts`, `src/lib/settings/SettingsPanels.tsx`, `src/lib/settings/__tests__/hosted-region*`
 
-**Depends on:** deployment-configuration-safety and deployment-entitlements; reconcile and retain foundation TEN-1, TEN-5 and OPS-3. Screenshot storage and persona reports remain governed by their respective in-flight changes.
+**Depends on:** deployment-configuration-safety and deployment-entitlements, including the shared settings panel; reconcile and retain foundation TEN-1, TEN-5 and OPS-3. Screenshot storage and persona reports remain governed by their respective in-flight changes.
 
 - [ ] 1.1 Add hosted isolation tests for API, tenant caches, jobs and object boundaries for HSO-1 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
 - [ ] 1.2 Add staged deployment, migration, smoke and recovery gates with operational runbooks for HSO-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: architect, tester.

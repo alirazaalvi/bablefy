@@ -5,7 +5,7 @@
 **Owns files:**
 - `drizzle/migrations/*_saas_billing.sql`, `src/test/db/saas-billing.test.ts`
 - `src/server/billing/**`, `src/routes/api/billing/**`
-- `src/lib/billing/**`, `src/routes/_authenticated/billing.tsx`, `e2e/tests/billing.spec.ts`
+- `src/lib/billing/**`, `src/routes/_authenticated/billing.tsx`, `src/components/tms/AppShell.tsx`, `src/routeTree.gen.ts`, `e2e/tests/billing.spec.ts`
 
 **Depends on:** Later phase; depends on deployment-entitlements and hosted-service-operations. The payment provider, commercial pricing, tax policy and launch jurisdiction require maintainer approval before implementation; provider-neutral contracts below do not select them.
 
