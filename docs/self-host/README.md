@@ -13,6 +13,9 @@ This deployment uses the shared Bablefy application, PostgreSQL 16, an explicit 
    CRON_SECRET=<random-hex>
    BABLEFY_PUBLIC_ORIGIN=https://translations.example.org
    BABLEFY_PORT=3000
+   BABLEFY_SELF_HOST_PROJECT_LIMIT=3
+   BABLEFY_SELF_HOST_MEMBER_LIMIT=10
+   BABLEFY_SELF_HOST_AI_CREDIT_LIMIT=10000
    ```
 
 2. Place an HTTPS reverse proxy in front of the application for a public installation. Point the public origin at that proxy without a trailing slash. Local testing may use `http://localhost:3000`. Protect the environment file and do not commit it or share the secrets.
@@ -20,6 +23,8 @@ This deployment uses the shared Bablefy application, PostgreSQL 16, an explicit 
 4. Open the public origin, sign up, create an organization and a project. Repeat sign-in after `docker compose restart app` to verify persistence. The service fails before listening if its required configuration is invalid.
 
 Optional `EMAIL_API_URL`, `EMAIL_API_KEY`, and `EMAIL_FROM` configure the existing email provider. Optional `PLATFORM_AI_API_KEY` and `PLATFORM_EMBEDDINGS_API_KEY` enable their existing integrations. With no email provider, email delivery is unavailable. The Node deployment does not configure the Cloudflare R2 screenshot binding; screenshot storage is unavailable until an object-store adapter is provided. If you add an external object store, include it in your backup and restore procedures.
+
+The three `BABLEFY_SELF_HOST_*_LIMIT` settings are installation-wide operator configuration. Each accepts a non-negative integer or the explicit value `unlimited`. The defaults are 3 projects, 10 members and 10,000 platform AI credits per organization; organization-owned provider usage remains separate from the platform AI credit limit. For example, set `BABLEFY_SELF_HOST_PROJECT_LIMIT=unlimited` to remove the project cap. Apply changes by rerunning `docker compose up -d`; the migration service validates and writes the configured policy before the app starts. Hosted plan assignments and usage are preserved. The application rejects database access when its trusted deployment mode differs from the database policy. Platform AI requests reserve estimated credits before calling a provider, record actual usage afterward, and release unused credits; abandoned reservations expire after one hour. If a provider response exceeds its estimate, the actual usage is recorded and the result is rejected when it exceeds the remaining quota. Credits are a usage measure, so use the provider's own spending limits for monetary cost control.
 
 For client configuration and hosted-profile migration, see [installation configuration](../configuration/README.md).
 

@@ -40,28 +40,33 @@ export const deleteOrg = (orgId: string, confirmName: string) =>
 // Plan and usage (OPS-7) ----------------------------------------------------------------------------
 export interface PlanUsage {
   plan: string;
+  mode: "hosted" | "self-hosted";
   credits: { used: number; quota: number | null };
   members: { used: number; limit: number | null };
   projects: { used: number; limit: number | null };
 }
-export async function fetchPlanUsage(orgId: string, plan: string): Promise<PlanUsage> {
-  const [usage, limits, members, stats] = await Promise.all([
+export async function fetchPlanUsage(orgId: string, _plan: string): Promise<PlanUsage> {
+  const [usage, policy, members, stats] = await Promise.all([
     supabase.rpc("usage_summary", { _org: orgId }),
-    supabase
-      .from("plan_limits")
-      .select("mt_credits, members, projects")
-      .eq("plan", plan)
-      .maybeSingle(),
+    supabase.rpc("effective_entitlements" as never, { _org: orgId } as never),
     supabase.rpc("list_members", { _org: orgId }),
     supabase.rpc("project_stats", { _org: orgId }),
   ]);
-  const u = (usage.data as { used: string | number; quota: number | null }[] | null)?.[0];
-  const l = limits.data as { mt_credits: number; members: number; projects: number } | null;
+  const u = (check(usage) as { used: string | number; quota: number | null }[] | null)?.[0];
+  const p = check(policy) as {
+    mode: "hosted" | "self-hosted";
+    plan: string;
+    mt_credits: number | null;
+    members: number | null;
+    projects: number | null;
+  } | null;
+  if (!p) throw new Error("Effective entitlement policy is unavailable.");
   return {
-    plan,
-    credits: { used: Number(u?.used ?? 0), quota: u?.quota ?? l?.mt_credits ?? null },
-    members: { used: (members.data as unknown[] | null)?.length ?? 0, limit: l?.members ?? null },
-    projects: { used: (stats.data as unknown[] | null)?.length ?? 0, limit: l?.projects ?? null },
+    plan: p.plan,
+    mode: p.mode,
+    credits: { used: Number(u?.used ?? 0), quota: p.mt_credits },
+    members: { used: (check(members) as unknown[] | null)?.length ?? 0, limit: p.members },
+    projects: { used: (check(stats) as unknown[] | null)?.length ?? 0, limit: p.projects },
   };
 }
 export const limitLabel = (used: number, limit: number | null) =>

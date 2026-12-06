@@ -1,4 +1,4 @@
-// Development-only: node-postgres runner for a local Postgres. Never imported by production builds (see instance.ts).
+// TCP PostgreSQL runner for Node deployments and local development; excluded from Cloudflare builds.
 import pg from "pg";
 import { createPgRunner } from "./runner";
 import type { Runner } from "./types";
@@ -16,10 +16,10 @@ export function pgConn(client: pg.PoolClient) {
 }
 
 let runner: Runner | undefined;
-export function getPoolRunner(url: string): Runner {
+export function getPoolRunner(url: string, deploymentMode?: string): Runner {
   if (!runner) {
     const pool = new pg.Pool({ connectionString: url, max: 10 });
-    runner = createPgRunner(async () => pgConn(await pool.connect()));
+    runner = createPgRunner(async () => pgConn(await pool.connect()), deploymentMode);
   }
   return runner;
 }

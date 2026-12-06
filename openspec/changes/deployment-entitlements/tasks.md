@@ -11,10 +11,10 @@
 
 **Depends on:** deployment-configuration-safety for trusted deployment mode. Reconcile in-flight foundation TEN-2, TEN-9, OPS-7 and AIW-8 rather than duplicating their existing rules; saas-billing-lifecycle consumes hosted entitlements.
 
-- [ ] 1.1 Implement and test trusted profile selection and server-side effective policy for ENT-1 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.2 Migrate and test SQL resource and AI limits with existing hosted plan data for ENT-2, ENT-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.3 Expose effective policy in tenant-keyed settings with organization-switch and browser acceptance tests for ENT-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: frontend-developer, tester.
-- [ ] 1.4 Reserve and reconcile platform AI credits atomically across concurrent provider calls, releasing failed or unused reservations and expiring abandoned ones — verify: concurrent quota, failure, accounting and provider tests pass. Owner: backend-developer, tester.
+- [x] 1.1 Implement and test trusted profile selection and server-side effective policy for ENT-1 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.2 Migrate and test SQL resource and AI limits with existing hosted plan data for ENT-2, ENT-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.3 Expose effective policy in tenant-keyed settings with organization-switch and browser acceptance tests for ENT-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: frontend-developer, tester.
+- [x] 1.4 Reserve and reconcile platform AI credits atomically across concurrent provider calls, releasing failed or unused reservations and expiring abandoned ones — verify: concurrent quota, failure, accounting and provider tests pass. Owner: backend-developer, tester.
 
 ## Requirement coverage matrix
 

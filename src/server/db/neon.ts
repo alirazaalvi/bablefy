@@ -13,11 +13,11 @@ export function cleanUrl(url: string): string {
  * Neon serverless runner: each call is one HTTPS round trip that runs a non-interactive transaction
  * (begin … commit), so it works from Cloudflare Workers without holding connections between requests.
  */
-export function createNeonRunner(url: string): Runner {
+export function createNeonRunner(url: string, deploymentMode?: string): Runner {
   const sql = neon(cleanUrl(url));
   return {
     async run(identity, statements) {
-      const all = [...prelude(identity), ...statements];
+      const all = [...prelude(identity, 8000, deploymentMode), ...statements];
       const results = (await sql.transaction(
         all.map((s) => sql.query(s.sql, s.params ?? [])),
       )) as Rows[];

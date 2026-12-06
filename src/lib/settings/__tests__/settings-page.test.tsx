@@ -70,7 +70,13 @@ beforeEach(() => {
     c.op === "select" ? { id: "org1", name: "Acme Corp", region: "EU (Frankfurt)", plan } : null,
   );
   supabaseMock.onRpc("usage_summary", () => [{ used: "7200", quota: 10000, period_start: "x" }]);
-  supabaseMock.onTable("plan_limits", () => ({ mt_credits: 10000, members: 10, projects: 3 }));
+  supabaseMock.onRpc("effective_entitlements", () => ({
+    mode: "hosted",
+    plan: "Starter",
+    mt_credits: 10000,
+    members: 10,
+    projects: 3,
+  }));
   supabaseMock.onRpc("list_members", () => [
     { user_id: "me", display_name: "Olga", email: "olga@acme.com" },
     { user_id: "u2", display_name: null, email: "maria@acme.com" },
@@ -247,7 +253,11 @@ describe("single sign-on (AUTH-7)", () => {
 describe("machine translation (AIW-1)", () => {
   it("saves the default model and explains platform metering", async () => {
     renderPage();
-    expect(await screen.findByText(/Platform provider availability depends on a configured platform key/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /Platform provider availability depends on a configured platform key/,
+      ),
+    ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Default model"), {
       target: { value: "claude-opus-5-5" },
     });
@@ -472,5 +482,7 @@ describe("audit log (OPS-3)", () => {
 
 it("does not claim the platform provider works when its key status is unknown", async () => {
   renderPage();
-  expect(await screen.findByText(/Platform provider availability depends on a configured platform key/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Platform provider availability depends on a configured platform key/),
+  ).toBeInTheDocument();
 });

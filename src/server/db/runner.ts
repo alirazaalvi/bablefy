@@ -13,7 +13,11 @@ import {
 const ROLES = new Set(["authenticated", "service_role", "anon"]);
 
 /** The statements that open every transaction: claims for auth.uid()/auth.role(), a timeout, then the role switch. */
-export function prelude(identity: Identity, statementTimeoutMs = 8000): Statement[] {
+export function prelude(
+  identity: Identity,
+  statementTimeoutMs = 8000,
+  deploymentMode?: string,
+): Statement[] {
   if (!ROLES.has(identity.role)) throw new Error("Invalid role");
   return [
     {
@@ -21,6 +25,9 @@ export function prelude(identity: Identity, statementTimeoutMs = 8000): Statemen
       params: [identity.sub ?? "", identity.email ?? "", identity.role],
     },
     { sql: `set local statement_timeout = ${Math.max(1000, Math.floor(statementTimeoutMs))}` },
+    ...(deploymentMode
+      ? [{ sql: "select public.assert_deployment_mode($1)", params: [deploymentMode] }]
+      : []),
     // Runs before the role switch, so it costs no extra round trip and callers cannot reach it themselves.
     ...(identity.sid !== undefined
       ? [{ sql: "select auth.require_session($1, $2)", params: [identity.sid, identity.sub ?? ""] }]
@@ -34,13 +41,13 @@ interface PgConn {
   release(): void;
 }
 /** Interactive-transaction runner over a connection factory (node-postgres pool; used in tests and tooling). */
-export function createPgRunner(connect: () => Promise<PgConn>): Runner {
+export function createPgRunner(connect: () => Promise<PgConn>, deploymentMode?: string): Runner {
   return {
     async run(identity, statements) {
       const c = await connect();
       try {
         await c.query("begin");
-        for (const p of prelude(identity)) await c.query(p.sql, p.params);
+        for (const p of prelude(identity, 8000, deploymentMode)) await c.query(p.sql, p.params);
         const out: Rows[] = [];
         for (const s of statements) out.push((await c.query(s.sql, s.params)).rows);
         await c.query("commit");

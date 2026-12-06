@@ -22,6 +22,6 @@ it("uses the TCP PostgreSQL runner for an explicitly self-hosted production depl
   vi.stubEnv("DATABASE_URL", "postgres://local/test");
   const { getRunner } = await import("../instance");
   await getRunner().run({ role: "anon" }, []);
-  expect(mocks.pg).toHaveBeenCalledWith("postgres://local/test");
+  expect(mocks.pg).toHaveBeenCalledWith("postgres://local/test", "self-hosted");
   expect(mocks.neon).not.toHaveBeenCalled();
 });

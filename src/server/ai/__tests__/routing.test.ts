@@ -215,6 +215,9 @@ describe("openLlm routing", () => {
               ? { source: "organization", provider: "anthropic", model: "claude-sonnet-5-5" }
               : { source: "platform", provider: "platform", model: "claude-sonnet-5-5" },
           assert_quota: null,
+          reserve_platform_ai_credits: "reservation-1",
+          settle_platform_ai_credits: true,
+          release_platform_ai_credits: null,
           ai_project_over_budget: false,
           record_ai_usage: 1,
         };
@@ -259,6 +262,28 @@ describe("openLlm routing", () => {
     return { d, made, used };
   }
   const sink = () => vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  it("reserves platform credits before a model call and releases the hold afterward", async () => {
+    const { d } = deps({});
+    const rpc = vi.spyOn(d.admin, "rpc");
+    const opened = await openLlm(d, "org", "proj", "review");
+    await opened.llm.complete({ system: "s", user: "u" });
+    const names = rpc.mock.calls.map((call) => call[0]);
+    expect(names).toContain("reserve_platform_ai_credits");
+    expect(names).toContain("settle_platform_ai_credits");
+    expect(names).toContain("release_platform_ai_credits");
+    expect(names.indexOf("reserve_platform_ai_credits")).toBeLessThan(
+      names.indexOf("settle_platform_ai_credits"),
+    );
+  });
+
+  it("releases a reservation when the provider fails", async () => {
+    const { d } = deps({ failing: () => new LlmError("provider failed") });
+    const rpc = vi.spyOn(d.admin, "rpc");
+    const opened = await openLlm(d, "org", null, "review");
+    await expect(opened.llm.complete({ system: "s", user: "u" })).rejects.toThrow();
+    expect(rpc.mock.calls.map((call) => call[0])).toContain("release_platform_ai_credits");
+  });
 
   it("changes nothing without routing settings", async () => {
     const { d, used } = deps({});

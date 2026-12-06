@@ -29,6 +29,9 @@ function harness(
         ai_correction_examples: opts.examples ?? examples,
         resolve_provider: { source: "platform", provider: "platform", model: "claude-sonnet-5-5" },
         assert_quota: null,
+        reserve_platform_ai_credits: "reservation-1",
+        settle_platform_ai_credits: true,
+        release_platform_ai_credits: null,
         ai_project_over_budget: false,
         record_ai_usage: 1,
       };
@@ -131,7 +134,7 @@ describe("runStyleLearning", () => {
     const admin = {
       from: inner.from,
       rpc: (n: string, a: Record<string, unknown>) =>
-        n === "assert_quota"
+        n === "reserve_platform_ai_credits"
           ? Promise.resolve({ data: null, error: { message: "Quota used up" } })
           : inner.rpc(n, a),
     };

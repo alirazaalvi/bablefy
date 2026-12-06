@@ -47,6 +47,9 @@ describe("POST /api/ai/translate", () => {
     supabaseMock.onTable("translations", () => [
       { key_id: uuid(2), locale: "es", value: "", status: "untranslated" },
     ]);
+    supabaseMock.onRpc("reserve_platform_ai_credits", () => "reservation-1");
+    supabaseMock.onRpc("settle_platform_ai_credits", () => true);
+    supabaseMock.onRpc("release_platform_ai_credits", () => null);
     supabaseMock.onRpc("resolve_provider", () => ({
       source: "platform",
       provider: "platform",
@@ -116,7 +119,7 @@ describe("POST /api/ai/translate", () => {
         )
       ).status,
     ).toBe(403);
-    supabaseMock.onRpc("assert_quota", () => ({
+    supabaseMock.onRpc("reserve_platform_ai_credits", () => ({
       data: null,
       error: { message: "MT credit quota exceeded for this billing period" },
     }));

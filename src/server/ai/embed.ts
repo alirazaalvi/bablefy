@@ -90,20 +90,38 @@ export function makeEmbedFor(deps: Deps): EmbedFor {
       async embed(texts) {
         const chars = texts.reduce((n, t) => n + Math.min(t.length, 8000), 0);
         const credits = Math.max(1, Math.ceil(chars / 1000));
-        const q = await deps.admin.rpc("assert_quota", {
+        const q = await deps.admin.rpc("reserve_platform_ai_credits", {
           _org: orgId,
           _needed: credits,
-          _source: "platform",
         });
         if (q.error) throw new Error(q.error.message);
-        const out = await inner.embed(texts);
-        await deps.admin.rpc("record_ai_usage", {
-          _org: orgId,
-          _project: null,
-          _chars: chars,
-          _feature: "embeddings",
-        });
-        return out;
+        if (typeof q.data !== "string" || !q.data)
+          throw new Error("Could not reserve platform AI credits.");
+        const reservation = q.data;
+        try {
+          const out = await inner.embed(texts);
+          const recorded = await deps.admin.rpc("settle_platform_ai_credits", {
+            _reservation: reservation,
+            _project: null,
+            _run: null,
+            _chars: chars,
+            _feature: "embeddings",
+            _final: true,
+          });
+          if (recorded.error) throw new Error("Could not record platform AI usage.");
+          if (recorded.data !== true)
+            throw new Error("AI usage exceeded the available credit quota.");
+          return out;
+        } finally {
+          try {
+            const released = await deps.admin.rpc("release_platform_ai_credits", {
+              _reservation: reservation,
+            });
+            if (released.error) console.error("[ai] Could not release platform credit reservation");
+          } catch {
+            console.error("[ai] Could not release platform credit reservation");
+          }
+        }
       },
     };
   };

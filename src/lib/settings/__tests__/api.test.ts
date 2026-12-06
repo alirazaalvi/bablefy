@@ -27,12 +27,19 @@ describe("settings api", () => {
 
   it("assembles plan usage and formats limits", async () => {
     supabaseMock.onRpc("usage_summary", () => [{ used: "7200", quota: 10000, period_start: "x" }]);
-    supabaseMock.onTable("plan_limits", () => ({ mt_credits: 10000, members: 10, projects: 3 }));
+    supabaseMock.onRpc("effective_entitlements", () => ({
+      mode: "hosted",
+      plan: "Starter",
+      mt_credits: 10000,
+      members: 10,
+      projects: 3,
+    }));
     supabaseMock.onRpc("list_members", () => [{}, {}, {}]);
     supabaseMock.onRpc("project_stats", () => [{}]);
     const u = await api.fetchPlanUsage("org1", "Starter");
     expect(u).toEqual({
       plan: "Starter",
+      mode: "hosted",
       credits: { used: 7200, quota: 10000 },
       members: { used: 3, limit: 10 },
       projects: { used: 1, limit: 3 },
@@ -42,6 +49,28 @@ describe("settings api", () => {
     expect(api.percentUsed(7200, 10000)).toBe(72);
     expect(api.percentUsed(20000, 10000)).toBe(100);
     expect(api.percentUsed(5, null)).toBe(0);
+  });
+
+  it("shows the effective policy for the selected organization, including unlimited limits", async () => {
+    supabaseMock.onRpc("effective_entitlements", (args) =>
+      args["_org"] === "org1"
+        ? { mode: "self-hosted", plan: "Starter", projects: null, members: 2, mt_credits: null }
+        : { mode: "hosted", plan: "Growth", projects: 20, members: 25, mt_credits: 100000 },
+    );
+    supabaseMock.onRpc("usage_summary", () => [{ used: "4", quota: null }]);
+    supabaseMock.onRpc("list_members", () => [{}]);
+    supabaseMock.onRpc("project_stats", () => [{}]);
+    const first = await api.fetchPlanUsage("org1", "Starter");
+    const second = await api.fetchPlanUsage("org2", "Growth");
+    expect(first.projects.limit).toBeNull();
+    expect(first.members.limit).toBe(2);
+    expect(first.credits.quota).toBeNull();
+    expect(second.projects.limit).toBe(20);
+    expect(
+      supabaseMock.rpcCalls
+        .filter((call) => call.name === "effective_entitlements")
+        .map((call) => call.args),
+    ).toEqual([{ _org: "org1" }, { _org: "org2" }]);
   });
 
   it("saves the default model and manages providers", async () => {

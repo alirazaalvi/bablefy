@@ -208,50 +208,73 @@ export async function openLlm(
   const metered: Llm = {
     async complete(r) {
       const inChars = r.system.length + r.user.length;
-      if (source === "platform") {
-        const q = await deps.admin.rpc("assert_quota", {
-          _org: orgId,
-          _needed: credits(inChars + 2000),
-          _source: "platform",
-        });
-        if (q.error) {
-          // Not a spent quota: say what to do instead.
-          if (/verify your email/i.test(q.error.message))
-            throw new AiUnavailableError(q.error.message);
-          throw new QuotaExceededError(q.error.message);
-        }
-      }
-      // A project's budget is the team's own limit, so it holds whichever key pays.
+      // Project budgets are checked before acquiring a platform credit hold.
       if (projectId) {
         const over = await deps.admin.rpc("ai_project_over_budget", {
           _project: projectId,
           _needed: credits(inChars + 2000),
         });
+        if (over.error) throw new Error("Could not check the project AI budget.");
         if (over.data === true)
           throw new BudgetExceededError("This project's monthly AI budget is used up.");
       }
-      let out: string;
-      try {
-        out = await inner.complete(r);
-      } catch (e) {
-        if (e instanceof LlmError) throw e;
-        throw new LlmError("The AI provider could not be reached");
+      let reservation: string | null = null;
+      if (source === "platform") {
+        const q = await deps.admin.rpc("reserve_platform_ai_credits", {
+          _org: orgId,
+          _needed: credits(inChars + 2000),
+        });
+        if (q.error) {
+          if (/verify your email/i.test(q.error.message))
+            throw new AiUnavailableError(q.error.message);
+          throw new QuotaExceededError(q.error.message);
+        }
+        if (typeof q.data !== "string" || !q.data)
+          throw new Error("Could not reserve platform AI credits.");
+        reservation = q.data;
       }
-      if (source === "platform")
-        await deps.admin.rpc("record_ai_usage", {
-          _org: orgId,
-          _project: projectId,
-          _chars: inChars + out.length,
-          _feature: feature,
-        });
-      else
-        await deps.admin.rpc("record_own_ai_usage", {
-          _org: orgId,
-          _project: projectId,
-          _chars: inChars + out.length,
-          _feature: feature,
-        });
-      return out;
+      try {
+        let out: string;
+        try {
+          out = await inner.complete(r);
+        } catch (e) {
+          if (e instanceof LlmError) throw e;
+          throw new LlmError("The AI provider could not be reached");
+        }
+        if (reservation) {
+          const recorded = await deps.admin.rpc("settle_platform_ai_credits", {
+            _reservation: reservation,
+            _project: projectId,
+            _run: null,
+            _chars: inChars + out.length,
+            _feature: feature,
+            _final: true,
+          });
+          if (recorded.error) throw new Error("Could not record platform AI usage.");
+          if (recorded.data !== true)
+            throw new QuotaExceededError("AI usage exceeded the available credit quota.");
+        } else {
+          const recorded = await deps.admin.rpc("record_own_ai_usage", {
+            _org: orgId,
+            _project: projectId,
+            _chars: inChars + out.length,
+            _feature: feature,
+          });
+          if (recorded.error) throw new Error("Could not record organization AI usage.");
+        }
+        return out;
+      } finally {
+        if (reservation) {
+          try {
+            const released = await deps.admin.rpc("release_platform_ai_credits", {
+              _reservation: reservation,
+            });
+            if (released.error) console.error("[ai] Could not release platform credit reservation");
+          } catch {
+            console.error("[ai] Could not release platform credit reservation");
+          }
+        }
+      }
     },
   };
   return { llm: metered, model: primary.model, served: routed.served, source };

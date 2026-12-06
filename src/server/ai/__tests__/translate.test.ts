@@ -66,7 +66,7 @@ const stored = () =>
     .filter((c) => c.name === "system_set_translation" || c.name === "system_fill_translation")
     .map((c) => c.args);
 const usage = () =>
-  supabaseMock.rpcCalls.filter((c) => c.name === "record_mt_usage").map((c) => c.args);
+  supabaseMock.rpcCalls.filter((c) => c.name === "settle_platform_ai_credits").map((c) => c.args);
 
 beforeEach(() => {
   supabaseMock.reset();
@@ -82,6 +82,9 @@ beforeEach(() => {
   }));
   supabaseMock.onRpc("glossary_terms_for", () => []);
   supabaseMock.onRpc("assert_quota", () => null);
+  supabaseMock.onRpc("reserve_platform_ai_credits", () => "reservation-1");
+  supabaseMock.onRpc("settle_platform_ai_credits", () => true);
+  supabaseMock.onRpc("release_platform_ai_credits", () => null);
   supabaseMock.onRpc("system_set_translation", () => null);
   supabaseMock.onRpc("system_fill_translation", () => true);
   supabaseMock.onRpc("record_mt_usage", () => 1);
@@ -102,6 +105,42 @@ describe("placeholder checks", () => {
 });
 
 describe("translateItems", () => {
+  it("reserves per-item credits for a batch and releases any unused hold", async () => {
+    await translateItems(
+      deps(),
+      req([
+        { keyId: "k1", locale: "es" },
+        { keyId: "k2", locale: "es" },
+      ]),
+    );
+    expect(
+      supabaseMock.rpcCalls.find((call) => call.name === "reserve_platform_ai_credits")?.args,
+    ).toEqual({ _org: "org1", _needed: 2 });
+    expect(
+      supabaseMock.rpcCalls.filter((call) => call.name === "settle_platform_ai_credits"),
+    ).toHaveLength(2);
+    expect(supabaseMock.rpcCalls.some((call) => call.name === "release_platform_ai_credits")).toBe(
+      true,
+    );
+  });
+
+  it("releases a batch hold if its provider fails", async () => {
+    await translateItems(
+      deps({
+        reply: () => {
+          throw new Error("provider failed");
+        },
+      }),
+      req([{ keyId: "k1", locale: "es" }]),
+    );
+    expect(supabaseMock.rpcCalls.some((call) => call.name === "reserve_platform_ai_credits")).toBe(
+      true,
+    );
+    expect(supabaseMock.rpcCalls.some((call) => call.name === "release_platform_ai_credits")).toBe(
+      true,
+    );
+  });
+
   it("translates with the model, keeps placeholders, stores the result as ai and charges the platform", async () => {
     const out = await translateItems(
       deps({
@@ -127,18 +166,27 @@ describe("translateItems", () => {
     });
     expect(usage()).toEqual([
       {
-        _org: "org1",
+        _reservation: "reservation-1",
         _project: "p1",
-        _chars: "Welcome back, {name}!".length,
-        _source: "platform",
         _run: null,
+        _chars: "Welcome back, {name}!".length,
+        _feature: "translation",
+        _final: false,
       },
-      { _org: "org1", _project: "p1", _chars: 4, _source: "platform", _run: null },
+      {
+        _reservation: "reservation-1",
+        _project: "p1",
+        _run: null,
+        _chars: 4,
+        _feature: "translation",
+        _final: false,
+      },
     ]);
-    expect(supabaseMock.rpcCalls.find((c) => c.name === "assert_quota")?.args).toEqual({
+    expect(
+      supabaseMock.rpcCalls.find((c) => c.name === "reserve_platform_ai_credits")?.args,
+    ).toEqual({
       _org: "org1",
-      _needed: 1,
-      _source: "platform",
+      _needed: 2,
     });
     expect(calls[0]).toMatchObject({
       provider: "anthropic",
@@ -166,7 +214,7 @@ describe("translateItems", () => {
     expect(out[0]).toMatchObject({ status: "ai", value: "Guardar", via: "tm" });
     expect(calls).toEqual([]);
     expect(usage()).toEqual([]);
-    expect(supabaseMock.rpcCalls.some((c) => c.name === "assert_quota")).toBe(false);
+    expect(supabaseMock.rpcCalls.some((c) => c.name === "reserve_platform_ai_credits")).toBe(false);
     expect(stored()[0]).toMatchObject({ _value: "Guardar", _status: "ai" });
   });
 
@@ -309,7 +357,9 @@ describe("translateItems", () => {
       model: "m",
     }));
     supabaseMock.onRpc("glossary_terms_for", () => []);
-    supabaseMock.onRpc("assert_quota", () => null);
+    supabaseMock.onRpc("reserve_platform_ai_credits", () => "reservation-1");
+    supabaseMock.onRpc("settle_platform_ai_credits", () => true);
+    supabaseMock.onRpc("release_platform_ai_credits", () => null);
     supabaseMock.onRpc("system_fill_translation", () => true);
     supabaseMock.onRpc("record_mt_usage", () => 1);
     supabaseMock.onRpc("ai_batch_open", () => {
@@ -488,7 +538,7 @@ describe("translateItems", () => {
   });
 
   it("rejects the whole batch when the quota is exhausted, before any model call", async () => {
-    supabaseMock.onRpc("assert_quota", () => ({
+    supabaseMock.onRpc("reserve_platform_ai_credits", () => ({
       data: null,
       error: { message: "MT credit quota exceeded for this billing period" },
     }));
@@ -537,7 +587,7 @@ describe("translateItems", () => {
       req([{ keyId: "k1", locale: "es" }]),
     );
     expect(calls[0]).toMatchObject({ provider: "openai", apiKey: "dec(v1.x.y)", model: "gpt-4o" });
-    expect(supabaseMock.rpcCalls.some((c) => c.name === "assert_quota")).toBe(false);
+    expect(supabaseMock.rpcCalls.some((c) => c.name === "reserve_platform_ai_credits")).toBe(false);
     expect(usage()).toEqual([]);
   });
 

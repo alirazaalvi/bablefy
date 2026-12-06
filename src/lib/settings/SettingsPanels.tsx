@@ -259,6 +259,9 @@ export function PlanUsageSection() {
       <DataState isLoading={isLoading} error={error as Error | null} onRetry={() => refetch()}>
         {data && (
           <>
+            <Row title="Deployment">
+              <Pill>{data.mode === "self-hosted" ? "Self-hosted" : "Hosted"}</Pill>
+            </Row>
             <Row title="Plan">
               <Pill>{data.plan}</Pill>
             </Row>

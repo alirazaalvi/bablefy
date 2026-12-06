@@ -19,7 +19,10 @@ services:
     build: .
     environment:
       DATABASE_URL: postgresql://bablefy:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/bablefy
-    command: ["bash", "scripts/migrate.sh"]
+      BABLEFY_SELF_HOST_PROJECT_LIMIT: ${BABLEFY_SELF_HOST_PROJECT_LIMIT:-3}
+      BABLEFY_SELF_HOST_MEMBER_LIMIT: ${BABLEFY_SELF_HOST_MEMBER_LIMIT:-10}
+      BABLEFY_SELF_HOST_AI_CREDIT_LIMIT: ${BABLEFY_SELF_HOST_AI_CREDIT_LIMIT:-10000}
+    command: ["bash", "-c", "scripts/migrate.sh && scripts/self-host/configure-entitlements.sh"]
     depends_on:
       db:
         condition: service_healthy
