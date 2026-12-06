@@ -30,3 +30,8 @@ ENT-1 and ENT-2 require the trusted installation mode used by PostgreSQL enforce
 The full security audit further showed that mode verification must execute in the existing database transaction prelude before the tenant or anonymous role switch, without exposing a new anonymous function. The entitlement group now owns the affected runner and integration tests as well as the existing settings component test.
 
 Concurrent platform AI requests were confirmed to pass the same remaining-credit preflight before usage was recorded. ENT-2 now explicitly includes atomic credit reservation, reconciliation and cleanup across the translation, assistant and embedding paths; the task owns those existing AI call sites and tests.
+
+
+## Identity readiness integration ownership follow-up
+
+IDR-2 needs the existing auth HTTP handler to return a uniform mail-unavailable result before looking up an account. IDR-1 also needs the existing SSO settings view to stop presenting an unavailable provider as operational. The task group now owns those integration files and the affected settings test. Signed-out users receive only the same non-secret recovery-unavailable response for every address; detailed capabilities remain authenticated.
