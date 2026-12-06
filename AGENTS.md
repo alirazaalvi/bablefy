@@ -6,3 +6,4 @@
 
 ## Learnings
 - [2026-12-06] macOS Bash 3 fails on an empty array expansion under `set -u` → branch explicitly when adding the optional Worker name to preflight arguments (task 1.3, change deployment-configuration-safety).
+- [2026-12-06] Podman Compose marks the completed migration container as a restart dependency → start the disposable migration container before restarting its app in the self-host smoke test (task 1.4, change self-hosted-deployment).

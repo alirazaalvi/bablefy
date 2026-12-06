@@ -1,0 +1,70 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: bablefy
+      POSTGRES_USER: bablefy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment or .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bablefy -d bablefy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    image: bablefy-self-hosted:local
+    build: .
+    environment:
+      DATABASE_URL: postgresql://bablefy:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/bablefy
+    command: ["bash", "scripts/migrate.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    image: bablefy-self-hosted:local
+    build: .
+    environment:
+      DATABASE_URL: postgresql://bablefy:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/bablefy
+      BABLEFY_DEPLOYMENT_MODE: self-hosted
+      BABLEFY_PUBLIC_ORIGIN: ${BABLEFY_PUBLIC_ORIGIN:?Set BABLEFY_PUBLIC_ORIGIN}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?Set APP_ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET}
+      EMAIL_API_URL: ${EMAIL_API_URL:-}
+      EMAIL_API_KEY: ${EMAIL_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      PLATFORM_AI_API_KEY: ${PLATFORM_AI_API_KEY:-}
+      PLATFORM_EMBEDDINGS_API_KEY: ${PLATFORM_EMBEDDINGS_API_KEY:-}
+      PORT: "3000"
+      HOST: 0.0.0.0
+    ports:
+      - "${BABLEFY_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/public/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
+  scheduler:
+    image: bablefy-self-hosted:local
+    command: ["node", "--experimental-strip-types", "scripts/self-host/scheduler.mjs"]
+    environment:
+      BABLEFY_INTERNAL_ORIGIN: http://app:3000
+      CRON_SECRET: ${CRON_SECRET:?Set CRON_SECRET}
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  database:

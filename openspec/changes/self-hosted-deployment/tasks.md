@@ -9,10 +9,10 @@
 
 **Depends on:** deployment-configuration-safety for shared startup configuration; retain the existing Cloudflare deployment. Integrate with deployment-entitlements and identity-service-readiness when those changes are available. The in-flight lokalize-platform-foundation tenancy, authentication and jobs requirements remain applicable.
 
-- [ ] 1.1 Implement and test production Node/PostgreSQL transactions, role claims and cross-organization denial for SHD-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.2 Provide Compose startup, persistent services, configuration validation and authenticated scheduler tests for SHD-1, SHD-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.3 Add installation, backup, restore and upgrade runbooks and execute clean restore acceptance and deployment smoke for SHD-1, SHD-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: architect, tester.
-- [ ] 1.4 Run a deployment smoke suite and acceptance journey for the new or updated deployment surface — verify: documented smoke and critical journey pass. Owner: tester.
+- [x] 1.1 Implement and test production Node/PostgreSQL transactions, role claims and cross-organization denial for SHD-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.2 Provide Compose startup, persistent services, configuration validation and authenticated scheduler tests for SHD-1, SHD-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.3 Add installation, backup, restore and upgrade runbooks and execute clean restore acceptance and deployment smoke for SHD-1, SHD-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: architect, tester.
+- [x] 1.4 Run a deployment smoke suite and acceptance journey for the new or updated deployment surface — verify: documented smoke and critical journey pass. Owner: tester.
 
 ## Requirement coverage matrix
 

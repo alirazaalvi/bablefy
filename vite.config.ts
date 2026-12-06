@@ -16,7 +16,12 @@ export default defineConfig(({ command, mode }) => {
   return mergeConfig(
     { server: { host: "::", port: 8080 } },
     {
-      define: envDefine,
+      define: {
+        ...envDefine,
+        "import.meta.env.BABLEFY_NODE_RUNTIME": JSON.stringify(
+          process.env["BABLEFY_BUILD_TARGET"] === "node",
+        ),
+      },
       css: { transformer: "lightningcss" },
       resolve: {
         alias: { "@": `${process.cwd()}/src` },
@@ -52,7 +57,16 @@ export default defineConfig(({ command, mode }) => {
           server: { entry: "server" },
         }),
         // Cloudflare Workers build (wrangler.json at the root configures the deployment).
-        ...(command === "build" ? [nitro({ defaultPreset: "cloudflare-module" })] : []),
+        ...(command === "build"
+          ? [
+              nitro({
+                defaultPreset:
+                  process.env["BABLEFY_BUILD_TARGET"] === "node"
+                    ? "node-server"
+                    : "cloudflare-module",
+              }),
+            ]
+          : []),
         viteReact(),
       ],
     },

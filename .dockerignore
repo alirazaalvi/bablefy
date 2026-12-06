@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+.output
+.wrangler
+.dev.vars
+.env
+.env.*
+!.env.example
+coverage
+playwright-report
+test-results
+*.log
