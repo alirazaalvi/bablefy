@@ -63,7 +63,15 @@ public sealed class BablefyClient : IDisposable
         _now = clock ?? (() => DateTimeOffset.UtcNow);
         apiKey ??= Environment.GetEnvironmentVariable("BABLEFY_API_KEY");
         if (string.IsNullOrEmpty(apiKey)) throw new ArgumentException("Pass apiKey or set BABLEFY_API_KEY");
-        _baseUrl = (baseUrl ?? Environment.GetEnvironmentVariable("BABLEFY_URL") ?? DefaultUrl).TrimEnd('/');
+        var mode = Environment.GetEnvironmentVariable("BABLEFY_DEPLOYMENT_MODE") ?? "";
+        if (mode != "" && mode != "hosted" && mode != "self-hosted") throw new ArgumentException("BABLEFY_DEPLOYMENT_MODE must be hosted or self-hosted");
+        var destination = baseUrl ?? Environment.GetEnvironmentVariable("BABLEFY_URL");
+        if (mode == "self-hosted" && string.IsNullOrEmpty(destination)) throw new ArgumentException("Self-hosted mode requires an explicit destination URL");
+        if (string.IsNullOrEmpty(destination) && mode != "hosted") throw new ArgumentException("Select hosted mode explicitly or provide an explicit destination URL");
+        destination = string.IsNullOrEmpty(destination) ? DefaultUrl : destination;
+        if (!Uri.TryCreate(destination, UriKind.Absolute, out var parsed) || !string.IsNullOrEmpty(parsed.UserInfo) || !string.IsNullOrEmpty(parsed.Query) || !string.IsNullOrEmpty(parsed.Fragment) || !(parsed.Scheme == "https" || (parsed.Scheme == "http" && (parsed.Host == "localhost" || parsed.Host == "127.0.0.1" || parsed.Host == "[::1]" || parsed.Host == "::1"))))
+            throw new ArgumentException("Destination must be HTTPS without credentials, query or fragment (HTTP is allowed for localhost)");
+        _baseUrl = destination.TrimEnd('/');
         _maxRetries = maxRetries;
         _ownsHttp = http is null;
         _http = http ?? new HttpClient { Timeout = timeout ?? TimeSpan.FromSeconds(30) };

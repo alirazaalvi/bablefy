@@ -18,6 +18,10 @@
 
 The six backend clients are **generated** from the REST route table by `scripts/sdk-gen` (`bun scripts/sdk-gen/run.ts`), so they cannot drift from `/api/public/v1/openapi.json`; a unit test fails if the committed files are out of date. Each one handles authentication, retries with backoff (rate limits and failed safe requests), typed errors and cursor pagination, and is tested against a local fake server.
 
+## Choosing a backend destination
+
+Backend clients now require an explicit destination. Set `BABLEFY_DEPLOYMENT_MODE=hosted` to use the hosted default, or provide `BABLEFY_URL` or the language-specific constructor option for your installation. Self-hosted mode requires an explicit destination. Remote URLs must use HTTPS; HTTP is allowed for localhost. This changes the previous implicit hosted default, so update your environment or client configuration when upgrading. See [installation and client destinations](../docs/configuration/README.md).
+
 ## Caching
 
 Every client follows HTTP caching ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) conditional requests, [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111) caches), so nothing is invented per language:

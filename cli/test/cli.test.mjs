@@ -129,7 +129,7 @@ describe("arguments and settings", () => {
     };
     const s = resolveSettings({
       flags: { project: "from-flag" },
-      env: { BABLEFY_PROJECT: "from-env", BABLEFY_API_KEY: KEY },
+      env: { BABLEFY_PROJECT: "from-env", BABLEFY_API_KEY: KEY, BABLEFY_DEPLOYMENT_MODE: "hosted" },
       config,
     });
     expect(s).toMatchObject({
@@ -572,4 +572,77 @@ describe("AI translate and review", () => {
     expect(r.code).toBe(1);
     expect(requests).toHaveLength(0);
   });
+});
+
+describe("self-hosted destination safety", () => {
+  it("refuses to resolve a hosted default in self-hosted mode without a trusted destination", () => {
+    expect(() =>
+      resolveSettings({
+        flags: {},
+        env: { BABLEFY_DEPLOYMENT_MODE: "self-hosted", BABLEFY_API_KEY: KEY },
+        config: { values: {} },
+      }),
+    ).toThrow(/explicit.*(destination|address)/i);
+  });
+});
+
+it("rejects API addresses containing embedded credentials without revealing them", () => {
+  expect(() =>
+    resolveSettings({
+      flags: { "api-url": "https://user:secret-value@example.test" },
+      env: { BABLEFY_DEPLOYMENT_MODE: "self-hosted" },
+      config: { values: {} },
+    }),
+  ).toThrow(/credentials/i);
+  try {
+    resolveSettings({
+      flags: { "api-url": "https://user:secret-value@example.test" },
+      env: {},
+      config: { values: {} },
+    });
+  } catch (error) {
+    expect(error.message).not.toContain("secret-value");
+  }
+});
+
+it("requires a chosen hosted profile before using the implicit hosted endpoint", () => {
+  expect(() =>
+    resolveSettings({ flags: {}, env: { BABLEFY_API_KEY: KEY }, config: { values: {} } }),
+  ).toThrow(/hosted.*explicit|explicit.*destination/i);
+  expect(
+    resolveSettings({
+      flags: {},
+      env: { BABLEFY_API_KEY: KEY, BABLEFY_DEPLOYMENT_MODE: "hosted" },
+      config: { values: {} },
+    }).apiUrl,
+  ).toBe("https://bablefy.aliraza432.workers.dev");
+});
+
+it("does not reveal sensitive text from invalid or untrusted API addresses", () => {
+  for (const [flags, values] of [
+    [{ "api-url": "https://user:secret-value@bad host" }, {}],
+    [{}, { apiUrl: "https://user:secret-value@example.test" }],
+  ]) {
+    try {
+      resolveSettings({ flags, env: {}, config: { values } });
+      throw new Error("expected refusal");
+    } catch (error) {
+      expect(error.message).not.toContain("secret-value");
+    }
+  }
+});
+
+it("rejects query strings and fragments in an API destination without echoing them", () => {
+  for (const address of [
+    "https://example.test?token=secret-value",
+    "https://example.test/#secret-value",
+  ]) {
+    try {
+      resolveSettings({ flags: { "api-url": address }, env: {}, config: { values: {} } });
+      throw new Error("expected refusal");
+    } catch (error) {
+      expect(error.message).not.toContain("secret-value");
+      expect(error.message).not.toBe("expected refusal");
+    }
+  }
 });

@@ -49,28 +49,55 @@ const trimSlash = (u) => String(u).replace(/\/+$/, "");
  * an address other than the default must also be given by flag or environment. Plain http is only for this machine.
  */
 function resolveApiUrl(chosen, fromFile) {
-  if (!chosen && fromFile && trimSlash(fromFile) !== DEFAULT_API_URL)
+  if (!chosen && fromFile && trimSlash(fromFile) !== DEFAULT_API_URL) {
+    let display = "the configured address";
+    try {
+      const candidate = new URL(fromFile);
+      if (!candidate.username && !candidate.password && !candidate.search && !candidate.hash)
+        display = fromFile;
+    } catch {
+      /* Do not echo malformed addresses, which could contain secrets. */
+    }
     throw new CliError(
-      `${CONFIG_FILE} points the CLI at ${fromFile}. If you trust it, set BABLEFY_API_URL=${fromFile} (or pass --api-url); your API key is not sent there until you do.`,
+      `${CONFIG_FILE} points the CLI at ${display}. If you trust it, set BABLEFY_API_URL=${display} (or pass --api-url); your API key is not sent there until you do.`,
       2,
     );
+  }
   const apiUrl = chosen || DEFAULT_API_URL;
   let url;
   try {
     url = new URL(apiUrl);
   } catch {
-    throw new CliError(`"${apiUrl}" is not a valid API address.`, 2);
+    throw new CliError("The API address is not valid.", 2);
   }
+  if (url.username || url.password)
+    throw new CliError("The API address must not contain embedded credentials.", 2);
+  if (url.search || url.hash)
+    throw new CliError("The API address must not contain a query or fragment.", 2);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname)))
-    throw new CliError(`The API address must use https (got ${apiUrl}).`, 2);
+    throw new CliError("The API address must use https.", 2);
   return apiUrl;
 }
 
 /** Precedence: flags, then environment, then bablefy.json. The API key is never read from the file. */
 export function resolveSettings({ flags, env, config }) {
   const v = config.values;
-  const apiUrl = resolveApiUrl(flags["api-url"] || env.BABLEFY_API_URL, v.apiUrl);
+  const mode = env.BABLEFY_DEPLOYMENT_MODE;
+  if (mode && mode !== "hosted" && mode !== "self-hosted")
+    throw new CliError("BABLEFY_DEPLOYMENT_MODE must be hosted or self-hosted.", 2);
+  const chosenUrl = flags["api-url"] || env.BABLEFY_API_URL;
+  if (mode === "self-hosted" && !chosenUrl)
+    throw new CliError(
+      "Self-hosted mode requires an explicit API address via --api-url or BABLEFY_API_URL.",
+      2,
+    );
+  const apiUrl = resolveApiUrl(chosenUrl, v.apiUrl);
   const key = flags.key ?? env.BABLEFY_API_KEY ?? null;
+  if (key && !chosenUrl && mode !== "hosted")
+    throw new CliError(
+      "Choose the hosted profile explicitly with BABLEFY_DEPLOYMENT_MODE=hosted or provide an explicit destination address.",
+      2,
+    );
   const project = flags.project ?? env.BABLEFY_PROJECT ?? v.project ?? null;
   const environment = flags.env ?? v.environment ?? null; // none: the server's default
   const files = flags.files ?? v.files ?? null;

@@ -55,6 +55,16 @@ class ClientTest(unittest.TestCase):
     def tearDown(self):
         self.server.close()
 
+    def test_redirect_does_not_send_credentials_to_another_destination(self):
+        destination = Server()
+        try:
+            self.server.responses.append((302, {}, {"Location": destination.url + "/capture"}))
+            with self.assertRaises(BablefyError):
+                self.client.list_projects()
+            self.assertEqual(destination.requests, [])
+        finally:
+            destination.close()
+
     def test_requires_a_key(self):
         os.environ.pop("BABLEFY_API_KEY", None)
         with self.assertRaises(ValueError):

@@ -116,7 +116,7 @@ public final class Bablefy {
 
     public static final class Builder {
         private String apiKey = System.getenv("BABLEFY_API_KEY");
-        private String baseUrl = System.getenv("BABLEFY_URL") != null ? System.getenv("BABLEFY_URL") : DEFAULT_URL;
+        private String baseUrl = System.getenv("BABLEFY_URL");
         private Duration timeout = Duration.ofSeconds(30);
         private int maxRetries = 3;
         private boolean cache = true;
@@ -141,7 +141,20 @@ public final class Bablefy {
     private Bablefy(Builder b) {
         if (b.apiKey == null || b.apiKey.isEmpty()) throw new IllegalArgumentException("Pass apiKey or set BABLEFY_API_KEY");
         this.apiKey = b.apiKey;
-        this.baseUrl = b.baseUrl.replaceAll("/+$", "");
+        String mode = System.getenv("BABLEFY_DEPLOYMENT_MODE");
+        if (mode != null && !mode.isEmpty() && !mode.equals("hosted") && !mode.equals("self-hosted")) throw new IllegalArgumentException("BABLEFY_DEPLOYMENT_MODE must be hosted or self-hosted");
+        if ("self-hosted".equals(mode) && (b.baseUrl == null || b.baseUrl.isEmpty())) throw new IllegalArgumentException("Self-hosted mode requires an explicit destination URL");
+        if ((b.baseUrl == null || b.baseUrl.isEmpty()) && !"hosted".equals(mode)) throw new IllegalArgumentException("Select hosted mode explicitly or provide an explicit destination URL");
+        String destination = b.baseUrl == null || b.baseUrl.isEmpty() ? DEFAULT_URL : b.baseUrl;
+        try {
+            URI parsed = URI.create(destination);
+            String host = parsed.getHost();
+            boolean local = "localhost".equals(host) || "127.0.0.1".equals(host) || "::1".equals(host) || "[::1]".equals(host);
+            if (host == null || parsed.getRawUserInfo() != null || parsed.getRawQuery() != null || parsed.getRawFragment() != null || !("https".equals(parsed.getScheme()) || ("http".equals(parsed.getScheme()) && local))) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Destination must be HTTPS without credentials, query or fragment (HTTP is allowed for localhost)");
+        }
+        this.baseUrl = destination.replaceAll("/+$", "");
         this.timeout = b.timeout;
         this.maxRetries = b.maxRetries;
         this.http = HttpClient.newBuilder().connectTimeout(b.timeout).build();

@@ -18,6 +18,11 @@ __version__ = "0.1.0"
 DEFAULT_URL = "https://bablefy.aliraza432.workers.dev"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class BablefyError(Exception):
     """The API answered with an error status (or could not be reached: status 0)."""
 
@@ -70,7 +75,23 @@ class Bablefy:
         self.api_key = api_key or os.environ.get("BABLEFY_API_KEY", "")
         if not self.api_key:
             raise ValueError("Pass api_key or set BABLEFY_API_KEY")
-        self.base_url = (base_url or os.environ.get("BABLEFY_URL") or DEFAULT_URL).rstrip("/")
+        mode = os.environ.get("BABLEFY_DEPLOYMENT_MODE", "")
+        if mode not in ("", "hosted", "self-hosted"):
+            raise ValueError("BABLEFY_DEPLOYMENT_MODE must be hosted or self-hosted")
+        destination = base_url or os.environ.get("BABLEFY_URL")
+        if mode == "self-hosted" and not destination:
+            raise ValueError("Self-hosted mode requires an explicit destination URL")
+        if not destination and mode != "hosted":
+            raise ValueError("Select hosted mode explicitly or provide an explicit destination URL")
+        destination = destination or DEFAULT_URL
+        try:
+            parsed = urllib.parse.urlsplit(destination)
+            if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or not (parsed.scheme == "https" or (parsed.scheme == "http" and parsed.hostname in ("localhost", "127.0.0.1", "::1"))):
+                raise ValueError()
+            _ = parsed.port
+        except ValueError:
+            raise ValueError("Destination must be HTTPS without credentials, query or fragment (HTTP is allowed for localhost)") from None
+        self.base_url = destination.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
         self._cache_enabled = cache and cache_size > 0
@@ -135,7 +156,7 @@ class Bablefy:
         while True:
             req = urllib.request.Request(url, data=data, method=method, headers=headers)
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as res:
+                with urllib.request.build_opener(_NoRedirect()).open(req, timeout=self.timeout) as res:
                     raw = res.read()
                     if method == "GET":
                         self._cache_put(url, res.headers.get("ETag"), raw, res.headers.get("Cache-Control"))

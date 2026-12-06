@@ -9,9 +9,9 @@
 
 **Depends on:** none. Provide the configuration contract consumed by self-hosted-deployment; preserve existing CLI trust protections. The release-governance change follows this change for shared SDK metadata.
 
-- [ ] 1.1 Define and test validated installation configuration, public versus secret fields and invalid startup for DCS-1 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.2 Update and test CLI and generated SDK destination selection, credentials and regeneration for DCS-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.3 Parameterize service identity and test scheduler isolation and configuration documentation for DCS-1, DCS-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.1 Define and test validated installation configuration, public versus secret fields and invalid startup for DCS-1 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.2 Update and test CLI and generated SDK destination selection, credentials and regeneration for DCS-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
+- [x] 1.3 Parameterize service identity and test scheduler isolation and configuration documentation for DCS-1, DCS-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
 
 ## Requirement coverage matrix
 

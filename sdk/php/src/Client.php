@@ -52,7 +52,26 @@ class Client
         if ($this->apiKey === '') {
             throw new \InvalidArgumentException('Pass apiKey or set BABLEFY_API_KEY');
         }
-        $this->baseUrl = rtrim($baseUrl ?? (getenv('BABLEFY_URL') ?: self::DEFAULT_URL), '/');
+        $mode = getenv('BABLEFY_DEPLOYMENT_MODE') ?: '';
+        if (!in_array($mode, ['', 'hosted', 'self-hosted'], true)) {
+            throw new \InvalidArgumentException('BABLEFY_DEPLOYMENT_MODE must be hosted or self-hosted');
+        }
+        $destination = $baseUrl ?? (getenv('BABLEFY_URL') ?: null);
+        if ($mode === 'self-hosted' && ($destination === null || $destination === '')) {
+            throw new \InvalidArgumentException('Self-hosted mode requires an explicit destination URL');
+        }
+        if (($destination === null || $destination === '') && $mode !== 'hosted') {
+            throw new \InvalidArgumentException('Select hosted mode explicitly or provide an explicit destination URL');
+        }
+        $destination = $destination ?: self::DEFAULT_URL;
+        $parts = parse_url($destination);
+        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
+        $scheme = is_array($parts) ? ($parts['scheme'] ?? '') : '';
+        $local = in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true);
+        if (!$host || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment']) || !($scheme === 'https' || ($scheme === 'http' && $local))) {
+            throw new \InvalidArgumentException('Destination must be HTTPS without credentials, query or fragment (HTTP is allowed for localhost)');
+        }
+        $this->baseUrl = rtrim($destination, '/');
     }
 
     /** Forgets every stored response. */

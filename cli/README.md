@@ -11,6 +11,7 @@ npx bablefy --help          # or install: npm i -g bablefy   (once published)
 1. In Bablefy, open **Settings → API keys** and create a key (`read` to pull, `write` for everything else). Export it:
    ```sh
    export BABLEFY_API_KEY=lk_...
+   export BABLEFY_DEPLOYMENT_MODE=hosted  # or set an explicit self-hosted API URL
    ```
 2. In your repo, find your project id and write the config:
    ```sh
@@ -52,7 +53,7 @@ Downloads are cached the way HTTP says, so a repeat `pull` of unchanged files co
 }
 ```
 
-Precedence is flags, then environment (`BABLEFY_API_KEY`, `BABLEFY_API_URL`, `BABLEFY_PROJECT`), then the file. `files` must contain `{locale}` and stay inside the project directory. `environment` is optional: without it (or `--env`) your organization's default environment is used. The default API URL is `https://bablefy.aliraza432.workers.dev`; to use another deployment, set `BABLEFY_API_URL` (or pass `--api-url`). The address must use https (plain http only for localhost). An `apiUrl` in `bablefy.json` alone is refused, so a changed config file cannot redirect your API key.
+Precedence is flags, then environment (`BABLEFY_API_KEY`, `BABLEFY_API_URL`, `BABLEFY_PROJECT`), then the file. `files` must contain `{locale}` and stay inside the project directory. `environment` is optional: without it (or `--env`) your organization's default environment is used. To use the hosted API at `https://bablefy.aliraza432.workers.dev`, explicitly set `BABLEFY_DEPLOYMENT_MODE=hosted`. For a self-hosted installation, set `BABLEFY_DEPLOYMENT_MODE=self-hosted` and provide `BABLEFY_API_URL` (or pass `--api-url`); an explicit URL also selects a destination without relying on the hosted default. Remote addresses must use HTTPS (plain HTTP is allowed only for localhost), and addresses cannot contain credentials, a query, or a fragment. This explicit selection is required when upgrading from a version that used the hosted address implicitly. An `apiUrl` in `bablefy.json` alone is refused, so a changed config file cannot redirect your API key.
 
 Formats: `json`, `yaml`, `xliff`, `po`, `android_xml`, `ios_strings`, `properties`, `arb`, `csv`, `resx` (the project's format by default).
 
@@ -69,5 +70,6 @@ Formats: `json`, `yaml`, `xliff`, `po`, `android_xml`, `ios_strings`, `propertie
 - run: npx bablefy pull
   env:
     BABLEFY_API_KEY: ${{ secrets.BABLEFY_API_KEY }}
+    BABLEFY_DEPLOYMENT_MODE: hosted
 - run: git diff --exit-code locales || echo "translations changed"
 ```

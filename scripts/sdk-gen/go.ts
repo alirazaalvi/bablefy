@@ -138,14 +138,35 @@ func New(apiKey string, opts ...Option) (*Client, error) {
 		return nil, errors.New("bablefy: pass an API key or set BABLEFY_API_KEY")
 	}
 	base := os.Getenv("BABLEFY_URL")
-	if base == "" {
-		base = DefaultURL
-	}
 	c := &Client{apiKey: apiKey, baseURL: strings.TrimRight(base, "/"), httpClient: &http.Client{Timeout: 30 * time.Second}, maxRetries: 3,
 		cacheSize: 256, now: time.Now, order: list.New(), items: map[string]*list.Element{}}
 	for _, o := range opts {
 		o(c)
 	}
+	mode := os.Getenv("BABLEFY_DEPLOYMENT_MODE")
+	if mode != "" && mode != "hosted" && mode != "self-hosted" {
+		return nil, errors.New("bablefy: BABLEFY_DEPLOYMENT_MODE must be hosted or self-hosted")
+	}
+	if mode == "self-hosted" && c.baseURL == "" {
+		return nil, errors.New("bablefy: self-hosted mode requires an explicit destination URL")
+	}
+	if c.baseURL == "" && mode != "hosted" {
+		return nil, errors.New("bablefy: select hosted mode explicitly or provide an explicit destination URL")
+	}
+	if c.baseURL == "" {
+		c.baseURL = DefaultURL
+	}
+	destination, err := url.Parse(c.baseURL)
+	if err != nil || destination.Hostname() == "" || destination.User != nil || destination.RawQuery != "" || destination.Fragment != "" || !(destination.Scheme == "https" || (destination.Scheme == "http" && (destination.Hostname() == "localhost" || destination.Hostname() == "127.0.0.1" || destination.Hostname() == "::1"))) {
+		return nil, errors.New("bablefy: destination must be HTTPS without credentials, query or fragment (HTTP is allowed for localhost)")
+	}
+	if c.httpClient == nil {
+		return nil, errors.New("bablefy: HTTP client must not be nil")
+	}
+	// Never forward API credentials through redirects, even with a caller-provided client.
+	clientCopy := *c.httpClient
+	clientCopy.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
+	c.httpClient = &clientCopy
 	if c.cacheSize <= 0 {
 		c.cacheOff = true
 	}

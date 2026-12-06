@@ -4,6 +4,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { withSecurityHeaders } from "./lib/security-headers";
 import { telemetry } from "./server/telemetry";
+import { configurationErrors } from "./server/config/installation";
 
 // After error-capture, so errors arrive here as objects before they are turned into text.
 telemetry.captureConsole();
@@ -57,8 +58,28 @@ export default {
 
 async function respond(request: Request, env: unknown, ctx: unknown): Promise<Response> {
   try {
+    if (import.meta.env.PROD) {
+      const errors = configurationErrors(process.env);
+      if (errors.length) {
+        console.error(`Invalid deployment configuration: ${errors.join("; ")}`);
+        return withSecurityHeaders(
+          request,
+          new Response("Service unavailable", { status: 503 }),
+          true,
+        );
+      }
+    }
     const handler = await getServerEntry();
-    const response = await handler.fetch(request, env, ctx);
+    const configuredOrigin = process.env["BABLEFY_PUBLIC_ORIGIN"];
+    const url = new URL(request.url);
+    let canonicalRequest = request;
+    if (configuredOrigin && configuredOrigin !== url.origin) {
+      const canonical = new URL(configuredOrigin);
+      canonical.pathname = url.pathname;
+      canonical.search = url.search;
+      canonicalRequest = new Request(canonical, request);
+    }
+    const response = await handler.fetch(canonicalRequest, env, ctx);
     return withSecurityHeaders(
       request,
       await normalizeCatastrophicSsrResponse(response),

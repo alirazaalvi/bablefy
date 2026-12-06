@@ -64,10 +64,23 @@ module Bablefy
   # stored body, a response is used without asking while its Cache-Control max-age lasts, and any write clears the
   # cache. Pass cache: false to turn it off; clear_cache empties it.
   class Client
-    def initialize(api_key: ENV["BABLEFY_API_KEY"], base_url: ENV["BABLEFY_URL"] || DEFAULT_URL, timeout: 30, max_retries: 3,
+    def initialize(api_key: ENV["BABLEFY_API_KEY"], base_url: ENV["BABLEFY_URL"], timeout: 30, max_retries: 3,
                    cache: true, cache_size: 256)
       raise ArgumentError, "Pass api_key or set BABLEFY_API_KEY" if api_key.nil? || api_key.empty?
 
+      mode = ENV["BABLEFY_DEPLOYMENT_MODE"]
+      raise ArgumentError, "BABLEFY_DEPLOYMENT_MODE must be hosted or self-hosted" unless mode.nil? || mode.empty? || ["hosted", "self-hosted"].include?(mode)
+      raise ArgumentError, "Self-hosted mode requires an explicit destination URL" if mode == "self-hosted" && (base_url.nil? || base_url.empty?)
+      raise ArgumentError, "Select hosted mode explicitly or provide an explicit destination URL" if (base_url.nil? || base_url.empty?) && mode != "hosted"
+      base_url = DEFAULT_URL if base_url.nil? || base_url.empty?
+      begin
+        destination = URI.parse(base_url)
+        local = ["localhost", "127.0.0.1", "::1", "[::1]"].include?(destination.host)
+        valid = destination.host && !destination.userinfo && !destination.query && !destination.fragment && (destination.scheme == "https" || (destination.scheme == "http" && local))
+        raise URI::InvalidURIError unless valid
+      rescue URI::InvalidURIError
+        raise ArgumentError, "Destination must be HTTPS without credentials, query or fragment (HTTP is allowed for localhost)"
+      end
       @api_key = api_key
       @base_url = base_url.sub(%r{/+\\z}, "")
       @timeout = timeout
