@@ -70,7 +70,8 @@ export function TenantForm({ onDone }: { onDone?: () => void }) {
           ))}
         </select>
         <p className="text-xs text-muted-foreground">
-          Recorded as your preference. Data is currently stored in the United States.
+          Recorded as your preference, not a residency guarantee. See organization settings for the
+          storage location.
         </p>
       </div>
       <DialogFooter>

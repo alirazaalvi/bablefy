@@ -163,3 +163,30 @@ it("keeps scheduler calls and origins isolated for two configured installations"
     ),
   ).toBe(true);
 });
+
+it("passes only an explicitly verified public storage location into the Worker", () => {
+  const config = { name: "bablefy", services: [{ binding: "SELF", service: "bablefy" }] };
+  const result = configureWorker(config, {
+    BABLEFY_STORAGE_LOCATION: "EU (Frankfurt)",
+    BABLEFY_STORAGE_LOCATION_VERIFIED: "true",
+  });
+  expect(result.vars.BABLEFY_STORAGE_LOCATION).toBe("EU (Frankfurt)");
+  expect(result.vars.BABLEFY_STORAGE_LOCATION_VERIFIED).toBe("true");
+  expect(() =>
+    configureWorker(config, {
+      BABLEFY_STORAGE_LOCATION: "https://u:secret@example.test",
+      BABLEFY_STORAGE_LOCATION_VERIFIED: "true",
+    }),
+  ).toThrow(/storage location/i);
+});
+
+it("clears inherited location attestations unless explicitly supplied", () => {
+  const config = {
+    name: "bablefy",
+    services: [{ binding: "SELF", service: "bablefy" }],
+    vars: { BABLEFY_STORAGE_LOCATION: "Old region", BABLEFY_STORAGE_LOCATION_VERIFIED: "true" },
+  };
+  const result = configureWorker(config, {});
+  expect(result.vars.BABLEFY_STORAGE_LOCATION).toBeUndefined();
+  expect(result.vars.BABLEFY_STORAGE_LOCATION_VERIFIED).toBeUndefined();
+});

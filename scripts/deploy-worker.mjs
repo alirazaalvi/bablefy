@@ -20,6 +20,12 @@ export function configureWorker(config, env) {
       );
     }
   }
+  const verified = env.BABLEFY_STORAGE_LOCATION_VERIFIED;
+  const location = env.BABLEFY_STORAGE_LOCATION?.trim();
+  if (verified && !["true", "false"].includes(verified))
+    throw new Error("Storage location verification must be true or false");
+  if (verified === "true" && (!location || !/^[\p{L}\p{N} ()/.,-]{1,100}$/u.test(location)))
+    throw new Error("Verified storage location must be a public location label");
   if (
     !Array.isArray(config.services) ||
     config.services.filter((service) => service.binding === "SELF").length !== 1
@@ -28,14 +34,22 @@ export function configureWorker(config, env) {
   const services = config.services.map((service) =>
     service.binding === "SELF" ? { ...service, service: name } : { ...service },
   );
+  const {
+    BABLEFY_STORAGE_LOCATION: _location,
+    BABLEFY_STORAGE_LOCATION_VERIFIED: _verified,
+    ...inheritedVars
+  } = config.vars ?? {};
   return {
     ...config,
     name,
     services,
     vars: {
-      ...config.vars,
+      ...inheritedVars,
       BABLEFY_DEPLOYMENT_MODE: "hosted",
       ...(env.BABLEFY_PUBLIC_ORIGIN ? { BABLEFY_PUBLIC_ORIGIN: env.BABLEFY_PUBLIC_ORIGIN } : {}),
+      ...(verified === "true"
+        ? { BABLEFY_STORAGE_LOCATION: location, BABLEFY_STORAGE_LOCATION_VERIFIED: "true" }
+        : {}),
     },
   };
 }

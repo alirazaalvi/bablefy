@@ -48,6 +48,7 @@ import { Route as ApiAiTranslateRouteImport } from './routes/api/ai/translate'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPublicClientErrorRouteImport } from './routes/api/public/client-error'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
+import { Route as ApiPublicHostedReadinessRouteImport } from './routes/api/public/hosted-readiness'
 import { Route as ApiPublicMcpRouteImport } from './routes/api/public/mcp'
 import { Route as ApiPublicAiContentVerifyRouteImport } from './routes/api/public/ai-content/verify'
 import { Route as ApiPublicHooksRepoPushRouteImport } from './routes/api/public/hooks/repo-push'
@@ -259,6 +260,12 @@ const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   path: '/api/public/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHostedReadinessRoute =
+  ApiPublicHostedReadinessRouteImport.update({
+    id: '/api/public/hosted-readiness',
+    path: '/api/public/hosted-readiness',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicMcpRoute = ApiPublicMcpRouteImport.update({
   id: '/api/public/mcp',
   path: '/api/public/mcp',
@@ -371,6 +378,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/client-error': typeof ApiPublicClientErrorRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/api/public/hosted-readiness': typeof ApiPublicHostedReadinessRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
@@ -424,6 +432,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/client-error': typeof ApiPublicClientErrorRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/api/public/hosted-readiness': typeof ApiPublicHostedReadinessRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/tasks': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants': typeof AdminTenantsIndexRoute
@@ -480,6 +489,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/client-error': typeof ApiPublicClientErrorRoute
   '/api/public/health': typeof ApiPublicHealthRoute
+  '/api/public/hosted-readiness': typeof ApiPublicHostedReadinessRoute
   '/api/public/mcp': typeof ApiPublicMcpRoute
   '/_authenticated/tasks/': typeof AuthenticatedTasksIndexRoute
   '/admin/tenants/': typeof AdminTenantsIndexRoute
@@ -536,6 +546,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/public/client-error'
     | '/api/public/health'
+    | '/api/public/hosted-readiness'
     | '/api/public/mcp'
     | '/tasks/'
     | '/admin/tenants/'
@@ -589,6 +600,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/public/client-error'
     | '/api/public/health'
+    | '/api/public/hosted-readiness'
     | '/api/public/mcp'
     | '/tasks'
     | '/admin/tenants'
@@ -644,6 +656,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/public/client-error'
     | '/api/public/health'
+    | '/api/public/hosted-readiness'
     | '/api/public/mcp'
     | '/_authenticated/tasks/'
     | '/admin/tenants/'
@@ -679,6 +692,7 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPublicClientErrorRoute: typeof ApiPublicClientErrorRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
+  ApiPublicHostedReadinessRoute: typeof ApiPublicHostedReadinessRoute
   ApiPublicMcpRoute: typeof ApiPublicMcpRoute
   ApiPublicAiContentVerifyRoute: typeof ApiPublicAiContentVerifyRoute
   ApiPublicHooksRepoPushRoute: typeof ApiPublicHooksRepoPushRoute
@@ -970,6 +984,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hosted-readiness': {
+      id: '/api/public/hosted-readiness'
+      path: '/api/public/hosted-readiness'
+      fullPath: '/api/public/hosted-readiness'
+      preLoaderRoute: typeof ApiPublicHostedReadinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/mcp': {
       id: '/api/public/mcp'
       path: '/api/public/mcp'
@@ -1152,6 +1173,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPublicClientErrorRoute: ApiPublicClientErrorRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
+  ApiPublicHostedReadinessRoute: ApiPublicHostedReadinessRoute,
   ApiPublicMcpRoute: ApiPublicMcpRoute,
   ApiPublicAiContentVerifyRoute: ApiPublicAiContentVerifyRoute,
   ApiPublicHooksRepoPushRoute: ApiPublicHooksRepoPushRoute,

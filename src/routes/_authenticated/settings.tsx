@@ -24,11 +24,14 @@ export const Route = createFileRoute("/_authenticated/settings")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { title: "Settings · Bablefy Enterprise" },
-      { name: "description", content: "Tenant preferences, data residency and security controls." },
+      {
+        name: "description",
+        content: "Tenant preferences, storage location and security controls.",
+      },
       { property: "og:title", content: "Settings · Bablefy Enterprise" },
       {
         property: "og:description",
-        content: "Tenant preferences, data residency and security controls.",
+        content: "Tenant preferences, storage location and security controls.",
       },
     ],
   }),

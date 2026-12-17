@@ -42,6 +42,7 @@ import {
 import * as api from "@/lib/settings/api";
 import { supabase } from "@/integrations/supabase/client";
 import { saveProviderKeyFn, testProviderKeyFn } from "@/lib/settings/settings.functions";
+import { fetchStorageLocation, storageLocationHint } from "@/lib/hosted-readiness/location";
 import { McpConnect } from "@/lib/settings/McpConnect";
 
 const select = "h-9 rounded-md border border-input bg-background px-2 text-sm";
@@ -100,6 +101,10 @@ export function OrganizationSection() {
   const orgId = current!.id;
   const qc = useQueryClient();
   const org = useQuery({ queryKey: tenantKey("org", orgId), queryFn: () => api.fetchOrg(orgId) });
+  const location = useQuery({
+    queryKey: tenantKey("hosted-storage-location", orgId),
+    queryFn: fetchStorageLocation,
+  });
   const [name, setName] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -170,10 +175,7 @@ export function OrganizationSection() {
             </p>
           )}
         </div>
-        <Row
-          title="Data region"
-          hint="A preference recorded at creation. Data is currently stored in the United States."
-        >
+        <Row title="Data region" hint={storageLocationHint(location.data)}>
           <Pill>{org.data?.region}</Pill>
         </Row>
         <Row title="Plan" hint="Plan changes are handled by Bablefy.">
