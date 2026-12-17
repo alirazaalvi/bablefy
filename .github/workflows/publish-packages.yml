@@ -22,12 +22,20 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: public-release
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
           registry-url: https://registry.npmjs.org
+      - name: Verify reviewed tag and license before publication
+        if: ${{ !inputs.dry-run }}
+        run: node scripts/check-release-metadata.mjs
+        env:
+          RELEASE_APPROVAL: ${{ secrets.RELEASE_APPROVAL }}
       - name: Resolve package directory
         id: pkg
         run: |
@@ -41,4 +49,11 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
-          if [ "$DRY_RUN" = "true" ]; then npm publish --dry-run; else npm publish --provenance --access public; fi
+          if [ "$DRY_RUN" = "true" ]; then
+            npm publish --dry-run
+          else
+            cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/NOTICE" .
+            npm pkg set 'files[]=NOTICE'
+            npm pack --dry-run --json | node -e 'const files=JSON.parse(require("fs").readFileSync(0,"utf8"))[0].files.map(f=>f.path); if(!files.includes("NOTICE") || !files.includes("LICENSE")) process.exit(1)'
+            npm publish --provenance --access public
+          fi

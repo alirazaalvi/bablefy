@@ -1,0 +1,9 @@
+# Preparing a public source release
+
+Public licensing remains pending. Keep the existing package metadata until the copyright holder approves the specific license, first-party rights and third-party notices. Verify the reporting form in [SECURITY.md](../../SECURITY.md) from an unrelated account.
+
+1. Review the entire source tree including generated SDKs, assets and dependencies. Add the approved LICENSE and NOTICE, align root, CLI and SDK metadata, and include copies in distributed packages. For Go, Swift and Kotlin check the source distribution and attribution manually. The checker supports MIT and Apache-2.0 and requires exact SPDX identifiers in package fields.
+2. Run the [contribution checks](../../CONTRIBUTING.md) and SDK workflows. Check out the reviewed commit under its exact vX.Y.Z tag. Use a fresh checkout. The server and bundled clients are tested together. No compatibility across other versions is implied.
+3. In the protected public-release environment, set RELEASE_APPROVAL to a JSON object with commit (full SHA), license (SPDX identifier), rightsReviewed and privateReporting (both boolean true), licenseHash and noticeHash (lowercase SHA-256 of the reviewed files). Restrict write access to reviewers. Changing the candidate requires new review. This attestation records human review and cannot determine copyright ownership.
+4. Run the manual release check against that tag. Locally run `node scripts/check-release-metadata.mjs` with the same environment. Compare release-candidate/manifest.json and source.tar across clean checkouts using the same Git version. The manifest identifies server, client versions, source commit, compatibility and source archive checksum. The archive is the tracked source tree.
+5. The check never publishes. Manual npm publication separately reruns the gate. Dry runs are available before approval. Inspect the package contents and check that versions, notices and target registry match the reviewed release.

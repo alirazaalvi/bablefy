@@ -189,3 +189,7 @@ Everything the app does against the database is also available over HTTP at `/ap
 - **Authentication:** `Authorization: Bearer <access token from /api/auth/signin>` runs as that user, so RLS and the SQL permission matrix apply exactly as in the UI. `Authorization: Bearer lk_…` is an organization API key (`read`/`write` scopes) limited to endpoints marked `x-api-key-access` (projects, keys, translations as drafts, glossary terms, runs); `/projects` is shorthand for `/orgs/{org}/projects` for keys.
 - **Errors:** JSON `{ "error": string, "details"?: string[] }`. 400 validation, 401 auth, 403 permission, 404, 409 conflict, 500 generic (details are logged, never returned).
 - **Machine writes never approve:** an API key saving a translation stores a draft attributed to `api`; approval needs a reviewer's user token.
+
+## Contributing and releases
+
+See [contribution instructions](CONTRIBUTING.md), [private security reporting](SECURITY.md), and [source release checks](docs/releasing/README.md). Public licensing and third-party notice review are pending. Paid checkout is unavailable. Existing hosted plans control entitlements without processing payments.
