@@ -1,21 +1,43 @@
 # Hosted operations readiness
 
-The hosted release path is **not ready for production promotion**. A staging environment and verified recovery evidence have not been established. The manual GitHub Actions deployment has been disabled until the gates below are implemented and exercised. Do not treat a successful build or local tests as a staged deployment.
+Manual releases from main build one Worker archive, test it locally, then migrate and deploy staging. Production defaults to disabled. A real staging environment and production recovery evidence are still outstanding.
+
+## Configure the release
+
+Set the repository variable `HOSTED_TARGETS` to JSON with two entries. Replace every example value. The database identifier is the direct PostgreSQL host, optional explicit port and database path. Both databases must already have a migration ledger. Use distinct infrastructure, including separate Worker secrets and synthetic smoke users. Verify the Worker database binding matches the migration connection. The workflow cannot inspect secret values or detect aliases. It rejects custom routes and R2 bindings in the shared build until environment-specific mappings exist.
+
+```json
+{
+  "staging": {
+    "worker": "stage",
+    "origin": "https://stage.example.org",
+    "database": "stage.example.org/app"
+  },
+  "production": {
+    "worker": "prod",
+    "origin": "https://app.example.org",
+    "database": "prod.example.org/app"
+  }
+}
+```
+
+Create protected GitHub environments named `staging` and `production` with main-only deployments and production reviewers. Scope secrets `DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SMOKE_EMAIL`, and `SMOKE_PASSWORD` separately to each. Set environment variables `SMOKE_ORG` and `SMOKE_PROJECT` to IDs for a dedicated read-only user with one membership and a visible project. Configure Worker secrets using the configuration guide. Run Hosted release with promotion unchecked. Inspect the staging record and rehearse a failed migration and recovery before enabling promotion.
+
+## Recovery and promotion
+
+Back up production and restore into a separate isolated instance. Verify the migration ledger, sign-in, project contents, tenant denial and any external stores. Rehearse the last known good Worker against the recovered schema. Record evidence with the operator and backup retention details in the protected operations log. Set the production environment secret `RECOVERY_RECORD` to a JSON object with the following fields.
+
+- `sha` is the candidate commit, `digest` is the current production plan digest and `target` is the complete production entry above.
+- `backup` and `rollback` are the backup and last known good Worker version identifiers. Use letters, digits, dot, underscore or hyphen.
+- `restoredAt` is the UTC timestamp of the successful restore. The workflow accepts records less than 24 hours old. Set `restorePassed` and `rollbackPassed` to boolean true only after successful tests.
+
+The record is an operator attestation. The workflow verifies its scope and freshness. It cannot independently inspect provider backups. Set repository variable `HOSTED_PROMOTION_ENABLED=true` only after rehearsal. Request promotion on a fresh run and review the staging record before approving production. The workflow checks the same revision, SQL files, production history and recovery record before applying migrations. Avoid concurrent manual schema changes. The health check signs in, verifies the deployed revision, checks tenant membership and reads the project. Download the environment records from the run for audit.
+
+On failure, stop further releases and restrict writes. Check the failed phase and migration ledger. Individual files commit separately. If the schema is compatible, restore the recorded Worker version through Cloudflare deployment history. Otherwise restore the recorded backup into a clean database, reconcile writes since backup, rebind the last good Worker to the recovered stores and verify the smoke journey and tenant isolation before reopening traffic. A failed post-deploy check requires operator recovery and does not undo a deployment automatically.
 
 ## Location disclosure
 
 The organization region is a preference, not an enforced residency choice. By default the location is unavailable. An operator may set `BABLEFY_STORAGE_LOCATION_VERIFIED=true` and `BABLEFY_STORAGE_LOCATION` to a non-secret public label when generating the Worker configuration. The flag is the operator's attestation, not automatic verification: first verify every enabled data store, including the database, backups, object storage, logs and external providers. Do not set it when their locations cannot accurately be represented by one label. Recheck after infrastructure changes; remove both variables if uncertain. No customer data or credentials belong in the label. This disclosure does not promise data residency.
-
-## Before enabling hosted promotion
-
-1. Provision an isolated staging Worker and database with separate credentials and non-production test data. Confirm the application origin and Worker identity are distinct from production.
-2. Define and review the ordered migration plan. Apply it in staging and run authenticated critical-journey, tenant-isolation, background-job and object-boundary smoke tests. Stop on any failure.
-3. Create a production backup appropriate to every enabled data store, restore it into an isolated environment, and verify application access and tenant isolation. Record the backup identifier, time, restore outcome and retention policy without storing secrets in logs.
-4. Identify the last known good Worker version and a migration-compatible rollback or database restore procedure. Rehearse recovery in isolation. Some migrations may be irreversible; never assume redeploying an older Worker reverses database changes.
-5. Implement a promotion workflow that verifies the same candidate commit and migration plan passed staging, checks current recovery evidence, requires a production environment approval, applies migrations safely, deploys and records the version, migration status and health outcome. A failed gate must stop promotion. Protect production credentials with the environment.
-6. Run and record a real staging promotion and failure rehearsal before enabling the production path. If health checks fail, stop promotion, follow the reviewed rollback/restore plan and verify health and tenant isolation before reopening traffic.
-
-The local self-host recovery rehearsal is documented separately in [the self-host guide](../../self-host/README.md); it is not evidence that hosted backups are restorable.
 
 ## Repeatable local isolation checks
 

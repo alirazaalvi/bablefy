@@ -37,6 +37,7 @@ export function configureWorker(config, env) {
   const {
     BABLEFY_STORAGE_LOCATION: _location,
     BABLEFY_STORAGE_LOCATION_VERIFIED: _verified,
+    BABLEFY_RELEASE_SHA: _revision,
     ...inheritedVars
   } = config.vars ?? {};
   return {
@@ -45,6 +46,9 @@ export function configureWorker(config, env) {
     services,
     vars: {
       ...inheritedVars,
+      ...(/^[a-f0-9]{40}$/.test(env.BABLEFY_RELEASE_SHA)
+        ? { BABLEFY_RELEASE_SHA: env.BABLEFY_RELEASE_SHA }
+        : {}),
       BABLEFY_DEPLOYMENT_MODE: "hosted",
       ...(env.BABLEFY_PUBLIC_ORIGIN ? { BABLEFY_PUBLIC_ORIGIN: env.BABLEFY_PUBLIC_ORIGIN } : {}),
       ...(verified === "true"

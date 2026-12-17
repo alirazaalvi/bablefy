@@ -11,9 +11,11 @@
 **Depends on:** deployment-configuration-safety and deployment-entitlements, including the shared settings panel; reconcile and retain foundation TEN-1, TEN-5 and OPS-3. Screenshot storage and persona reports remain governed by their respective in-flight changes.
 
 - [x] 1.1 Add hosted isolation tests for API, tenant caches, jobs and object boundaries for HSO-1 — verify: corresponding unit, integration and functional scenarios pass. Owner: backend-developer, tester.
-- [ ] 1.2 Add staged deployment, migration, smoke and recovery gates with operational runbooks for HSO-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: architect, tester.
+- [x] 1.2 Add staged deployment, migration, smoke and recovery gates with operational runbooks for HSO-2 — verify: corresponding unit, integration and functional scenarios pass. Owner: architect, tester.
 - [x] 1.3 Provide truthful hosted location disclosure with unknown-state and tenant checks for HSO-3 — verify: corresponding unit, integration and functional scenarios pass. Owner: frontend-developer, tester.
-- [ ] 1.4 Run a deployment smoke suite and acceptance journey for the new or updated deployment surface — verify: documented smoke and critical journey pass. Owner: tester.
+- [x] 1.4 Run a deployment smoke suite and acceptance journey for the new or updated deployment surface — verify: documented smoke and critical journey pass. Owner: tester.
+
+Local acceptance used disposable PostgreSQL and Chromium, including revision mismatch, failed migration and restore. Remote staging, provider backup verification and production promotion have not run. See docs/operations/hosted/README.md.
 
 ## Requirement coverage matrix
 

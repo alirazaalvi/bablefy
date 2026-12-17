@@ -10,6 +10,11 @@ export default defineConfig({
   webServer: {
     command: "node e2e/serve.mjs",
     cwd: root,
+    env: {
+      BABLEFY_RELEASE_SHA: "a".repeat(40),
+      BABLEFY_STORAGE_LOCATION: "Test Region",
+      BABLEFY_STORAGE_LOCATION_VERIFIED: "true",
+    },
     url: `http://127.0.0.1:${port}/auth`,
     timeout: 180_000,
   },

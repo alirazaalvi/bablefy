@@ -11,5 +11,12 @@ export async function hostedReadiness(
   const headers = { "cache-control": "no-store" };
   if (!(await deps.authenticate(request)))
     return Response.json({ error: "Not signed in" }, { status: 401, headers });
-  return Response.json(storageLocation(deps.env), { headers });
+  const revision = deps.env["BABLEFY_RELEASE_SHA"];
+  return Response.json(
+    {
+      ...storageLocation(deps.env),
+      ...(revision && /^[a-f0-9]{40}$/.test(revision) ? { revision } : {}),
+    },
+    { headers },
+  );
 }

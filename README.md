@@ -59,7 +59,7 @@ Schedule these endpoints with `Authorization: Bearer $CRON_SECRET` (every minute
 3. Apply the migrations: `DATABASE_URL=<connection string> bun run db:migrate`. It creates the platform stand-ins and applies `drizzle/migrations/*.sql` once each; it records applied files in `public.schema_migrations`, so it is safe to re-run.
 4. `bun run cf:preflight` checks the Worker secrets, then `bun run cf:deploy`. To try it locally first: copy `.dev.vars.example` to `.dev.vars`, fill it in and run `bun run cf:dev`.
 
-`.github/workflows/deploy.yml` does the same from CI (manual trigger; needs the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL`).
+For managed hosting, use the [staged release and recovery workflow](docs/operations/hosted/README.md). Direct Wrangler commands bypass its checks.
 
 Cron and the REST API run in the same worker, so one deploy covers the app, `/api/public/v1/*`, the webhook delivery and job workers. Cloudflare's free plan limits CPU time per request; the job endpoints process bounded batches for this reason (ADR-0003).
 
