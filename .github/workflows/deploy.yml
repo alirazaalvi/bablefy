@@ -1,36 +1,16 @@
-name: Deploy to Cloudflare
+name: Hosted deployment safety gate
 
-# Manual until you are ready: run it from the Actions tab. Add `push: branches: [main]` to deploy on every merge.
+# Production promotion is intentionally unavailable until the staged release and
+# recovery gates in docs/operations/hosted/README.md have been implemented.
 on:
   workflow_dispatch:
-    inputs:
-      migrate:
-        description: Apply pending database migrations first
-        type: boolean
-        default: false
-
-concurrency: deploy
 
 jobs:
-  deploy:
+  require-hosted-readiness:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: bun install --frozen-lockfile
-      - run: bun run lint --quiet || true # generated shadcn files still have formatting errors
-      - run: bunx tsc --noEmit
-      - run: bun run test
-      - name: Apply migrations
-        if: ${{ inputs.migrate }}
-        run: scripts/migrate.sh
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      - name: Build and deploy
-        run: bun run cf:deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Stop unsafe production deployment
+        run: |
+          echo 'Hosted deployment is disabled: staging and recovery gates are not configured.' >&2
+          echo 'See docs/operations/hosted/README.md.' >&2
+          exit 1
