@@ -6,7 +6,9 @@ const hash = (s) => createHash("sha256").update(s).digest("hex");
 const commit = "a".repeat(40);
 const approval = {
   commit,
-  license: "MIT",
+  license: "Apache-2.0",
+  clientLicense: "MIT",
+  clientLicenseHash: hash("client license"),
   rightsReviewed: true,
   licenseHash: hash("fixture license"),
   noticeHash: hash("fixture notice"),
@@ -32,6 +34,16 @@ for (const name of [
   "sdk/php/composer.json",
 ])
   files[name] = '{"license":"MIT"}';
+files["package.json"] = '{"license":"Apache-2.0"}';
+for (const dir of [
+  "cli",
+  "sdk",
+  ..."angular dotnet go java js kotlin php python react ruby swift vue"
+    .split(" ")
+    .map((name) => "sdk/" + name),
+])
+  files[dir + "/LICENSE"] = "client license";
+files["sdk/kotlin/build.gradle.kts"] = 'name.set("MIT")';
 test("rejects missing review, modified notices and inconsistent metadata", () => {
   assert.deepEqual(inspect(files, approval, commit), []);
   for (const path of Object.keys(files))
@@ -42,7 +54,9 @@ test("rejects missing review, modified notices and inconsistent metadata", () =>
   for (const patch of [
     { rightsReviewed: false },
     { commit: "bad" },
-    { license: "UNLICENSED" },
+    { license: "MIT" },
+    { clientLicense: "Apache-2.0" },
+    { clientLicenseHash: "wrong" },
     { privateReporting: false },
   ])
     assert.ok(inspect(files, { ...approval, ...patch }, commit).length);
@@ -81,6 +95,8 @@ test("tagged source and provenance reproduce in a disposable repository", () => 
       const dir = join(cwd, "release-candidate");
       const result = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
       assert.equal(result.commit, revision);
+      assert.equal(result.license, "Apache-2.0");
+      assert.equal(result.clientLicense, "MIT");
       assert.equal(result.sourceSha256, hash(readFileSync(join(dir, "source.tar"))));
       rmSync(dir, { recursive: true });
       return result;

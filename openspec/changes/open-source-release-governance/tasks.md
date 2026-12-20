@@ -7,13 +7,13 @@
 - `package.json`, `cli/package.json`, SDK package metadata under `sdk/**`, `scripts/check-release-metadata.*`
 - `docs/releasing/**`, `.github/workflows/release-check.yml`
 
-**Depends on:** deployment-configuration-safety for shared SDK metadata. The user selected a permissive shared-core model, but the exact permissive license and rights review require maintainer/legal approval before publication. Coordinate release compatibility with self-hosted-deployment.
+**Depends on:** deployment-configuration-safety for shared SDK metadata. The maintainer selected Apache-2.0 for the platform and MIT for the CLI and SDKs. First-party rights and third-party notices still require review before publication. Coordinate release compatibility with self-hosted-deployment.
 
 - [ ] 1.1 Obtain maintainer-approved exact permissive license and rights/notice review; add consistent metadata for ORG-1 — verify: release policy review and functional release-gate checks pass. Owner: architect, tester.
 - [ ] 1.2 Add contribution, supported-version and private security-reporting policies for ORG-2 — verify: release policy review and functional release-gate checks pass. Owner: team-lead, tester.
 - [x] 1.3 Add reproducible release metadata and license/provenance validation without publishing for ORG-1, ORG-3 — verify: release policy review and functional release-gate checks pass. Owner: backend-developer, tester.
 
-Contribution and security policies are drafted. Verify private reporting availability before marking 1.2 complete. The release checker blocks publication pending rights review, license and notices. Tagged archive reproducibility was tested with synthetic metadata.
+Contribution and security policies are drafted. Verify private reporting availability before marking 1.2 complete. License files and package metadata are aligned. Publication remains gated on rights and notice review. Tagged archive reproducibility was tested with synthetic metadata.
 
 ## Requirement coverage matrix
 

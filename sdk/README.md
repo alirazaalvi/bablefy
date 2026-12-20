@@ -38,3 +38,7 @@ Every client follows HTTP caching ([RFC 9110](https://www.rfc-editor.org/rfc/rfc
 A 304 that carries no `Cache-Control` keeps the lifetime the stored response had, as RFC 9111 says. Callers never share the stored object: bodies are kept as text and parsed on each use. The backend clients keep up to 256 responses in memory; the CLI keeps them in `~/.cache/bablefy` (or `BABLEFY_CACHE_DIR`), in a file named by a hash of the address and key, readable only by its owner, and never containing the key.
 
 Nothing here is published to a registry yet; use the folders directly, or publish them when you are ready.
+
+## License
+
+The code in this directory is distributed under the [MIT License](LICENSE).

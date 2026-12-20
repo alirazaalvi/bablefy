@@ -192,4 +192,4 @@ Everything the app does against the database is also available over HTTP at `/ap
 
 ## Contributing and releases
 
-See [contribution instructions](CONTRIBUTING.md), [private security reporting](SECURITY.md), and [source release checks](docs/releasing/README.md). Public licensing and third-party notice review are pending. Paid checkout is unavailable. Existing hosted plans control entitlements without processing payments.
+See [contribution instructions](CONTRIBUTING.md), [private security reporting](SECURITY.md), and [source release checks](docs/releasing/README.md). The platform uses [Apache 2.0](LICENSE). The [CLI](cli/LICENSE) and [all SDKs](sdk/LICENSE) use MIT. See [NOTICE](NOTICE) for attribution. Third-party rights and notices still need review before publication. Paid checkout is unavailable. Existing hosted plans control entitlements without processing payments.

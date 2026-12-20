@@ -12,7 +12,15 @@ const packages = [
   "sdk/vue/package.json",
   "sdk/php/composer.json",
 ];
+const clientLicenses = [
+  "cli",
+  "sdk",
+  ..."angular dotnet go java js kotlin php python react ruby swift vue"
+    .split(" ")
+    .map((name) => "sdk/" + name),
+].map((dir) => dir + "/LICENSE");
 const native = {
+  "sdk/kotlin/build.gradle.kts": /name\.set\("([^"]+)"\)/,
   "sdk/python/pyproject.toml": /^license\s*=\s*"([^"]+)"\s*$/m,
   "sdk/ruby/bablefy.gemspec": /^\s*s\.license\s*=\s*"([^"]+)"\s*$/m,
   "sdk/java/pom.xml": /<licenses>\s*<license>\s*<name>([^<]+)<\/name>/,
@@ -22,7 +30,8 @@ export function inspect(files, approval, commit) {
   const errors = [];
   const { license } = approval;
   if (
-    !["MIT", "Apache-2.0"].includes(license) ||
+    license !== "Apache-2.0" ||
+    approval.clientLicense !== "MIT" ||
     approval.commit !== commit ||
     approval.rightsReviewed !== true
   )
@@ -31,6 +40,7 @@ export function inspect(files, approval, commit) {
   for (const [path, key] of [
     ["LICENSE", "licenseHash"],
     ["NOTICE", "noticeHash"],
+    ...clientLicenses.map((path) => [path, "clientLicenseHash"]),
   ]) {
     if (!files[path]?.trim() || hash(files[path]) !== approval[key])
       errors.push(path + " missing or differs from reviewed text");
@@ -44,7 +54,8 @@ export function inspect(files, approval, commit) {
     } catch {
       actual = null;
     }
-    if (!actual || actual !== license) errors.push(path + " missing or inconsistent license");
+    if (!actual || actual !== (path === "package.json" ? "Apache-2.0" : "MIT"))
+      errors.push(path + " missing or inconsistent license");
   }
   if (!files["SECURITY.md"]?.includes("security/advisories/new"))
     errors.push("SECURITY.md private reporting missing");
@@ -60,6 +71,7 @@ function main() {
   const files = {};
   for (const path of [
     ...packages,
+    ...clientLicenses,
     ...Object.keys(native),
     "LICENSE",
     "NOTICE",
@@ -96,6 +108,7 @@ function main() {
     commit,
     tag,
     license: JSON.parse(files["package.json"]).license,
+    clientLicense: JSON.parse(files["cli/package.json"]).license,
     clients,
     server: tag,
     compatibility:

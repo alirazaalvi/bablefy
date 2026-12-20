@@ -20,4 +20,18 @@ kotlin { jvmToolchain(17) }
 
 tasks.test { useJUnitPlatform() }
 
-publishing { publications { create<MavenPublication>("maven") { from(components["java"]) } } }
+tasks.jar { from("LICENSE") { into("META-INF") } }
+
+publishing {
+    publications {
+        create<MavenPublication>("maven") {
+            from(components["java"])
+            pom.licenses {
+                license {
+                    name.set("MIT")
+                    url.set("https://opensource.org/license/mit")
+                }
+            }
+        }
+    }
+}

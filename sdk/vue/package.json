@@ -16,7 +16,7 @@
   ],
   "types": "./src/index.d.ts",
   "sideEffects": false,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": [
     "i18n",
     "localization",

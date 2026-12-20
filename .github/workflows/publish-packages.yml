@@ -52,8 +52,6 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then
             npm publish --dry-run
           else
-            cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/NOTICE" .
-            npm pkg set 'files[]=NOTICE'
-            npm pack --dry-run --json | node -e 'const files=JSON.parse(require("fs").readFileSync(0,"utf8"))[0].files.map(f=>f.path); if(!files.includes("NOTICE") || !files.includes("LICENSE")) process.exit(1)'
+            npm pack --dry-run --json | node -e 'const files=JSON.parse(require("fs").readFileSync(0,"utf8"))[0].files.map(f=>f.path); if(!files.includes("LICENSE")) process.exit(1)'
             npm publish --provenance --access public
           fi

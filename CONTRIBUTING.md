@@ -17,4 +17,4 @@ bunx playwright install chromium
 bunx playwright test -c e2e/hosted/playwright.config.ts
 ```
 
-Check database suites actually ran. Describe the affected user journey and verification in your pull request. Identify third-party code and its attribution requirements. Public licensing is pending review. Follow [SECURITY.md](SECURITY.md) for private reports.
+Check database suites actually ran. Describe the affected user journey and verification in your pull request. Identify third-party code and its attribution requirements. Contributions to the platform use [Apache 2.0](LICENSE). Contributions under [cli/](cli/LICENSE) and [sdk/](sdk/LICENSE) use MIT. Follow [SECURITY.md](SECURITY.md) for private reports.

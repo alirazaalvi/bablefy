@@ -14,7 +14,7 @@
   "engines": {
     "node": ">=18"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "keywords": [
     "localization",
     "i18n",

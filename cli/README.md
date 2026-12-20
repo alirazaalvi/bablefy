@@ -73,3 +73,7 @@ Formats: `json`, `yaml`, `xliff`, `po`, `android_xml`, `ios_strings`, `propertie
     BABLEFY_DEPLOYMENT_MODE: hosted
 - run: git diff --exit-code locales || echo "translations changed"
 ```
+
+## License
+
+The code in this directory is distributed under the [MIT License](LICENSE).
