@@ -31,6 +31,12 @@ jobs:
         with:
           node-version: "20"
           registry-url: https://registry.npmjs.org
+      - name: Verify GitHub private reporting
+        if: ${{ !inputs.dry-run }}
+        run: node scripts/verify-reporting.mjs
+      - name: Compare third-party licenses with the inventory
+        if: ${{ !inputs.dry-run }}
+        run: python3 scripts/audit-licenses.py --output "$RUNNER_TEMP/license-evidence"
       - name: Verify reviewed tag and license before publication
         if: ${{ !inputs.dry-run }}
         run: node scripts/check-release-metadata.mjs

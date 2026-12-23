@@ -1,0 +1,17 @@
+{
+  "cli/package.json": "6882281f5bb2d0dcd28f2d90a8b1c99901bd31c63c6fd2e33742fb5677bb7506",
+  "sdk/angular/package.json": "459235c543bc0070490dfb21ecfbbb5075c98f23d49b490e3c35bac96733b173",
+  "sdk/js/package.json": "4aa7d90eb1ccf43d54f58d041918e424adc6e563beaff196ac188239b1fc248d",
+  "sdk/react/package.json": "7325bec4fed0f2869bb37a4cdf2893fb4874236f3319c1b3d714229a465dc7fa",
+  "sdk/vue/package.json": "c5389f3c807b74f0818160bab076270290e6da0363e9815c4ef6ef0df9b24915",
+  "sdk/java/pom.xml": "951e84ce424e6e4d671559154915d06615067a471bbc5f62e986fbb2db122cb8",
+  "sdk/kotlin/build.gradle.kts": "77a49fdbfdb3eb93c00ad7f43132709eb99c1371a81b51f4744afe99b2fa8cb7",
+  "sdk/python/pyproject.toml": "6bb9362a555a35580db0e654cd309665a1384ec8343320bc1f70fa5094b494b4",
+  "sdk/php/composer.json": "a9f952e3a551e0ec66dd3adf5c37baeb525a85279d74e0f15990cead94f1387f",
+  "sdk/swift/Package.swift": "4400f2037620a6d646671a5d8ff8f65ab579eeb23097c7355b106c702471bc27",
+  "sdk/go/go.mod": "9e0262891f542a1639ca8e0acb8d0bb319e8b1aaa61586e7b5c1486bde3ce325",
+  "sdk/ruby/bablefy.gemspec": "e94cbd8a171e71f2765bd48bd8376fc41362cf1681bef6e6d6bcdd4820261039",
+  "sdk/dotnet/destination-test/DestinationTest.csproj": "1fd4b0e50b80946058f36c9fa621787d85e41878cd85b2b0e1bf9a750308ee0a",
+  "sdk/dotnet/src/Bablefy.csproj": "7cdc318d6ae13b1f2ab1f1fe62c5f03905614932542ba9a1108867a7edde77d8",
+  "sdk/dotnet/tests/Bablefy.Tests.csproj": "3d8997a1e81493117d36c4d199d833cfdace95a6cd745e832ba25ac293530974"
+}

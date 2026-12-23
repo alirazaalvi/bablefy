@@ -34,3 +34,5 @@ Contribution and security policies are drafted. Verify private reporting availab
 | ORG-1 | functional | 1.1, 1.3 |
 | ORG-2 | functional | 1.2 |
 | ORG-3 | functional | 1.3 |
+
+2026-12-23 verification: [dependency inventory](../../../docs/releasing/dependency-audit.md) completed. Review the unresolved attribution evidence before rights approval. The GitHub status API and report form returned HTTP 404. Verification is automated but reporting availability remains unconfirmed.

@@ -14,9 +14,14 @@ jobs:
         with:
           node-version: 22
       - run: node --test scripts/check-release-metadata.test.mjs
+      - name: Verify GitHub private reporting
+        run: node scripts/verify-reporting.mjs
+      - name: Compare third-party licenses with the inventory
+        run: python3 scripts/audit-licenses.py --output "$RUNNER_TEMP/license-evidence"
       - run: node scripts/check-release-metadata.mjs
         env:
           RELEASE_APPROVAL: ${{ secrets.RELEASE_APPROVAL }}
+      - run: cp -R "$RUNNER_TEMP/license-evidence" release-candidate/
       - uses: actions/upload-artifact@v4
         with:
           name: source-release

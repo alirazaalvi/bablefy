@@ -18,6 +18,8 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      - run: node --test scripts/verify-reporting.test.mjs scripts/check-release-metadata.test.mjs
+      - run: python3 scripts/test-license-audit.py
       - run: bunx tsc --noEmit
       - run: bun run lint --quiet || true # generated shadcn files still have lint errors
       - run: bun run test
