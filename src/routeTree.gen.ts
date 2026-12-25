@@ -19,6 +19,7 @@ import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedActivityRouteImport } from './routes/_authenticated/activity'
 import { Route as AuthenticatedAssistantRouteImport } from './routes/_authenticated/assistant'
+import { Route as AuthenticatedExperienceReportsRouteImport } from './routes/_authenticated/experience-reports'
 import { Route as AuthenticatedGlossariesRouteImport } from './routes/_authenticated/glossaries'
 import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
@@ -35,6 +36,7 @@ import { Route as AdminOnboardingRouteImport } from './routes/admin.onboarding'
 import { Route as AdminPlansRouteImport } from './routes/admin.plans'
 import { Route as ApiAssetsRouteImport } from './routes/api/assets'
 import { Route as ApiDbRouteImport } from './routes/api/db'
+import { Route as ApiPersonaReportsRouteRouteImport } from './routes/api/persona-reports/route'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects_.$projectId'
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks.index'
 import { Route as AuthenticatedTasksTaskIdRouteImport } from './routes/_authenticated/tasks.$taskId'
@@ -113,6 +115,12 @@ const AuthenticatedAssistantRoute = AuthenticatedAssistantRouteImport.update({
   path: '/assistant',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedExperienceReportsRoute =
+  AuthenticatedExperienceReportsRouteImport.update({
+    id: '/experience-reports',
+    path: '/experience-reports',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedGlossariesRoute = AuthenticatedGlossariesRouteImport.update({
   id: '/glossaries',
   path: '/glossaries',
@@ -191,6 +199,11 @@ const ApiAssetsRoute = ApiAssetsRouteImport.update({
 const ApiDbRoute = ApiDbRouteImport.update({
   id: '/api/db',
   path: '/api/db',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPersonaReportsRouteRoute = ApiPersonaReportsRouteRouteImport.update({
+  id: '/api/persona-reports',
+  path: '/api/persona-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedProjectsProjectIdRoute =
@@ -350,8 +363,10 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/api/persona-reports': typeof ApiPersonaReportsRouteRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/assistant': typeof AuthenticatedAssistantRoute
+  '/experience-reports': typeof AuthenticatedExperienceReportsRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
   '/help': typeof AuthenticatedHelpRoute
   '/projects': typeof AuthenticatedProjectsRoute
@@ -403,8 +418,10 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/api/persona-reports': typeof ApiPersonaReportsRouteRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/assistant': typeof AuthenticatedAssistantRoute
+  '/experience-reports': typeof AuthenticatedExperienceReportsRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
   '/help': typeof AuthenticatedHelpRoute
   '/projects': typeof AuthenticatedProjectsRoute
@@ -460,8 +477,10 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/api/persona-reports': typeof ApiPersonaReportsRouteRoute
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
+  '/_authenticated/experience-reports': typeof AuthenticatedExperienceReportsRoute
   '/_authenticated/glossaries': typeof AuthenticatedGlossariesRoute
   '/_authenticated/help': typeof AuthenticatedHelpRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
@@ -518,8 +537,10 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/verify-email'
+    | '/api/persona-reports'
     | '/activity'
     | '/assistant'
+    | '/experience-reports'
     | '/glossaries'
     | '/help'
     | '/projects'
@@ -571,8 +592,10 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/verify-email'
+    | '/api/persona-reports'
     | '/activity'
     | '/assistant'
+    | '/experience-reports'
     | '/glossaries'
     | '/help'
     | '/projects'
@@ -627,8 +650,10 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/verify-email'
+    | '/api/persona-reports'
     | '/_authenticated/activity'
     | '/_authenticated/assistant'
+    | '/_authenticated/experience-reports'
     | '/_authenticated/glossaries'
     | '/_authenticated/help'
     | '/_authenticated/projects'
@@ -684,6 +709,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ApiPersonaReportsRouteRoute: typeof ApiPersonaReportsRouteRoute
   ApiAssetsRoute: typeof ApiAssetsRoute
   ApiDbRoute: typeof ApiDbRoute
   ApiAdminSplatRoute: typeof ApiAdminSplatRoute
@@ -779,6 +805,13 @@ declare module '@tanstack/react-router' {
       path: '/assistant'
       fullPath: '/assistant'
       preLoaderRoute: typeof AuthenticatedAssistantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/experience-reports': {
+      id: '/_authenticated/experience-reports'
+      path: '/experience-reports'
+      fullPath: '/experience-reports'
+      preLoaderRoute: typeof AuthenticatedExperienceReportsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/glossaries': {
@@ -891,6 +924,13 @@ declare module '@tanstack/react-router' {
       path: '/api/db'
       fullPath: '/api/db'
       preLoaderRoute: typeof ApiDbRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/persona-reports': {
+      id: '/api/persona-reports'
+      path: '/api/persona-reports'
+      fullPath: '/api/persona-reports'
+      preLoaderRoute: typeof ApiPersonaReportsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/projects_/$projectId': {
@@ -1095,6 +1135,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedActivityRoute: typeof AuthenticatedActivityRoute
   AuthenticatedAssistantRoute: typeof AuthenticatedAssistantRoute
+  AuthenticatedExperienceReportsRoute: typeof AuthenticatedExperienceReportsRoute
   AuthenticatedGlossariesRoute: typeof AuthenticatedGlossariesRoute
   AuthenticatedHelpRoute: typeof AuthenticatedHelpRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
@@ -1113,6 +1154,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedActivityRoute: AuthenticatedActivityRoute,
   AuthenticatedAssistantRoute: AuthenticatedAssistantRoute,
+  AuthenticatedExperienceReportsRoute: AuthenticatedExperienceReportsRoute,
   AuthenticatedGlossariesRoute: AuthenticatedGlossariesRoute,
   AuthenticatedHelpRoute: AuthenticatedHelpRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
@@ -1165,6 +1207,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ApiPersonaReportsRouteRoute: ApiPersonaReportsRouteRoute,
   ApiAssetsRoute: ApiAssetsRoute,
   ApiDbRoute: ApiDbRoute,
   ApiAdminSplatRoute: ApiAdminSplatRoute,

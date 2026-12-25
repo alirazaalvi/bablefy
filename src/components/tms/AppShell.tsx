@@ -19,6 +19,7 @@ import {
   Users,
   Activity,
   ClipboardCheck,
+  ScanSearch,
   CircleHelp,
   Sparkles,
   X,
@@ -61,6 +62,7 @@ const NAV = [
   { to: "/workflows", label: "AI Workflows", icon: Bot, admin: false },
   { to: "/glossaries", label: "Glossaries & Memory", icon: BookOpen, admin: false },
   { to: "/help", label: "Help", icon: CircleHelp, admin: false },
+  { to: "/experience-reports", label: "Experience reports", icon: ScanSearch, admin: true },
   { to: "/team", label: "Team & RBAC", icon: Users, admin: true },
   { to: "/settings", label: "Settings", icon: Settings, admin: true },
 ] as const;

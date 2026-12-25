@@ -6,6 +6,28 @@ export type Database = {
 
   public: {
     Tables: {
+      persona_evaluations: {
+        Row: {
+          org_id: string;
+          run_id: string;
+          scope: Json;
+          report: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "persona_evaluations_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_attempts: {
         Row: {
           attempts: number;

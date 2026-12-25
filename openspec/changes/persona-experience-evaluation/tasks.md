@@ -29,10 +29,10 @@
 
 **Depends on:** task group 1 (run and finding contract)
 
-- [ ] 2.1 Test and implement tenant-owned run, finding and evidence records with permission checks for PEE-5 — verify: database isolation and authorization tests pass. Owner: backend-developer, tester.
-- [ ] 2.2 Test and implement authenticated report publication and retrieval for PEE-4 and PEE-5 — verify: route integration tests cover authorized, cross-organization and interrupted cases. Owner: backend-developer, tester.
-- [ ] 2.3 Connect runner output to publication with retry-safe incomplete-run handling for PEE-5 — verify: local and in-app results agree after interruption and retry. Owner: backend-developer, tester.
-- [ ] 2.4 Add a smoke check for the report endpoint for PEE-5 — verify: repository smoke suite passes. Owner: tester.
+- [x] 2.1 Test and implement tenant-owned run, finding and evidence records with permission checks for PEE-5 — verify: database isolation and authorization tests pass. Owner: backend-developer, tester.
+- [x] 2.2 Test and implement authenticated report publication and retrieval for PEE-4 and PEE-5 — verify: route integration tests cover authorized, cross-organization and interrupted cases. Owner: backend-developer, tester.
+- [x] 2.3 Connect runner output to publication with retry-safe incomplete-run handling for PEE-5 — verify: local and in-app results agree after interruption and retry. Owner: backend-developer, tester.
+- [x] 2.4 Add a smoke check for the report endpoint for PEE-5 — verify: repository smoke suite passes. Owner: tester.
 
 ## 3. In-app findings review
 
@@ -46,10 +46,10 @@
 
 **Depends on:** task group 2 (report API)
 
-- [ ] 3.1 Test and implement tenant-keyed run list, coverage and incomplete states for PEE-1 and PEE-5 — verify: component and organization-switch tests pass. Owner: frontend-developer, tester.
-- [ ] 3.2 Test and implement finding detail with evidence, separate hypotheses and recommendations for PEE-4 — verify: component and accessibility tests pass. Owner: frontend-developer, tester.
-- [ ] 3.3 Add permission-aware navigation and error states for PEE-5 — verify: shell and authorization tests pass. Owner: frontend-developer, tester.
-- [ ] 3.4 Exercise a local persona session through report review and cross-organization denial for PEE-1 through PEE-5 — verify: browser acceptance journey passes. Owner: tester.
+- [x] 3.1 Test and implement tenant-keyed run list, coverage and incomplete states for PEE-1 and PEE-5 — verify: component and organization-switch tests pass. Owner: frontend-developer, tester.
+- [x] 3.2 Test and implement finding detail with evidence, separate hypotheses and recommendations for PEE-4 — verify: component and accessibility tests pass. Owner: frontend-developer, tester.
+- [x] 3.3 Add permission-aware navigation and error states for PEE-5 — verify: shell and authorization tests pass. Owner: frontend-developer, tester.
+- [x] 3.4 Exercise a local persona session through report review and cross-organization denial for PEE-1 through PEE-5 — verify: browser acceptance journey passes. Owner: tester.
 
 ## Requirement coverage matrix
 
