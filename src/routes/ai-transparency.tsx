@@ -36,7 +36,9 @@ function Transparency() {
       <p className="text-sm text-muted-foreground">
         Bablefy uses general-purpose AI models from other companies. Which company receives your
         text depends on the provider your organization connects, or the platform's provider if it
-        connects none.
+        connects none. Screenshot sharing is off by default. If an owner or administrator enables
+        it, the configured provider may also receive a screenshot attached to the key during
+        translation, including automated runs. The AI review panel shows whether one was supplied.
       </p>
       <dl className="space-y-4">
         {USES.map(([title, text]) => (

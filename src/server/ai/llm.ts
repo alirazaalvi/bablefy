@@ -99,7 +99,8 @@ export function chatBody(
   provider: keyof typeof OPENAI_COMPATIBLE,
   model: string,
   system: string,
-  user: string,
+  user:
+    string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[],
   maxTokens?: number,
 ): Record<string, unknown> {
   const compat = OPENAI_COMPATIBLE[provider];

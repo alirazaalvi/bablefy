@@ -164,6 +164,9 @@ const app = spawn(
       DATABASE_URL: databaseUrl,
       DATABASE_DRIVER: "pg",
       RATE_LIMITS: "off", // the suite signs up dozens of accounts from one address
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, "--import=./e2e/support/screenshot-bucket.mjs"]
+        .filter(Boolean)
+        .join(" "),
       AI_FAKE: "1", // deterministic stand-in for the model; only honoured by the dev server
 
       JWT_SECRET: "e2e-secret-e2e-secret-e2e-secret-0123456789",

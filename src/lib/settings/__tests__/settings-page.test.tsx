@@ -442,3 +442,29 @@ it("does not claim the platform provider works when its key status is unknown", 
     await screen.findByText(/Platform provider availability depends on a configured platform key/),
   ).toBeInTheDocument();
 });
+
+it("discloses sharing before the admin opts in", async () => {
+  renderPage();
+  const toggle = await screen.findByRole("switch", {
+    name: "Share screenshots for AI translation",
+  });
+  expect(toggle).not.toBeChecked();
+  expect(screen.getByText(/sent to the configured AI provider/)).toBeVisible();
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(supabaseMock.calls).toContainEqual(
+      expect.objectContaining({
+        table: "organizations",
+        op: "update",
+        payload: { ai_screenshots: true },
+      }),
+    ),
+  );
+});
+it("prevents a manager enabling sharing", async () => {
+  role = "manager";
+  renderPage();
+  expect(
+    await screen.findByRole("switch", { name: "Share screenshots for AI translation" }),
+  ).toBeDisabled();
+});

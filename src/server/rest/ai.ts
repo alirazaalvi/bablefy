@@ -173,6 +173,7 @@ export async function aiTranslate(
           },
           {
             projectId: input.projectId,
+            environment: input.environment,
             items,
             overwrite,
             ...(input.context ? { context: input.context } : {}),
