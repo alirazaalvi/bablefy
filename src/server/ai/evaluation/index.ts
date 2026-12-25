@@ -104,16 +104,47 @@ export const cases: Case[] = [
   },
 ];
 
+// These replies are independent of expected outcomes. Changing an expectation
+// without updating the sample answer must affect the offline score.
+const review = (accuracy: number) =>
+  JSON.stringify({ accuracy, fluency: 90, terminology: 90, tone: 90 });
+const replies: Readonly<Record<string, string>> = {
+  "es-placeholder": "¡Hola, {name}!",
+  "fr-plural": "{count, plural, one {# fichier} other {# fichiers}}",
+  "de-terminology": "Bablefy öffnen",
+  "ja-context": "API",
+  "ar-placeholder": "مرحبًا {name}",
+  "es-review": review(15),
+  "fr-review": review(96),
+  "de-review": review(12),
+  "ja-review": review(90),
+  "ar-review": review(94),
+};
+
+function offlineTransport(item: Case, overrides?: Readonly<Record<string, string>>): typeof fetch {
+  return async () => {
+    const text = overrides?.[item.id] ?? replies[item.id];
+    if (!text) throw new Error("Missing offline reply");
+    return Response.json({ content: [{ type: "text", text }] });
+  };
+}
+
 type Options = {
+  offlineReplies?: Readonly<Record<string, string>>;
   mode: "offline" | "live";
   apiKey?: string;
   model?: string;
   runCase?: (item: Case) => Promise<boolean>;
 };
 
-async function runLive(item: Case, apiKey: string, model: string): Promise<boolean> {
+async function scoreCase(
+  item: Case,
+  apiKey: string,
+  model: string,
+  request: typeof fetch,
+): Promise<boolean> {
   if (item.kind === "translation") {
-    const result = await createTranslator().translate({
+    const result = await createTranslator(request).translate({
       provider: "anthropic",
       apiKey,
       model,
@@ -134,7 +165,7 @@ async function runLive(item: Case, apiKey: string, model: string): Promise<boole
   });
   const score = overallScore(
     await completeJson(
-      createLlm({ provider: "anthropic", apiKey, model }),
+      createLlm({ provider: "anthropic", apiKey, model }, request),
       { ...prompt, maxTokens: 700 },
       reviewSchema,
     ),
@@ -143,10 +174,16 @@ async function runLive(item: Case, apiKey: string, model: string): Promise<boole
 }
 
 export async function evaluate(options: Options) {
-  if (options.mode === "live" && !options.apiKey)
-    throw new Error("Live evaluation requires provider credentials");
-  if (options.mode === "live" && !options.model)
-    throw new Error("Live evaluation requires a model");
+  const offline = options.mode === "offline";
+  if (!offline && options.mode !== "live") throw new Error("Choose offline or live evaluation");
+  const apiKey = offline ? "stub" : options.apiKey?.trim();
+  const model = offline ? "stub" : options.model?.trim();
+  if (!apiKey) throw new Error("Live evaluation requires provider credentials (AI_LIVE_KEY)");
+  if (
+    !model ||
+    (!offline && (model.includes(apiKey) || model.includes(encodeURIComponent(apiKey))))
+  )
+    throw new Error("Set AI_LIVE_MODEL to a model identifier without credentials");
   const results: Array<{
     id: string;
     locale: string;
@@ -159,17 +196,16 @@ export async function evaluate(options: Options) {
   for (const item of cases) {
     const start = Date.now();
     try {
-      const passed =
-        options.mode === "offline"
-          ? true
-          : await (options.runCase ?? ((c) => runLive(c, options.apiKey!, options.model!)))(item);
+      const passed = offline
+        ? await scoreCase(item, apiKey, model, offlineTransport(item, options.offlineReplies))
+        : await (options.runCase?.(item) ?? scoreCase(item, apiKey, model, fetch));
       results.push({
         id: item.id,
         locale: item.locale,
         category: item.category,
         kind: item.kind,
         passed,
-        elapsedMs: options.mode === "offline" ? 0 : Date.now() - start,
+        elapsedMs: offline ? 0 : Date.now() - start,
       });
     } catch {
       results.push({
@@ -178,8 +214,8 @@ export async function evaluate(options: Options) {
         category: item.category,
         kind: item.kind,
         passed: false,
-        elapsedMs: Date.now() - start,
-        error: "Provider request failed",
+        elapsedMs: offline ? 0 : Date.now() - start,
+        error: offline ? "Invalid offline fixture" : "Provider request failed",
       });
     }
   }
@@ -195,7 +231,7 @@ export async function evaluate(options: Options) {
   return {
     datasetVersion,
     provider: options.mode === "offline" ? "offline" : "anthropic",
-    model: options.mode === "offline" ? "stub" : options.model,
+    model,
     success: results.every((item) => item.passed),
     results,
     byLanguage: aggregate("locale"),
