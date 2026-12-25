@@ -79,7 +79,8 @@ beforeEach(() => {
 });
 
 describe("navigation (UX-3, UX-4)", () => {
-  it("shows the full menu with an Admin group to owners and admins and marks the active page", () => {
+  it.each(["owner", "admin"])("shows the full menu to %s and marks the active page", (r) => {
+    role = r;
     pathname = "/projects";
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Main" });
@@ -99,6 +100,7 @@ describe("navigation (UX-3, UX-4)", () => {
       "AI Workflows",
       "Glossaries & Memory",
       "Help",
+      "Experience reports",
       "Team & RBAC",
       "Settings",
     ]);
@@ -117,6 +119,7 @@ describe("navigation (UX-3, UX-4)", () => {
     role = r;
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).queryByRole("link", { name: "Experience reports" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Team & RBAC" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
     expect(screen.queryByText("Admin")).toBeNull();

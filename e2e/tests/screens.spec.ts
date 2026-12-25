@@ -68,6 +68,7 @@ test.describe("every screen", () => {
       ["/assistant", "Assistant"],
       ["/activity", "Activity"],
       ["/reports", "Reports"],
+      ["/experience-reports", "Experience reports"],
       ["/workflows", "AI Workflows"],
       ["/glossaries", /Glossar/],
       ["/team", /Team/],
