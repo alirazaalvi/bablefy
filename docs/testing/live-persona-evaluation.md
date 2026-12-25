@@ -1,6 +1,16 @@
 # Live persona evaluation runbook
 
-This is a manual, repeatable user-journey flow for the production Bablefy instance. The existing model-driven runner supports disposable local data only; do not describe this flow as an automated live agent run. Record what was actually observed, including blocked and unattempted goals.
+Use synthetic data in a designated, isolated test organization. Label each run as manual, deterministic local testing or model-driven exploration. Record what was actually observed, including blocked and unattempted goals.
+
+## Automated staging or live run
+
+Complete the setup below manually, then configure the [model and report settings](../../e2e/personas/README.md). Every designated account must belong only to the selected test organization. Keep secrets in the process environment and disable traces. The runner skips local setup on remote targets. It never creates remote users or organizations.
+
+1. Choose `PERSONA_TARGET=staging` or `PERSONA_TARGET=live`. Set `PERSONA_ORIGIN` to the exact HTTPS origin without a trailing slash and `PERSONA_ORG_ID` to the isolated organization UUID.
+2. Independently confirm the destination by setting `PERSONA_CONFIRM` to the literal value `<target>:<origin>/<org UUID>`, for example `staging:https://staging.example.org/11111111-1111-4111-8111-111111111111`. Verify this against the test organization's record.
+3. Set `PERSONA_OWNER_ID` (account UUID), `PERSONA_OWNER_EMAIL` and `PERSONA_OWNER_PASSWORD` for the designated test owner. An owner is required even for a viewer-only run to check integrations and membership. Supply the same three variables with OWNER replaced by ADMIN, MANAGER, TRANSLATOR, REVIEWER, VIEWER or DEVELOPER for additional synthetic accounts. The developer role requires manager membership. Missing triples leave goals unattempted. Remote platform administration is excluded to avoid other organizations' data.
+4. Start with `PERSONA_AGENT=1 PERSONA_IDS=viewer npx playwright test -c e2e/personas/playwright.config.ts`. Include `PERSONA_PUBLISH=1` only when publication is intended. Each persona signs in separately. Review the local report before expanding the selection.
+5. The runner checks membership, account ID, role, current organization and integration state before actions and rechecks writes. It blocks other origins, administration APIs, invitations, external connections and bulk actions. Project creation without a repository, individual translation saves and reviews, and activity timestamps may persist. Blocked requests can reflect runner restrictions. Confirm suspected application issues manually. If isolation verification fails, inspect the local checkpoint and resolve the mismatch before another run.
 
 ## Setup
 

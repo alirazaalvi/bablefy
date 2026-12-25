@@ -11,11 +11,11 @@
 
 **Depends on:** none
 
-- [ ] 1.1 Test and define versioned personas, goals and coverage outcomes for PEE-1 — verify: persona and missing-credential tests pass. Owner: tester.
-- [ ] 1.2 Test and implement bounded observation, model action selection and replayable session records for PEE-2 — verify: fake-model unit and browser integration tests pass. Owner: backend-developer, tester.
-- [ ] 1.3 Test local, staging and live target verification and persona permissions for PEE-3 — verify: mismatch and role tests pass without remote writes. Owner: backend-developer, tester.
-- [ ] 1.4 Reuse local environment and technical signal collectors and distinguish scripted checks from agent sessions for PEE-1 and PEE-2 — verify: local integration run reports both modes. Owner: tester.
-- [ ] 1.5 Test and implement local findings, evidence redaction, deduplication and interrupted-run output for PEE-4 and PEE-5 — verify: fixture-based report tests pass. Owner: backend-developer, tester.
+- [x] 1.1 Test and define versioned personas, goals and coverage outcomes for PEE-1 — verify: persona and missing-credential tests pass. Owner: tester.
+- [x] 1.2 Test and implement bounded observation, model action selection and replayable session records for PEE-2 — verify: fake-model unit and browser integration tests pass. Owner: backend-developer, tester.
+- [x] 1.3 Test local, staging and live target verification and persona permissions for PEE-3 — verify: mismatch and role tests pass without remote writes. Owner: backend-developer, tester.
+- [x] 1.4 Reuse local environment and technical signal collectors and distinguish scripted checks from agent sessions for PEE-1 and PEE-2 — verify: local integration run reports both modes. Owner: tester.
+- [x] 1.5 Test and implement local findings, evidence redaction, deduplication and interrupted-run output for PEE-4 and PEE-5 — verify: fixture-based report tests pass. Owner: backend-developer, tester.
 
 ## 2. Organization-scoped report persistence
 
