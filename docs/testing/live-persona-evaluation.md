@@ -12,6 +12,12 @@ Complete the setup below manually, then configure the [model and report settings
 4. Start with `PERSONA_AGENT=1 PERSONA_IDS=viewer npx playwright test -c e2e/personas/playwright.config.ts`. Include `PERSONA_PUBLISH=1` only when publication is intended. Each persona signs in separately. Review the local report before expanding the selection.
 5. The runner checks membership, account ID, role, current organization and integration state before actions and rechecks writes. It blocks other origins, administration APIs, invitations, external connections and bulk actions. Project creation without a repository, individual translation saves and reviews, and activity timestamps may persist. Blocked requests can reflect runner restrictions. Confirm suspected application issues manually. If isolation verification fails, inspect the local checkpoint and resolve the mismatch before another run.
 
+## Reviewing published runs
+
+After applying the project migrations through `0070_persona_evaluation.sql` and deploying the corresponding application version, open **Experience reports** as an owner or admin in the test organization. The list shows up to 50 recent runs. Use **Refresh** to check for new runs. Select a run, inspect coverage and expand **Session events** to see what the persona actually did. Check each observation against its evidence before acting on a hypothesis or recommendation.
+
+**New** and **Repeated** compare the finding key, observation and expected behavior with the most recent comparable run in the same organization. Both runs must cover the same versioned goals, personas, roles and environment. Interrupted runs, missing coverage and blocked goals without action evidence cannot establish a baseline. A missing finding alone does not establish a fix.
+
 ## Setup
 
 1. Sign in at https://bablefy.aliraza432.workers.dev/ using a designated test account. Do not record credentials, tokens, private customer data or unredacted screenshots in the report.
