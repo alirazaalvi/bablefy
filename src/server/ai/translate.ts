@@ -18,7 +18,8 @@ import {
 } from "@/server/ai/routing";
 import { directMatch, type MemoryMatch } from "@/server/ai/memory";
 import { lazyBatch, type Batch, type BatchSource } from "@/server/ai/batch";
-import type { ProviderId, Translator } from "@/server/ai/providers";
+import { screenshotLoaders, supportsScreenshot } from "./screenshots";
+import { ProviderCallError, type ProviderId, type Translator } from "@/server/ai/providers";
 
 export interface TranslateItem {
   keyId: string;
@@ -272,12 +273,30 @@ export async function translateItems(
   const callModel = async (a: Parameters<Translator["translate"]>[0], source: Creds["source"]) => {
     const family = isChatProvider(a.provider) ? a.provider : null;
     const alt = family ? fallbackModel(family, a.model, routing) : null;
-    if (!family || !alt) return { out: await deps.translator.translate(a), model: a.model };
-    const r = await failover([
-      { model: a.model, provider: family, run: () => deps.translator.translate(a) },
-      { model: alt, provider: family, run: () => deps.translator.translate({ ...a, model: alt }) },
-    ]);
-    return { out: r.value, model: r.model };
+    const run = async (model: string) => {
+      const screenshot = supportsScreenshot(a.provider, model) ? a.screenshot : undefined;
+      if (screenshot) {
+        try {
+          return {
+            out: await deps.translator.translate({ ...a, model, screenshot }),
+            screenshot: true,
+          };
+        } catch (e) {
+          // Some endpoints reject images despite the model name. Retry once with text.
+          if (!(e instanceof ProviderCallError) || ![400, 413, 415, 422].includes(e.status))
+            throw e;
+        }
+      }
+      return {
+        out: await deps.translator.translate({ ...a, model, screenshot: undefined }),
+        screenshot: false,
+      };
+    };
+    if (!family || !alt) return { ...(await run(a.model)), model: a.model };
+    const r = await failover(
+      [a.model, alt].map((model) => ({ model, provider: family, run: () => run(model) })),
+    );
+    return { ...r.value, model: r.model };
   };
 
   // Decide what needs work, then pre-flight the credit quota for the model calls (no model call happens if it fails).
@@ -416,7 +435,7 @@ export async function translateItems(
       value: string,
       c: Creds,
       via: "model" | "tm",
-      context: Partial<ContextStats> & { glossaryTerms?: number },
+      context: Partial<ContextStats> & { glossaryTerms?: number; screenshot?: boolean },
       safety: string[],
       /** The model that actually answered, which differs from the configured one after a failover. */
       servedBy?: string,
@@ -468,13 +487,25 @@ export async function translateItems(
     const problemsIn = (source: string, text: string, locale: string) =>
       missingPlaceholders(source, text).length > 0 || icuProblems(source, text, locale).length > 0;
 
+    // VIS-2. A screenshot is private to its key, so never include that key in grouped prompts.
+    const screenshots = await screenshotLoaders(
+      admin,
+      project.org_id,
+      req.projectId,
+      req.environment,
+      usesModel
+        .filter((w) => supportsScreenshot(w.creds.providerId, modelFor(w.creds)))
+        .map((w) => w.item.keyId),
+    );
+    const hasImage = (w: (typeof work)[number]) =>
+      screenshots.has(w.item.keyId) && supportsScreenshot(w.creds.providerId, modelFor(w.creds));
     // When the project asks for it, related strings go to the model in one request. Every answer is still checked on its
     // own, and anything missing or broken is translated one by one below.
     const grouped = new Map<string, string>();
     const translateGroup = deps.translator.translateGroup?.bind(deps.translator);
     if (translateGroup && (await groupsRequested(admin, req.projectId))) {
       for (const members of relatedGroups(
-        usesModel.filter((w) => isChatProvider(w.creds.providerId)),
+        usesModel.filter((w) => isChatProvider(w.creds.providerId) && !hasImage(w)),
       )) {
         try {
           const first = members[0]!;
@@ -538,7 +569,7 @@ export async function translateItems(
             return;
           }
           await batch.note(trOf(item.keyId, item.locale)!.id, "translate");
-          await audit(item, w.tm, w.creds, "tm", {}, []);
+          await audit(item, w.tm, w.creds, "tm", { screenshot: false }, []);
           await admin.rpc("system_set_confidence", {
             _translation: trOf(item.keyId, item.locale)!.id,
             _value: w.tm,
@@ -562,6 +593,7 @@ export async function translateItems(
           : null;
         const args = {
           ...argsFor(w),
+          screenshot: hasImage(w) ? await screenshots.get(item.keyId)?.() : undefined,
           text: key.source_text,
           glossaryBlock: glossaryPromptBlock(terms),
           context: key.context,
@@ -570,11 +602,15 @@ export async function translateItems(
         };
         const problems = (text: string) => problemsIn(key.source_text, text, item.locale);
         const prepared = grouped.get(rid(item));
-        let { out, model: usedModel } =
-          prepared !== undefined
-            ? { out: prepared, model: args.model }
-            : await callModel(args, w.creds.source);
-        if (problems(out)) ({ out, model: usedModel } = await callModel(args, w.creds.source));
+        let {
+          out,
+          model: usedModel,
+          screenshot,
+        } = prepared !== undefined
+          ? { out: prepared, model: args.model, screenshot: false }
+          : await callModel(args, w.creds.source);
+        if (problems(out))
+          ({ out, model: usedModel, screenshot } = await callModel(args, w.creds.source));
         const unsafe = outputProblems(key.source_text, out);
         const lost = problems(out) || out === "" || unsafe.length > 0;
         if (w.creds.source === "platform" && reservation) {
@@ -605,6 +641,7 @@ export async function translateItems(
           {
             ...(ctx?.stats ?? {}),
             glossaryTerms: terms.length,
+            screenshot,
             ...(args.requestNote ? { note: args.requestNote.slice(0, 300) } : {}),
           },
           unsafe,

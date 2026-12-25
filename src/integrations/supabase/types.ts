@@ -1304,6 +1304,7 @@ export type Database = {
       };
       organizations: {
         Row: {
+          ai_screenshots: boolean;
           created_at: string;
           created_by: string;
           id: string;
@@ -1322,6 +1323,7 @@ export type Database = {
           name: string;
           plan?: string;
           region?: string;
+          ai_screenshots?: boolean;
           restrict_language_pairs?: boolean;
           suspended_at?: string | null;
           suspended_reason?: string | null;
@@ -1333,6 +1335,7 @@ export type Database = {
           name?: string;
           plan?: string;
           region?: string;
+          ai_screenshots?: boolean;
           restrict_language_pairs?: boolean;
           suspended_at?: string | null;
           suspended_reason?: string | null;
@@ -3271,6 +3274,10 @@ export type Database = {
           score: number;
           source_text: string;
         }[];
+      };
+      ai_screenshot_assets: {
+        Args: { _org: string; _project: string; _keys: string[]; _environment: string | null };
+        Returns: { key_id: string; path: string; content_type: string; size_bytes: number }[];
       };
       ai_style_resolve: { Args: { _action: string; _id: string }; Returns: Json };
       ai_style_store: {

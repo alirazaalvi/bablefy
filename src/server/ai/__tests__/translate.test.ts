@@ -634,6 +634,37 @@ describe("provider clients", () => {
     vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
 
   it.each([
+    ["anthropic", "claude-sonnet-5-5"],
+    ["openai", "gpt-4o"],
+    ["openai", "gpt-3.5-turbo"],
+    ["github", "openai/gpt-4o"],
+  ] as const)("formats only supported images for %s / %s", async (provider, model) => {
+    const fetcher = ok({
+      content: [{ text: "Hola" }],
+      choices: [{ message: { content: "Hola" } }],
+    });
+    await createTranslator(fetcher as never).translate({
+      ...args(provider),
+      model,
+      screenshot: { type: "image/jpeg", data: "JPEG" },
+    });
+    const init = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    const payload = JSON.parse(String(init[1].body));
+    const content = payload.messages.at(-1).content;
+    if (provider === "anthropic")
+      expect(content).toEqual([
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "JPEG" } },
+        { type: "text", text: "Hello" },
+      ]);
+    else if (model === "gpt-4o")
+      expect(content).toEqual([
+        { type: "text", text: "Hello" },
+        { type: "image_url", image_url: { url: "data:image/jpeg;base64,JPEG" } },
+      ]);
+    else expect(content).toBe("Hello");
+  });
+
+  it.each([
     ["anthropic", { content: [{ text: " Hola " }] }, "https://api.anthropic.com/v1/messages"],
     [
       "openai",
@@ -680,5 +711,107 @@ describe("provider clients", () => {
       ),
     ).rejects.toMatchObject({ status: 429 });
     expect(buildSystemPrompt(args("anthropic"))).toContain("at most 10 characters");
+  });
+});
+
+describe("screenshot context", () => {
+  const run = () => translateItems(deps(), req([{ keyId: "k2", locale: "es" }]));
+  const generation = () => supabaseMock.calls.find((c) => c.table === "ai_generations")?.payload;
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const get = vi.fn(async () => ({
+    body: new Response(png).body!,
+    httpMetadata: { contentType: "image/png" },
+  }));
+  beforeEach(() => {
+    vi.stubGlobal("__env__", { SCREENSHOTS: { get } });
+    get.mockClear();
+    supabaseMock.onRpc("ai_screenshot_assets", () => [
+      { key_id: "k2", path: "org1/p1/k2/x.png", content_type: "image/png", size_bytes: 8 },
+    ]);
+    return () => vi.unstubAllGlobals();
+  });
+  it("passes image data only to the provider and audits a boolean", async () => {
+    await run();
+    expect(calls[0]?.screenshot).toEqual({ type: "image/png", data: "iVBORw0KGgo=" });
+    expect(generation()).toMatchObject({ context: { screenshot: true } });
+    expect(JSON.stringify(generation())).not.toContain("iVBOR");
+  });
+  it.each(["org2/p1/k2/x.png", "org1/p2/k2/x.png", "org1/p1/k1/x.png", "org1/p1/k2/../x.png"])(
+    "never reads %s",
+    async (path) => {
+      supabaseMock.onRpc("ai_screenshot_assets", () => [
+        { key_id: "k2", path, content_type: "image/png", size_bytes: 8 },
+      ]);
+      await run();
+      expect(get).not.toHaveBeenCalled();
+      expect(generation()).toMatchObject({ context: { screenshot: false } });
+    },
+  );
+  it("keeps image-backed keys out of a grouped text request", async () => {
+    const d = deps();
+    const group = vi.fn(async () => ({}));
+    d.translator.translateGroup = group;
+    supabaseMock.onTable("project_ai_settings", () => ({ group_translate: true }));
+    supabaseMock.onTable("keys", () => [
+      key("k1", "Welcome", { name: "app.welcome" }),
+      key("k2", "Save", { name: "app.save" }),
+    ]);
+    await translateItems(
+      d,
+      req([
+        { keyId: "k1", locale: "es" },
+        { keyId: "k2", locale: "es" },
+      ]),
+    );
+    expect(group).not.toHaveBeenCalled();
+    expect(calls.find((c) => c.text === "Welcome")?.screenshot).toBeUndefined();
+    expect(calls.find((c) => c.text === "Save")?.screenshot).toBeDefined();
+  });
+  it("skips storage when sharing is off", async () => {
+    supabaseMock.onRpc("ai_screenshot_assets", () => []);
+    await run();
+    expect(get).not.toHaveBeenCalled();
+    expect(generation()).toMatchObject({ context: { screenshot: false } });
+  });
+  it("keeps the translation when storage is unavailable", async () => {
+    get.mockRejectedValueOnce(new Error("storage unavailable"));
+    expect((await run())[0]?.status).toBe("ai");
+    expect(generation()).toMatchObject({ context: { screenshot: false } });
+  });
+  it("does not fetch an image for a text-only provider", async () => {
+    supabaseMock.onRpc("resolve_provider", () => ({
+      source: "organization",
+      provider: "deepl",
+      model: "",
+    }));
+    supabaseMock.onTable("provider_configs", () => ({ secret_ciphertext: "test" }));
+    await run();
+    expect(get).not.toHaveBeenCalled();
+    expect(generation()).toMatchObject({ context: { screenshot: false } });
+  });
+  it("audits the final text-only response if a provider rejects the image", async () => {
+    await translateItems(
+      deps({
+        reply: (a) => {
+          if (a.screenshot) throw new ProviderCallError("rejected image", 400);
+          return "Guardar";
+        },
+      }),
+      req([{ keyId: "k2", locale: "es" }]),
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.screenshot).toBeUndefined();
+    expect(generation()).toMatchObject({ context: { screenshot: false } });
+    expect(usage()).toHaveLength(1);
+  });
+  it("rejects oversized streams even when metadata lies", async () => {
+    get.mockResolvedValueOnce({
+      body: new Response(new Uint8Array(2 * 1024 * 1024 + 1)).body!,
+      httpMetadata: { contentType: "image/png" },
+    });
+    await run();
+    expect(get).toHaveBeenCalledOnce();
+    expect(calls[0]?.screenshot).toBeUndefined();
+    expect(generation()).toMatchObject({ context: { screenshot: false } });
   });
 });

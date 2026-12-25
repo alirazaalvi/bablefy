@@ -253,6 +253,7 @@ function Provenance({ cell }: { cell: TranslationCell }) {
   if (!data) return null;
   const c = data.context;
   const used = [
+    c["screenshot"] === true && "screenshot",
     c["styleGuide"] && "style guide",
     Number(c["neighbors"]) > 0 && `${c["neighbors"]} nearby strings`,
     Number(c["otherLanguages"]) > 0 && `${c["otherLanguages"]} other languages`,
@@ -273,6 +274,7 @@ function Provenance({ cell }: { cell: TranslationCell }) {
       {data.via === "model" && (
         <div>Context given: {used.length ? used.join(", ") : "source text only"}</div>
       )}
+      {c["screenshot"] === false && <div>No screenshot supplied</div>}
       {data.safety.length > 0 && (
         <div className="text-danger">Held as a draft: {data.safety.join(" ")}</div>
       )}

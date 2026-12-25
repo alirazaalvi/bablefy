@@ -111,6 +111,14 @@ export function OrganizationSection() {
   const [confirm, setConfirm] = useState("");
   const editable = hasPermission("org.manage");
   const value = name ?? org.data?.name ?? "";
+  const sharing = useMutation({
+    mutationFn: (enabled: boolean) => api.setScreenshotSharing(orgId, enabled),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: tenantKey("org", orgId) });
+      toast.success("Screenshot sharing updated");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const rename = useMutation({
     mutationFn: () => api.renameOrg(orgId, value),
     onSuccess: async () => {
@@ -175,6 +183,17 @@ export function OrganizationSection() {
             </p>
           )}
         </div>
+        <Row
+          title="Share screenshots for AI translation"
+          hint="When enabled, the latest eligible screenshot attached to each key is sent to the configured AI provider for translation, including automated runs. This applies to every project. Remove sensitive information before uploading. Supported providers are Anthropic (Claude) and OpenAI (GPT). Only PNG or JPEG files up to 2 MiB are shared."
+        >
+          <Switch
+            aria-label="Share screenshots for AI translation"
+            checked={org.data?.ai_screenshots === true}
+            onCheckedChange={(enabled) => sharing.mutate(enabled)}
+            disabled={!can(["owner", "admin"]) || sharing.isPending || !org.data}
+          />
+        </Row>
         <Row title="Data region" hint={storageLocationHint(location.data)}>
           <Pill>{org.data?.region}</Pill>
         </Row>

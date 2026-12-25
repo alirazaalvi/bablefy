@@ -14,6 +14,7 @@ const check = <T>(r: { data: T | null; error: unknown }): T => {
 
 // Organization (TEN-7, TEN-8) ---------------------------------------------------------------------
 export interface OrgInfo {
+  ai_screenshots: boolean;
   id: string;
   name: string;
   region: string;
@@ -21,8 +22,24 @@ export interface OrgInfo {
 }
 export const fetchOrg = async (orgId: string) =>
   check(
-    await supabase.from("organizations").select("id, name, region, plan").eq("id", orgId).single(),
+    await supabase
+      .from("organizations")
+      .select("id, name, region, plan, ai_screenshots")
+      .eq("id", orgId)
+      .single(),
   ) as OrgInfo;
+export async function setScreenshotSharing(orgId: string, enabled: boolean) {
+  const result = check(
+    await supabase
+      .from("organizations")
+      .update({ ai_screenshots: enabled })
+      .eq("id", orgId)
+      .select("id")
+      .single(),
+  );
+  if (!result)
+    throw new Error("You need organization administrator access to change screenshot sharing.");
+}
 export function validateOrgName(name: string): string | null {
   const n = name.trim();
   return n.length < 2 || n.length > 80
