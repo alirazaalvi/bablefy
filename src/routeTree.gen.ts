@@ -35,6 +35,7 @@ import { Route as AdminOnboardingRouteImport } from './routes/admin.onboarding'
 import { Route as AdminPlansRouteImport } from './routes/admin.plans'
 import { Route as ApiAssetsRouteImport } from './routes/api/assets'
 import { Route as ApiDbRouteImport } from './routes/api/db'
+import { Route as ApiPersonaReportsRouteRouteImport } from './routes/api/persona-reports/route'
 import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects_.$projectId'
 import { Route as AuthenticatedTasksIndexRouteImport } from './routes/_authenticated/tasks.index'
 import { Route as AuthenticatedTasksTaskIdRouteImport } from './routes/_authenticated/tasks.$taskId'
@@ -191,6 +192,11 @@ const ApiAssetsRoute = ApiAssetsRouteImport.update({
 const ApiDbRoute = ApiDbRouteImport.update({
   id: '/api/db',
   path: '/api/db',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPersonaReportsRouteRoute = ApiPersonaReportsRouteRouteImport.update({
+  id: '/api/persona-reports',
+  path: '/api/persona-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedProjectsProjectIdRoute =
@@ -350,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/api/persona-reports': typeof ApiPersonaReportsRouteRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
@@ -403,6 +410,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/api/persona-reports': typeof ApiPersonaReportsRouteRoute
   '/activity': typeof AuthenticatedActivityRoute
   '/assistant': typeof AuthenticatedAssistantRoute
   '/glossaries': typeof AuthenticatedGlossariesRoute
@@ -460,6 +468,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
   '/verify-email': typeof VerifyEmailRoute
+  '/api/persona-reports': typeof ApiPersonaReportsRouteRoute
   '/_authenticated/activity': typeof AuthenticatedActivityRoute
   '/_authenticated/assistant': typeof AuthenticatedAssistantRoute
   '/_authenticated/glossaries': typeof AuthenticatedGlossariesRoute
@@ -518,6 +527,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/verify-email'
+    | '/api/persona-reports'
     | '/activity'
     | '/assistant'
     | '/glossaries'
@@ -571,6 +581,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/verify-email'
+    | '/api/persona-reports'
     | '/activity'
     | '/assistant'
     | '/glossaries'
@@ -627,6 +638,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/reset-password'
     | '/verify-email'
+    | '/api/persona-reports'
     | '/_authenticated/activity'
     | '/_authenticated/assistant'
     | '/_authenticated/glossaries'
@@ -684,6 +696,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   VerifyEmailRoute: typeof VerifyEmailRoute
+  ApiPersonaReportsRouteRoute: typeof ApiPersonaReportsRouteRoute
   ApiAssetsRoute: typeof ApiAssetsRoute
   ApiDbRoute: typeof ApiDbRoute
   ApiAdminSplatRoute: typeof ApiAdminSplatRoute
@@ -891,6 +904,13 @@ declare module '@tanstack/react-router' {
       path: '/api/db'
       fullPath: '/api/db'
       preLoaderRoute: typeof ApiDbRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/persona-reports': {
+      id: '/api/persona-reports'
+      path: '/api/persona-reports'
+      fullPath: '/api/persona-reports'
+      preLoaderRoute: typeof ApiPersonaReportsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/projects_/$projectId': {
@@ -1165,6 +1185,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   VerifyEmailRoute: VerifyEmailRoute,
+  ApiPersonaReportsRouteRoute: ApiPersonaReportsRouteRoute,
   ApiAssetsRoute: ApiAssetsRoute,
   ApiDbRoute: ApiDbRoute,
   ApiAdminSplatRoute: ApiAdminSplatRoute,

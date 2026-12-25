@@ -29,10 +29,10 @@
 
 **Depends on:** task group 1 (run and finding contract)
 
-- [ ] 2.1 Test and implement tenant-owned run, finding and evidence records with permission checks for PEE-5 — verify: database isolation and authorization tests pass. Owner: backend-developer, tester.
-- [ ] 2.2 Test and implement authenticated report publication and retrieval for PEE-4 and PEE-5 — verify: route integration tests cover authorized, cross-organization and interrupted cases. Owner: backend-developer, tester.
-- [ ] 2.3 Connect runner output to publication with retry-safe incomplete-run handling for PEE-5 — verify: local and in-app results agree after interruption and retry. Owner: backend-developer, tester.
-- [ ] 2.4 Add a smoke check for the report endpoint for PEE-5 — verify: repository smoke suite passes. Owner: tester.
+- [x] 2.1 Test and implement tenant-owned run, finding and evidence records with permission checks for PEE-5 — verify: database isolation and authorization tests pass. Owner: backend-developer, tester.
+- [x] 2.2 Test and implement authenticated report publication and retrieval for PEE-4 and PEE-5 — verify: route integration tests cover authorized, cross-organization and interrupted cases. Owner: backend-developer, tester.
+- [x] 2.3 Connect runner output to publication with retry-safe incomplete-run handling for PEE-5 — verify: local and in-app results agree after interruption and retry. Owner: backend-developer, tester.
+- [x] 2.4 Add a smoke check for the report endpoint for PEE-5 — verify: repository smoke suite passes. Owner: tester.
 
 ## 3. In-app findings review
 
