@@ -1,10 +1,83 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import { cases, datasetVersion, evaluate } from "../evaluation/index";
 
 describe("AI quality evaluation", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it("uses fixed replies and scores failed translations and reviews without a request", async () => {
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
+    const options = {
+      mode: "offline",
+      offlineReplies: {
+        "es-placeholder": "¡Hola!",
+        "fr-review": JSON.stringify({ accuracy: 79, fluency: 79, terminology: 79, tone: 79 }),
+        "de-review": JSON.stringify({ accuracy: 80, fluency: 80, terminology: 80, tone: 80 }),
+      },
+    } as const;
+    const report = await evaluate(options);
+    expect(report.success).toBe(false);
+    expect(report.results.filter((item) => !item.passed).map((item) => item.id)).toEqual([
+      "es-placeholder",
+      "fr-review",
+      "de-review",
+    ]);
+    expect(report.byLanguage["es"]).toEqual({ total: 2, passed: 1 });
+    expect(report.byCategory["meaning"]).toEqual({ total: 5, passed: 3 });
+    expect(await evaluate(options)).toEqual(report);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { apiKey: "  ", model: "model" },
+    { apiKey: "key", model: " " },
+    { apiKey: "key" },
+    { model: "model" },
+    { apiKey: "secret-test", model: "prefix-secret-test" },
+  ])("rejects missing or unsafe live configuration before any request", async (config) => {
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
+    await expect(evaluate({ mode: "live", ...config })).rejects.toThrow(/credential|model/i);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("scores mock provider responses and omits the key and raw replies", async () => {
+    const request = vi.fn(async () =>
+      Response.json({
+        content: [
+          {
+            text: JSON.stringify({
+              accuracy: 80,
+              fluency: 80,
+              terminology: 80,
+              tone: 80,
+              summary: "secret-example",
+            }),
+          },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", request);
+    const report = await evaluate({ mode: "live", apiKey: "secret-example", model: "model" });
+    expect(request).toHaveBeenCalledTimes(cases.length);
+    expect(report.success).toBe(false);
+    expect(report.byCategory["meaning"]).toEqual({ total: 5, passed: 3 });
+    expect(report.byCategory["placeholder"]).toEqual({ total: 2, passed: 0 });
+    expect(JSON.stringify(report)).not.toContain("secret-example");
+  });
+
   it("covers the required languages, tasks and localization risks", () => {
     expect(datasetVersion).toBeTruthy();
+    for (const item of cases) {
+      for (const field of [item.id, item.locale, item.category, item.source, item.expected])
+        expect(field.trim()).toBeTruthy();
+      if (item.kind === "review") {
+        expect(item.translation?.trim()).toBeTruthy();
+        expect(["good", "flawed"]).toContain(item.expected);
+      }
+    }
     expect(new Set(cases.map((item) => item.locale)).size).toBeGreaterThanOrEqual(5);
     expect(new Set(cases.map((item) => item.kind))).toEqual(new Set(["translation", "review"]));
     expect([...new Set(cases.map((item) => item.category))]).toEqual(

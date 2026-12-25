@@ -1,17 +1,19 @@
 # AI quality evaluation
 
-Run the deterministic harness check with:
+Run the deterministic harness check from the repository root.
 
 ```sh
 bun run src/server/ai/evaluation/cli.ts offline
 ```
 
-To run the curated cases against Anthropic, set `AI_LIVE_KEY` and `AI_LIVE_MODEL` in your environment, then run:
+To run the curated cases against Anthropic, set `AI_LIVE_KEY` and `AI_LIVE_MODEL` in your environment, then run the following command.
 
 ```sh
 bun run src/server/ai/evaluation/cli.ts live
 ```
 
-The live run makes one provider request per case and incurs provider charges. The JSON report includes each result, elapsed time and totals by language and category. A failed case or provider request causes a nonzero exit status.
+Live runs incur provider charges. The ten cases make one request each and each review can make one additional request to repair invalid JSON. A blank key, blank model or model containing the key stops execution before any request. The JSON report includes each result, elapsed time and totals by language and category. A failed case or provider request causes a nonzero exit status.
 
-The dataset contains synthetic examples. Translation checks verify selected structural tokens and names, while review checks use a score threshold of 80. These checks cover only a small selection of languages and risks. Their results do not establish overall translation quality. Offline mode uses deterministic outcomes to exercise the reporting flow and does not measure a model.
+The dataset contains synthetic examples. Translation checks verify selected structural tokens and names, while review checks use a score threshold of 80. These checks cover only a small selection of languages and risks. Their results do not establish overall translation quality. Offline mode feeds fixed synthetic provider replies through the production translation and review adapters and the same scoring rules as live mode. It never uses network access or credentials and sets elapsed times to zero. This verifies the scoring and reporting code. Only live runs measure provider output. A failed expectation appears as `passed: false`. An additional `error` field identifies invalid fixtures or provider errors without exposing raw replies.
+
+Keep sample replies independent of the expected checks. When adding a case, give it a stable ID, locale, source, category, expected outcome and a matching offline reply in `src/server/ai/evaluation/index.ts`. Review cases also need a candidate translation. Bump the dataset version when cases or scoring rules change.
