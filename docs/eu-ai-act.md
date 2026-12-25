@@ -91,4 +91,6 @@ Applies to your own staff and anyone operating the system for you. No certificat
   notice, a list of subprocessors, and a transfer basis for the US (and especially for China-based providers).
 - Cloudflare Workers run close to the visitor and are not restricted to the EU.
 - Screenshots (off until object storage is bound) can show personal data. Use an EU-jurisdiction bucket, and decide how
-  long they are kept. They are not sent to AI providers.
+  long they are kept. Screenshot sharing for AI translation is disabled by default. When an organization administrator
+  enables it, eligible images can leave the bucket's region for processing by a supported AI provider. Check the
+  provider's data handling terms and remove sensitive information before uploading images.
