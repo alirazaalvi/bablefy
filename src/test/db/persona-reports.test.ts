@@ -173,6 +173,8 @@ describe.skipIf(!hasDb)("persona report endpoint", () => {
       ["blocked", "blocked", null],
       ["skipped", "not_attempted", null],
       ["unfinished", "incomplete", null],
+      ["missing-session", "blocked", null],
+      ["empty-session", "blocked", null],
       ["retry", "blocked", "blocked"],
     ] as const) {
       const data = {
@@ -180,6 +182,22 @@ describe.skipIf(!hasDb)("persona report endpoint", () => {
         runId,
         status: "incomplete",
         coverage: [{ ...coverage[0], status }],
+        sessions:
+          status !== "blocked" || runId === "missing-session"
+            ? []
+            : [
+                {
+                  id: "viewer:help",
+                  result: {
+                    status,
+                    reservedCostUsd: 0,
+                    events:
+                      runId === "empty-session"
+                        ? []
+                        : [{ observation: "Sidebar", action: "Open Help", result: "Blocked" }],
+                  },
+                },
+              ],
         findings: status === "blocked" ? [finding] : [],
       };
       expect((await call(data)).status).toBe(200);

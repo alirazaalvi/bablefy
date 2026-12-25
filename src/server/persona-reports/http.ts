@@ -30,11 +30,16 @@ const list = `select run_id as "runId",updated_at as "updatedAt",report->>'statu
   jsonb_array_length(report->'findings') as "findingCount",jsonb_array_length(report->'coverage') as total,
   jsonb_array_length(jsonb_path_query_array(report,'$.coverage[*] ? (@.status == "completed")')) as completed
   from public.persona_evaluations where org_id=$1 order by created_at desc, run_id desc limit 50`;
-// PEE-1, PEE-4. A blocked goal is evidence. Missing or partial sessions are not comparable.
+// PEE-1, PEE-4. Setup failures can block a goal before the persona takes any action.
 const comparable = (alias: "previous" | "current_run") => `
   ${alias}.report->>'status' in ('complete','incomplete') and not exists (
     select from jsonb_array_elements(${alias}.report->'coverage') row
     where row->>'status' not in ('completed','blocked')
+       or (row->>'status'='blocked' and not exists (
+          select from jsonb_array_elements(${alias}.report->'sessions') session
+          where session->>'id'=concat(row->>'persona',':',row->>'goal')
+            and jsonb_array_length(session->'result'->'events')>0
+       ))
   )`;
 const detail = `select current_run.report,
   (select jsonb_build_object('runId',previous.run_id,'findings',
