@@ -111,6 +111,17 @@ export const guides: Guide[] = [
     ],
   },
   {
+    id: "figma",
+    title: "Translate Figma text with JSON files",
+    summary: "Round-trip selected Figma layers through a Bablefy JSON project.",
+    route: "/strings",
+    steps: [
+      "Download the three plugin files to one folder. In the Figma desktop app, create a development plugin and copy its assigned id into the downloaded manifest. Import the downloaded manifest from Plugins → Development.",
+      "Select your text layers or frames in Figma. Run Bablefy Translation Files and export source JSON. In Bablefy Strings, import the file into the source locale of a JSON project.",
+      "Translate and review the strings in Bablefy. Export flat JSON for the target language, then select the original layers in Figma. Load the exported file, review the counts and apply the translations.",
+    ],
+  },
+  {
     id: "delivery",
     stepRoutes: ["/review", "/strings", "/projects"],
     title: "Deliver translations",

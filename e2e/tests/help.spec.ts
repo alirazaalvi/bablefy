@@ -42,3 +42,18 @@ test("contextual help guides a member to a confirmed assistant action", async ({
     .click();
   await expect.poll(async () => JSON.stringify(await statuses())).toContain("approved");
 });
+
+test("the Figma help guide downloads the development plugin files", async ({ page }) => {
+  await signUpVerifiedWithOrg(page, uniqueEmail("figma"), "Figma Help Co");
+  await page.goto("/help?guide=figma");
+  await expect(
+    page.getByRole("heading", { name: "Translate Figma text with JSON files" }),
+  ).toBeVisible();
+  for (const name of ["manifest.json", "main.js", "ui.html"]) {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: `Download ${name}` }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(name);
+  }
+});

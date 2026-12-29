@@ -120,7 +120,9 @@ Compared with Lokalise and Crowdin, Bablefy covers the core workflow: projects, 
 
 In the string editor, open **Layout preview** to edit the draft over an attached screenshot or a plain background. Set the available width and lines to check for overflow. The preview compares text widths using the editor font. **Simulate expansion** shows a temporary pseudo-translation. Saving still uses the real draft.
 
-Remaining work includes live editing inside external apps, arbitrary named branches, Figma, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
+The [Figma plugin](integrations/figma/README.md) exchanges source and translated JSON files with selected Figma layers. Download the files from the Figma guide in **Help**.
+
+Remaining work includes live editing inside external apps, arbitrary named branches, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
 
 ## SDKs
 
