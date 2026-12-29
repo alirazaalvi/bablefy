@@ -2,7 +2,7 @@
 import { createProvider, ProviderError, type RepoProvider } from "@/server/repo-sync/providers";
 
 type Result<T = unknown> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
-interface UserClient {
+export interface UserClient {
   from(table: string): {
     select(c: string): {
       eq(c: string, v: unknown): { maybeSingle(): Result<Record<string, string | null>> };

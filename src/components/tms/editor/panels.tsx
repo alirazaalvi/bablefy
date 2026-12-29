@@ -39,6 +39,7 @@ import {
   type TranslationCell,
 } from "@/lib/content/api";
 import { AiFix, TranslateInline } from "@/components/tms/editor/AiPanels";
+import { TrackerIssueForm } from "./TrackerIssueForm";
 import { createKeyIssueFn } from "@/lib/projects/repo-sync.functions";
 import { aiTranslate } from "@/lib/content/ai-translate-port";
 import { deleteAsset, fetchAssets, uploadAsset, fetchStorageAvailable } from "@/lib/content/assets";
@@ -570,6 +571,15 @@ export function IssuesPanel({
             Link
           </Button>
         </form>
+      )}
+      {canEdit && (
+        <TrackerIssueForm
+          key={JSON.stringify([orgId, keyId, locale])}
+          orgId={orgId}
+          keyId={keyId}
+          locale={locale}
+          onLinked={() => void refresh()}
+        />
       )}
       {canCreate && (
         <div className="space-y-2 border-t border-border pt-3">

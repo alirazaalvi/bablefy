@@ -122,7 +122,9 @@ In the string editor, open **Layout preview** to edit the draft over an attached
 
 The [Figma plugin](integrations/figma/README.md) exchanges source and translated JSON files with selected Figma layers. Download the files from the Figma guide in **Help**.
 
-Remaining work includes live editing inside external apps, arbitrary named branches, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
+Create and link Jira Cloud and Linear issues from the string editor. See the [issue tracker setup](docs/integrations/issue-trackers.md).
+
+Remaining work includes live editing inside external apps, arbitrary named branches, and professional-translation ordering.
 
 ## SDKs
 
