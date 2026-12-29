@@ -36,3 +36,21 @@ node --env-file=.dev.vars --import tsx e2e/visual-provider/check.ts live openai
 ```
 
 Offline mode checks both payload formats with simulated responses. Live mode tests the selected model directly. Neither requires production data or storage. For the separate hosted check, use a designated isolated organization and a private SCREENSHOTS binding. Upload a synthetic image to a new key. Check that sharing starts disabled, enable the setting for the test organization only, translate, and inspect **AI review → How this was produced**. Verify an unrelated key without an image shows no screenshot. Restore the original sharing setting.
+
+### Repeat the hosted check
+
+Create a private R2 bucket after the Cloudflare dashboard shows R2 is enabled. Deploy the target Worker with `BABLEFY_SCREENSHOT_BUCKET` set to that bucket. Then use an existing test owner account that belongs only to the designated test organization. The organization must have screenshot sharing off and use its own OpenAI or Anthropic key with a vision-capable model. The check makes up to three paid translation requests.
+
+Set these variables in an ignored file such as `.dev.vars`. Use the exact Worker origin and the test organization's ID. Never reuse a test password for a regular account.
+
+- `HOSTED_VISUAL_ORIGIN`
+- `HOSTED_VISUAL_EMAIL`
+- `HOSTED_VISUAL_PASSWORD`
+- `HOSTED_VISUAL_ORG_ID`
+- `HOSTED_VISUAL_PROVIDER` (`anthropic` or `openai`)
+
+```sh
+node --env-file=.dev.vars node_modules/@playwright/test/cli.js test --config playwright.hosted.config.ts
+```
+
+The check creates one uniquely named project, verifies that Chromium can decode the uploaded synthetic screenshot, and checks provider attribution with sharing off, sharing on without an attachment, and sharing on with an attachment. The last translation should read “Kranich”. The script restores screenshot sharing to off and archives the test project. The project and its attachments remain as test evidence. If the run is forcibly interrupted, turn sharing off in the test organization and archive the `visual-smoke-*` project manually.
