@@ -4,7 +4,7 @@ Manual releases from main build one Worker archive, test it locally, then migrat
 
 ## Configure the release
 
-Set the repository variable `HOSTED_TARGETS` to JSON with two entries. Replace every example value. The database identifier is the direct PostgreSQL host, optional explicit port and database path. Both databases must already have a migration ledger. Use distinct infrastructure, including separate Worker secrets and synthetic smoke users. Verify the Worker database binding matches the migration connection. The workflow cannot inspect secret values or detect aliases. It rejects custom routes and R2 bindings in the shared build until environment-specific mappings exist.
+Set the repository variable `HOSTED_TARGETS` to JSON with two entries. Replace every example value. The database identifier is the direct PostgreSQL host, optional explicit port and database path. Both databases must already have a migration ledger. Use distinct infrastructure, including separate Worker secrets and synthetic smoke users. Verify the Worker database binding matches the migration connection. The workflow cannot inspect secret values or detect aliases. It rejects custom routes and R2 bindings embedded in the shared build. Configure private screenshot storage separately for each target.
 
 ```json
 {
@@ -22,6 +22,12 @@ Set the repository variable `HOSTED_TARGETS` to JSON with two entries. Replace e
 ```
 
 Create protected GitHub environments named `staging` and `production` with main-only deployments and production reviewers. Scope secrets `DATABASE_URL`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SMOKE_EMAIL`, and `SMOKE_PASSWORD` separately to each. Set environment variables `SMOKE_ORG` and `SMOKE_PROJECT` to IDs for a dedicated read-only user with one membership and a visible project. Configure Worker secrets using the configuration guide. Run Hosted release with promotion unchecked. Inspect the staging record and rehearse a failed migration and recovery before enabling promotion.
+
+### Screenshot storage
+
+After enabling Cloudflare R2, provision a private bucket per environment. Add `"screenshotBucket": "bablefy-stage-images"` to the staging target and a distinct bucket name to production. Add `"screenshotJurisdiction": "eu"` to a target only if its bucket is in the EU jurisdiction. Omit the jurisdiction for a default bucket. Release checks reject duplicate bucket names, invalid mappings and stale staging or recovery records. Without a bucket the upload control stays disabled.
+
+For manual deployments pass `BABLEFY_SCREENSHOT_BUCKET` and, for EU buckets, `BABLEFY_SCREENSHOT_JURISDICTION=eu` to the Worker preparation and deployment commands. Repeat these settings on every deployment. Keep the shared source configuration free of bucket names. Inspect the dry run for the correct SCREENSHOTS binding. A storage binding enables uploads only. Organization-wide AI sharing remains opt-in. Follow the [visual translation checks](../../ai-evaluation.md#verify-screenshot-aware-translation) before enabling it in any workspace with customer content.
 
 ## Recovery and promotion
 
@@ -50,3 +56,9 @@ Run the browser and API isolation journeys with `npx playwright test -c playwrig
 From the candidate checkout, set `DATABASE_URL` to a direct connection for the intended database and run `node scripts/hosted/migration-plan.mjs`. It reads `public.schema_migrations` and the candidate SQL files without applying changes. It fails if the recorded history has a gap, includes unknown migrations, or the migration files are malformed. The output lists applied and pending files. `filesDigest` binds the ordered candidate file names and contents, allowing comparison across databases at different migration stages; `digest` additionally binds the particular database's recorded history.
 
 This is a planning check, not a promotion gate: the database records migration names rather than checksums, so the script cannot prove which contents were applied previously. It does not authenticate evidence, verify a backup or restore, test the candidate, or deploy anything. Re-run immediately before migration and stop if the candidate digest or database history changes. Never put connection strings in saved evidence. Verify it locally with `node --test scripts/hosted/migration-plan.test.mjs` and `npx vitest run src/test/hosted/migration-plan-integration.test.ts`; the integration test requires disposable local PostgreSQL.
+
+## Local database recovery check
+
+Run `NODE_OPTIONS=--no-webstorage node_modules/.bin/vitest run src/test/hosted/restore-rehearsal.test.ts` with PostgreSQL tools installed. The test only runs against the repository's temporary loopback cluster. It creates a synthetic workspace, copies a custom-format dump into a fresh database and verifies sign-in, project access, screenshot configuration, interrupted reports and denial for another user. The fixture ledger represents the migrations loaded by the test setup. A skipped suite provides no evidence.
+
+This check never connects to production. A provider snapshot restore, external storage verification and prior Worker rollback still require an isolated hosted rehearsal. Do not use the local result as a production recovery attestation.
