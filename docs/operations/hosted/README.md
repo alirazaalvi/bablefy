@@ -62,3 +62,20 @@ This is a planning check, not a promotion gate: the database records migration n
 Run `NODE_OPTIONS=--no-webstorage node_modules/.bin/vitest run src/test/hosted/restore-rehearsal.test.ts` with PostgreSQL tools installed. The test only runs against the repository's temporary loopback cluster. It creates a synthetic workspace, copies a custom-format dump into a fresh database and verifies sign-in, project access, screenshot configuration, interrupted reports and denial for another user. The fixture ledger represents the migrations loaded by the test setup. A skipped suite provides no evidence.
 
 This check never connects to production. A provider snapshot restore, external storage verification and prior Worker rollback still require an isolated hosted rehearsal. Do not use the local result as a production recovery attestation.
+
+### Rehearse a logical backup from production
+
+For a database-only rehearsal, use a direct PostgreSQL connection. Use a tool version that matches the production server major version. Put the connection string in an ignored file and specify the approved source hostname explicitly.
+
+```sh
+PG_BIN=/path/to/postgresql/bin node --env-file=/path/to/private.env \
+  scripts/hosted/rehearse-restore.mjs \
+  --source production-direct.example.org \
+  --fixture 'Dedicated test organization'
+```
+
+The check takes a read-only logical backup, restores it into a private temporary PostgreSQL cluster with no TCP listener, compares the restored migration ledger with the checkout, and tests project visibility for the fixture owner and a nonmember. Do not run it on a machine that is unapproved for production data. On completion the script stops the local cluster and removes its files. If the process is forcibly stopped, check for a temporary cluster under `/tmp/bablefy-restore-*` and follow your incident and data handling policy.
+
+Record the result as evidence of database recovery only. For a hosted recovery rehearsal, also verify provider snapshots, external storage if configured, authentication through the application, and rollback of the Worker.
+
+On 2026-12-29 the PostgreSQL 18 logical restore matched all 71 tracked migrations. The restored test owner could read projects in the fixture organization, and the same query returned no accessible projects as a nonmember. The temporary backup and database were removed at the end of the run.
