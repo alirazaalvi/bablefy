@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { defineConfig, loadEnv, mergeConfig } from "vite";
+import { defineConfig, loadEnv, mergeConfig, type Plugin } from "vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig(({ command, mode }) => {
@@ -45,6 +46,20 @@ export default defineConfig(({ command, mode }) => {
         ignoreOutdatedRequests: true,
       },
       plugins: [
+        {
+          name: "bablefy-public-notices",
+          apply: "build",
+          generateBundle() {
+            if (this.environment.name !== "client") return;
+            for (const name of ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.txt"]) {
+              this.emitFile({
+                type: "asset",
+                fileName: "licenses/" + (name.endsWith(".txt") ? name : name + ".txt"),
+                source: readFileSync(name),
+              });
+            }
+          },
+        } satisfies Plugin,
         tailwindcss(),
         tsConfigPaths({ projects: ["./tsconfig.json"] }),
         tanstackStart({

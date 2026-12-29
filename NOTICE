@@ -4,3 +4,7 @@ Copyright 2026 Bablefy contributors
 The platform is licensed under the Apache License, Version 2.0.
 The CLI and SDKs under cli/ and sdk/ are separately licensed under MIT.
 Third-party components retain their respective licenses and notices.
+
+For third-party attribution and distribution details see THIRD_PARTY_NOTICES.txt,
+docs/releasing/rights-and-notices.md, docs/releasing/dependency-licenses.csv,
+docs/releasing/upstream-licenses.csv and docs/releasing/notices/.
