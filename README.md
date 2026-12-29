@@ -19,7 +19,7 @@ npm run dev
 - **Plain Postgres, no Supabase services.** The database is Neon (or any Postgres); there is no PostgREST, GoTrue or Storage. `src/integrations/supabase/client.ts` keeps the supabase-js call surface but sends requests to `POST /api/db`, where `src/server/db/` compiles them to parameterized SQL and runs them in one transaction under the caller's database role (`set local role`, claims in `request.jwt.claim.*`), so RLS and the SQL permission checks still apply. `drizzle/bootstrap/00_platform.sql` supplies the `auth` schema, roles and an empty `storage` schema the migrations expect.
 - **Authentication** is built in (`src/server/auth`, `/api/auth/*`): email + password (PBKDF2-SHA256), short-lived HS256 **access tokens** (15 min, kept in memory and sent as `Authorization: Bearer`) and rotating **refresh tokens** (30 days, opaque, stored hashed, delivered only as an `HttpOnly; SameSite=Strict` cookie scoped to `/api/auth`). Replaying a rotated refresh token revokes the whole session family; sign-in is throttled after repeated failures; password reset emails need `EMAIL_*` (without a provider, recovery is reported unavailable without revealing whether an account exists). Set `JWT_SECRET` (32+ random characters) before deploying. Single sign-on and OAuth are not available.
 - **Not available without Supabase:** live notification updates (no realtime; the bell refreshes on load).
-- **Screenshots** need object storage, and the upload button stays off without it. Create an R2 bucket (choose the EU jurisdiction for EU users), add `"r2_buckets": [{ "binding": "SCREENSHOTS", "bucket_name": "bablefy-screenshots", "jurisdiction": "eu" }]` to `wrangler.json`, and deploy. Files are private, reached through one-hour signed links, and removed by the maintenance job after their string or organization is deleted. AI screenshot sharing is off by default. Owners and admins can turn on **Settings → Share screenshots for AI translation** for all projects, including automated translations. Supported Claude and GPT models can receive the latest eligible PNG or JPEG up to 2 MiB for each key. Check images for confidential data first. Open **AI review → How this was produced** to see whether a screenshot was supplied.
+- **Screenshots** need object storage, and the upload button stays off without it. Create a private R2 bucket and [bind it to the correct environment](docs/operations/hosted/README.md#screenshot-storage) when deploying. Files are private, reached through one-hour signed links, and removed by the maintenance job after their string or organization is deleted. AI screenshot sharing is off by default. Owners and admins can turn on **Settings → Share screenshots for AI translation** for all projects, including automated translations. Supported Claude and GPT models can receive the latest eligible PNG or JPEG up to 2 MiB for each key. Check images for confidential data first. Open **AI review → How this was produced** to see whether a screenshot was supplied.
 - Database migrations are in `drizzle/migrations/` (apply with `bun run db:migrate`). `scripts/gen-types.sh` regenerates `src/integrations/supabase/types.ts` from them using a throwaway local Postgres.
 - Background work runs as job rows processed by authenticated worker endpoints (`docs/adr/0003`).
 
@@ -118,7 +118,9 @@ Compared with Lokalise and Crowdin, Bablefy covers the core workflow: projects, 
 - **Live evaluation:** `AI_LIVE_KEY=... npx vitest run src/server/ai/__tests__/live.eval.test.ts` runs the real review prompt against a real model on a small gold set and prints scores for good versus flawed translations. It is skipped without a key.
 - **GitHub Action:** [action/](action/README.md) runs `pull`, `push`, `pretranslate`, `translate` or `review` in CI. The CLI and `@bablefy/js` are ready to publish to npm (metadata, type declarations, a manual `publish-packages` workflow with a dry-run default); publishing needs your npm account and an `NPM_TOKEN` secret.
 
-Not built yet: in-context editing, a real-expansion layout preview, arbitrary named branches, Figma, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
+In the string editor, open **Layout preview** to edit the draft over an attached screenshot or a plain background. Set the available width and lines to check for overflow. The preview compares text widths using the editor font. **Simulate expansion** shows a temporary pseudo-translation. Saving still uses the real draft.
+
+Remaining work includes live editing inside external apps, arbitrary named branches, Figma, Jira/Linear APIs (links work, creation does not), professional-translation ordering.
 
 ## SDKs
 
@@ -192,6 +194,12 @@ Everything the app does against the database is also available over HTTP at `/ap
 - **Errors:** JSON `{ "error": string, "details"?: string[] }`. 400 validation, 401 auth, 403 permission, 404, 409 conflict, 500 generic (details are logged, never returned).
 - **Machine writes never approve:** an API key saving a translation stores a draft attributed to `api`; approval needs a reviewer's user token.
 
+## Licensing and hosted services
+
+Bablefy is open source. The [platform uses Apache-2.0](LICENSE). The [CLI](cli/LICENSE) and [SDKs](sdk/LICENSE) use MIT so developers can integrate them into open-source or proprietary apps.
+
+You can self-host Bablefy or run a paid hosted service. Other operators have the same rights. A future Bablefy subscription would pay for the managed service. Paid checkout is currently unavailable. See the [licensing and notice guide](docs/releasing/rights-and-notices.md) and [NOTICE](NOTICE).
+
 ## Contributing and releases
 
-See [contribution instructions](CONTRIBUTING.md), [private security reporting](SECURITY.md), and [source release checks](docs/releasing/README.md). The platform uses [Apache 2.0](LICENSE). The [CLI](cli/LICENSE) and [all SDKs](sdk/LICENSE) use MIT. See [NOTICE](NOTICE) for attribution. Third-party rights and notices still need review before publication. Paid checkout is unavailable. Existing hosted plans control entitlements without processing payments.
+See [contribution instructions](CONTRIBUTING.md), [private security reporting](SECURITY.md), and [source release checks](docs/releasing/README.md).

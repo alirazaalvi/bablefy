@@ -27,6 +27,19 @@ test("only an opted-in key with its own screenshot receives visual context", asy
       });
       await expect(page.getByText("Screenshot added")).toBeVisible();
     }
+    if (key === "first") {
+      const toggle = editor.getByRole("button", { name: "Layout preview" });
+      await toggle.click();
+      const preview = editor.getByRole("region", { name: "Translation layout" });
+      await expect(preview.getByRole("img")).toBeVisible();
+      const draft = preview.getByLabel("Edit in context (es)");
+      await draft.fill("Hola");
+      await expect(preview.getByRole("status")).toContainText("Fits");
+      await draft.fill("Hola".repeat(100));
+      await expect(preview.getByRole("status")).toContainText("Text overflows");
+      await draft.fill("");
+      await toggle.click();
+    }
     await editor.getByRole("button", { name: "Translate with AI" }).click();
     await expect(page.getByText(/Translated with AI/)).toBeVisible();
     await editor.getByRole("tab", { name: "AI review" }).click();

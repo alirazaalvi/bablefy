@@ -43,6 +43,7 @@ export const guides: Guide[] = [
       "Choose a project and environment on Strings.",
       "Add a key or import a supported file.",
       "Open a key to edit translations, context, comments and history.",
+      "Open Layout preview to fit the draft over a screenshot or a plain background. Adjust width and lines to check for overflow. Simulate expansion leaves your draft unchanged.",
       "Save a draft or submit it for review.",
     ],
   },
