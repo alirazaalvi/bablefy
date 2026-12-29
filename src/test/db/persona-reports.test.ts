@@ -70,12 +70,12 @@ describe.skipIf(!hasDb)("persona report endpoint", () => {
     expect((await call(report)).status).toBe(200);
     const other = await signup();
     const user = await db.as(other.user.id);
-    for (const role of ["unrelated", "viewer", "admin"]) {
+    for (const role of ["unrelated", "viewer", "manager", "translator", "reviewer", "admin"]) {
       if (role === "viewer") await db.member(orgId, other.user.id, role);
-      if (role === "admin")
+      else if (role !== "unrelated")
         await db.admin.q(
-          "update public.organization_members set role='admin' where org_id=$1 and user_id=$2",
-          [orgId, other.user.id],
+          "update public.organization_members set role=$3 where org_id=$1 and user_id=$2",
+          [orgId, other.user.id, role],
         );
       for (const value of [undefined, report])
         expect((await call(value, other.accessToken)).status).toBe(role === "admin" ? 200 : 403);

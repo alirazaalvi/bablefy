@@ -17,7 +17,7 @@ export interface Session {
 async function open(url: string, setup: string[], params: unknown[][] = []): Promise<Session> {
   const c = new pg.Client({ connectionString: url });
   await c.connect();
-  for (let i = 0; i < setup.length; i++) await c.query(setup[i], params[i]);
+  for (const [i, statement] of setup.entries()) await c.query(statement, params[i]);
   return {
     q: async (sql, p) => (await c.query(sql, p)).rows,
     err: async (sql, p) => {
@@ -104,6 +104,7 @@ export function useDb(): Db {
         "insert into auth.users(email, email_confirmed_at) values ($1, now()) returning id",
         [email],
       );
+      if (!row) throw new Error("Missing test user after insertion");
       emails.set(row.id, email);
       return row.id;
     },
@@ -147,6 +148,7 @@ export function useDb(): Db {
         "select public.create_organization($1, $2) as create_organization",
         [orgName, region],
       );
+      if (!r) throw new Error("Test organization RPC returned no row");
       return r.create_organization;
     },
     member: async (orgId, userId, role) => {

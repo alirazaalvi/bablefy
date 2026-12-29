@@ -88,10 +88,16 @@ Use a new dated test organization per run, or reuse only a designated isolated t
 4. **Account and permissions:** Sign in as Viewer and verify the sample translation is read-only, Reports provides a clear denial, and a synthetic project-creation request is denied. Verify Translator can submit, Reviewer can approve but cannot edit, and Manager/Admin controls match their roles. Use distinct accounts, not the owner to simulate roles.
 5. **Delivery artifact:** Export the approved Spanish translation as JSON and check that `welcome.message` maps to the currently approved synthetic translation.
 
-Record each check as passed, failed, blocked or not attempted. Capture a sanitized action/observation trail for failures and do not conflate an interactive journey with the unavailable automated live runner.
+Record each check as passed, failed, blocked or not attempted. Capture a sanitized action/observation trail for failures and do not conflate an interactive journey with a model-driven live run.
 
 ### 2026-12-06 — post-deployment verification
 
 - Passed on the live site: delivery guide step 1 links to Review queue, step 2 links to Strings, and step 3 links to Projects and includes the `createBablefy` starting point and unpublished-SDK notice.
 - Passed on the live site: Workflows labels the engine configured and explains the platform-key requirement; New project displays the multiple-locale and Escape guidance. No new project or workflow run was created for these checks.
 - Settings wording was covered by component tests but was not rechecked in the live owner session. An actual model request remains blocked until a provider key is configured; readiness wording is not a live connectivity test.
+
+### 2026-12-25 — production release 9a82cc4
+
+- The Worker served the expected revision to the signed-in test owner. Health, sign-in page, AI disclosure, test organization and test project checks passed. Anonymous requests for hosted readiness and persona reports returned 401.
+- Read-only report access checks on the designated test workspace returned 200 for Owner and Admin and 403 for Manager, Developer (Manager role) and Viewer. Translator and Reviewer sign-in returned 400. Their live report checks remain blocked. Resolve each account's credential privately before retrying. Sign out each session, and never retry a failed login in a loop.
+- The API checks used existing test accounts. No model-driven run or new finding was published. For future releases, test both list and detail access with isolated test data. Follow the [visual checks](../ai-evaluation.md#verify-screenshot-aware-translation) once an image-capable model and private bucket are configured.
