@@ -35,7 +35,7 @@ For a containerized development environment, install Docker Compose 2.22 or late
 docker compose -f compose.dev.yaml up --build --watch
 ```
 
-Open [Bablefy on localhost](http://localhost:8080). This starts a disposable development stack with PostgreSQL, automatic migrations, and hot reload. See the [Docker development guide](docs/development/README.md) for reset instructions and optional settings.
+Open [Bablefy on localhost](http://localhost:8080). This starts a development stack with PostgreSQL, automatic migrations, demo accounts and sample translations, and hot reload. See the [Docker development guide](docs/development/README.md) for reset instructions and optional settings.
 
 #### Develop without containers
 
