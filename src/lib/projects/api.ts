@@ -231,6 +231,7 @@ export interface RepoSyncConfig {
   branch: string;
   path_pattern: string;
   direction: "pull" | "push" | "both";
+  auto_approval_pr: boolean;
   status: "connected" | "disconnected";
   last_error: string | null;
   last_synced_at: string | null;
@@ -240,7 +241,7 @@ export async function fetchRepoSyncConfig(projectId: string): Promise<RepoSyncCo
   const { data, error } = await supabase
     .from("repo_sync_configs")
     .select(
-      "project_id, provider, repo, branch, path_pattern, direction, status, last_error, last_synced_at",
+      "project_id, provider, repo, branch, path_pattern, direction, auto_approval_pr, status, last_error, last_synced_at",
     )
     .eq("project_id", projectId)
     .maybeSingle();
@@ -262,7 +263,8 @@ export function validateRepoSyncConfig(c: {
 export async function saveRepoSyncConfig(
   orgId: string,
   projectId: string,
-  c: Pick<RepoSyncConfig, "provider" | "repo" | "branch" | "path_pattern" | "direction">,
+  c: Pick<RepoSyncConfig, "provider" | "repo" | "branch" | "path_pattern" | "direction"> &
+    Partial<Pick<RepoSyncConfig, "auto_approval_pr">>,
 ) {
   const problem = validateRepoSyncConfig(c);
   if (problem) throw new Error(problem);

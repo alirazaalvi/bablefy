@@ -62,15 +62,40 @@ const must = <T>(r: { data: T | null; error: { message: string } | null }, what:
 export async function runRepoSync(job: JobRow, deps: SyncDeps): Promise<SyncResult> {
   const { admin, formats } = deps;
   const direction = job.payload["direction"] === "push" ? "push" : "pull";
+  const approval = direction === "push" && job.payload["approval"] === true;
   const projectId = job.project_id!;
   const cfg = must(
     await admin.from("repo_sync_configs").select("*").eq("project_id", projectId).single(),
     "Loading sync settings",
-  ) as Record<string, string | null>;
+  ) as {
+    provider: "github" | "gitlab";
+    repo: string;
+    branch: string;
+    path_pattern: string;
+    direction: string;
+    org_id: string;
+    auto_approval_pr: boolean;
+    token_ciphertext: string | null;
+  };
   const project = must(
     await admin.from("projects").select("*").eq("id", projectId).single(),
     "Loading project",
   ) as Record<string, string>;
+  if (
+    approval &&
+    (!cfg.auto_approval_pr ||
+      cfg.provider !== "github" ||
+      cfg.direction === "pull" ||
+      !cfg.token_ciphertext ||
+      cfg.org_id !== job.org_id ||
+      project["org_id"] !== job.org_id ||
+      project["archived_at"] ||
+      JSON.stringify(job.payload["destination"]) !==
+        JSON.stringify([cfg.repo, cfg.branch, cfg.path_pattern]) ||
+      job.payload["environment"] !== (await defaultEnvironment(admin, job.org_id)))
+  ) {
+    return { direction: "push", pullRequestUrl: null, locales: [] };
+  }
   if (!cfg["token_ciphertext"])
     throw new Error("No access token is configured for this repository.");
   if (cfg["direction"] && cfg["direction"] !== "both" && cfg["direction"] !== direction)
@@ -91,7 +116,15 @@ export async function runRepoSync(job: JobRow, deps: SyncDeps): Promise<SyncResu
     const result =
       direction === "pull"
         ? await pull(provider, pathFor(project["source_locale"]!), project, admin, formats)
-        : await push(provider, pathFor, project, admin, formats, deps.now?.() ?? new Date());
+        : await push(
+            provider,
+            pathFor,
+            project,
+            admin,
+            formats,
+            deps.now?.() ?? new Date(),
+            approval ? job : undefined,
+          );
     await markStatus({
       status: "connected",
       last_error: null,
@@ -161,8 +194,11 @@ async function push(
   admin: Admin,
   formats: FormatPort,
   now: Date,
+  approvalJob?: JobRow,
 ): Promise<SyncResult> {
-  const environment = await defaultEnvironment(admin, project["org_id"]!);
+  const environment = approvalJob
+    ? String(approvalJob.payload["environment"])
+    : await defaultEnvironment(admin, project["org_id"]!);
   const rows = must(
     await admin
       .from("translations")
@@ -185,8 +221,18 @@ async function push(
       entries.sort((a, b) => a.key.localeCompare(b.key)),
       { locale, sourceLocale: project["source_locale"]! },
     );
-    if ((await provider.readFile(pathFor(locale))) !== content)
+    if (approvalJob || (await provider.readFile(pathFor(locale))) !== content)
       files.push({ path: pathFor(locale), content });
+  }
+  if (approvalJob) {
+    if (!provider.upsertApprovalPullRequest)
+      throw new Error("GitHub approval publishing is unavailable.");
+    const { url } = await provider.upsertApprovalPullRequest({
+      projectId: approvalJob.project_id!,
+      jobId: approvalJob.id,
+      files,
+    });
+    return { direction: "push", pullRequestUrl: url, locales: url ? [...byLocale.keys()] : [] };
   }
   if (files.length === 0) return { direction: "push", pullRequestUrl: null, locales: [] };
   const branchName = `lokalize/translations-${now.toISOString().replace(/[-:T]/g, "").slice(0, 14)}`;

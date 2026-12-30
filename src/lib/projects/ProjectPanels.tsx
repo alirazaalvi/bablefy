@@ -518,12 +518,16 @@ export function PromotePanel({ project }: { project: ProjectRow }) {
   );
 }
 
-const BLANK: Pick<RepoSyncConfig, "provider" | "repo" | "branch" | "path_pattern" | "direction"> = {
+const BLANK: Pick<
+  RepoSyncConfig,
+  "provider" | "repo" | "branch" | "path_pattern" | "direction" | "auto_approval_pr"
+> = {
   provider: "github",
   repo: "",
   branch: "main",
   path_pattern: "locales/{locale}.json",
   direction: "both",
+  auto_approval_pr: false,
 };
 
 export function RepoSyncPanel({ project }: { project: ProjectRow }) {
@@ -541,6 +545,7 @@ export function RepoSyncPanel({ project }: { project: ProjectRow }) {
         branch: data.branch,
         path_pattern: data.path_pattern,
         direction: data.direction,
+        auto_approval_pr: data.auto_approval_pr ?? false,
       });
   }, [data]);
   const editable = hasPermission("projects.configure") && !project.archived_at;
@@ -548,7 +553,11 @@ export function RepoSyncPanel({ project }: { project: ProjectRow }) {
     mutationFn: async () => {
       const p = validateRepoSyncConfig(form);
       if (p) throw new Error(p);
-      await saveRepoSyncConfig(current!.id, project.id, form);
+      await saveRepoSyncConfig(current!.id, project.id, {
+        ...form,
+        auto_approval_pr:
+          form.provider === "github" && form.direction !== "pull" && form.auto_approval_pr,
+      });
     },
     onSuccess: async () => {
       setProblem(null);
@@ -658,6 +667,23 @@ export function RepoSyncPanel({ project }: { project: ProjectRow }) {
             <option value="push">Push only</option>
           </select>
         </div>
+        {form.provider === "github" && form.direction !== "pull" && (
+          <div className="space-y-1.5 md:col-span-2">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                disabled={!editable}
+                checked={form.auto_approval_pr}
+                onChange={(e) => setForm({ ...form, auto_approval_pr: e.target.checked })}
+              />
+              Open or update a pull request on approval
+            </label>
+            <p className="text-xs text-muted-foreground">
+              New approvals in the default environment sync to a Bablefy branch using your saved
+              GitHub token.
+            </p>
+          </div>
+        )}
         {problem && (
           <p role="alert" className="text-xs text-danger md:col-span-2">
             {problem}

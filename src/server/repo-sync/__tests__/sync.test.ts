@@ -143,6 +143,42 @@ describe("repo sync job", () => {
     expect(arg.branchName).toBe("lokalize/translations-20261015102030");
   });
 
+  it("uses only approved default-environment translations when an opted-in job runs", async () => {
+    supabaseMock.onTable("repo_sync_configs", (c) =>
+      c.op === "select" ? { ...baseCfg, org_id: "org1", auto_approval_pr: true } : null,
+    );
+    supabaseMock.onTable("translations", () => [
+      { locale: "es", value: "Hola", keys: { name: "hi", environment: "production" } },
+      { locale: "es", value: "Dev", keys: { name: "unreleased", environment: "dev" } },
+    ]);
+    const queued = job("push");
+    queued.payload = {
+      direction: "push",
+      approval: true,
+      destination: ["o/r", "main", "locales/{locale}.json"],
+      environment: "production",
+    };
+    const upsertApprovalPullRequest = vi.fn(async () => ({
+      url: "https://github.com/o/r/pull/42",
+    }));
+    const provider = deps({ upsertApprovalPullRequest });
+    expect(await runRepoSync(queued, provider)).toMatchObject({
+      pullRequestUrl: "https://github.com/o/r/pull/42",
+    });
+    expect(upsertApprovalPullRequest).toHaveBeenCalledWith({
+      projectId: "p1",
+      jobId: "j1",
+      files: [{ path: "locales/es.json", content: JSON.stringify({ hi: "Hola" }, null, 2) }],
+    });
+    expect(supabaseMock.calls.find((c) => c.table === "translations")?.filters).toEqual(
+      expect.arrayContaining([["eq", "status", "approved"]]),
+    );
+    upsertApprovalPullRequest.mockClear();
+    queued.payload["destination"] = ["different/repo", "main", "locales/{locale}.json"];
+    expect(await runRepoSync(queued, provider)).toMatchObject({ pullRequestUrl: null });
+    expect(upsertApprovalPullRequest).not.toHaveBeenCalled();
+  });
+
   it("reports no pull request when everything is already up to date", async () => {
     supabaseMock.onTable("translations", () => [
       { locale: "es", value: "Hola", keys: { name: "a.hi", environment: "production" } },
