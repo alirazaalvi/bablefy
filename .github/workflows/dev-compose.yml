@@ -31,6 +31,34 @@ jobs:
           docker compose -f compose.dev.yaml up --build --wait --wait-timeout 180
           curl --fail --silent --show-error http://127.0.0.1:8080/api/public/health
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/auth
+      - name: Verify demo sign-in and seed persistence
+        run: |
+          node --input-type=module <<'JS'
+          for (const role of ["owner", "translator", "reviewer"]) {
+            const response = await fetch("http://127.0.0.1:8080/api/auth/signin", {
+              method: "POST",
+              headers: { "content-type": "application/json", "x-lokalize-client": "1" },
+              body: JSON.stringify({ email: role + "@bablefy.test", password: "Bablefy-Dev-Only!" }),
+            });
+            if (!response.ok) throw new Error("Demo sign-in failed for " + role + ": " + response.status);
+            const { access_token } = await response.json();
+            const orgs = await fetch("http://127.0.0.1:8080/api/public/v1/orgs", {
+              headers: { authorization: "Bearer " + access_token },
+            });
+            if (!orgs.ok || !(await orgs.json()).organizations.some(({ name }) => name === "Bablefy Demo")) {
+              throw new Error("Demo organization is not visible to " + role);
+            }
+          }
+          JS
+          dev_sql() {
+            docker compose -f compose.dev.yaml exec -T db psql -v ON_ERROR_STOP=1 -U bablefy_dev -d bablefy_dev -tAc "$1"
+          }
+          test "$(dev_sql "select count(distinct status) from public.translations")" = 4
+          dev_sql "update public.keys set context = 'Developer edit' where name = 'home.welcome'"
+          docker compose -f compose.dev.yaml restart app
+          docker compose -f compose.dev.yaml up --wait --wait-timeout 180
+          test "$(dev_sql "select context from public.keys where name = 'home.welcome'")" = 'Developer edit'
+          test "$(dev_sql "select count(*) from public.organizations where name = 'Bablefy Demo'")" = 1
       - name: Verify the migration ledger and source sync
         run: |
           expected=$(git ls-files 'drizzle/migrations/*.sql' | wc -l | tr -d ' ')
