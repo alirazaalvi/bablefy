@@ -108,7 +108,9 @@ describe.skipIf(!hasDb)("disposable recovery rehearsal", () => {
     } finally {
       await Promise.all([source.end(), restored.end()]);
       try {
-        await admin.query("drop database if exists " + name + " with (force)");
+        // A pool can resolve end() before PostgreSQL sees its final socket close.
+        // Let DROP wait for disconnects instead of interrupting an idle client.
+        await admin.query("drop database if exists " + name);
       } finally {
         await admin.end();
       }
