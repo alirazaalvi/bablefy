@@ -23,4 +23,5 @@ jobs:
       - run: python3 scripts/test-license-audit.py
       - run: bunx tsc --noEmit
       - run: bun run lint --quiet || true # generated shadcn files still have lint errors
+      - run: bunx playwright install --with-deps chromium
       - run: bun run test
