@@ -108,8 +108,9 @@ test.describe("dashboard", () => {
     // The card opens the queue it counts.
     await page.getByRole("link", { name: /^Pending reviews/ }).click();
     await expect(page).toHaveURL(/\/review/);
-    await expect(page.getByText("board.two")).toBeVisible();
-    await expect(page.getByText("board.one")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Review queue" })).toBeVisible();
+    await expect(page.getByText("board.two", { exact: true })).toBeVisible();
+    await expect(page.getByText("board.one", { exact: true })).toHaveCount(0);
 
     await page.goto("/");
     await page.getByRole("link", { name: "Open Strings", exact: true }).click();

@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
-        with: { php-version: "8.3", extensions: curl, json }
+        with: { php-version: "8.3", extensions: "curl, json" }
       - run: php tests/run.php
         working-directory: sdk/php
 
@@ -84,9 +84,10 @@ jobs:
         working-directory: sdk/swift
 
   frameworks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-test-postgres
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with: { node-version: 22 }

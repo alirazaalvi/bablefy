@@ -1,0 +1,18 @@
+name: Set up PostgreSQL for tests
+description: Install PostgreSQL 16 binaries for disposable test clusters on Ubuntu 24.04
+runs:
+  using: composite
+  steps:
+    - name: Install PostgreSQL 16
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends postgresql-16
+        pg_bin=/usr/lib/postgresql/16/bin
+        for binary in initdb pg_ctl psql pg_dump pg_restore; do
+          test -x "$pg_bin/$binary"
+        done
+        test -r /usr/share/postgresql/16/extension/pg_trgm.control
+        "$pg_bin/postgres" --version
+        printf 'PG_BIN=%s\n' "$pg_bin" >> "$GITHUB_ENV"
+        printf '%s\n' "$pg_bin" >> "$GITHUB_PATH"
