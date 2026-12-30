@@ -1,0 +1,63 @@
+name: Development Compose
+
+on:
+  pull_request:
+    paths:
+      - "compose.dev.yaml"
+      - "Dockerfile.dev"
+      - ".dockerignore"
+      - ".github/workflows/dev-compose.yml"
+      - "scripts/dev-compose/**"
+      - "scripts/migrate.sh"
+      - "scripts/self-host/configure-entitlements.sh"
+      - "drizzle/**"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quickstart:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the dev stack
+        run: |
+          docker compose -f compose.dev.yaml config --quiet
+          docker compose -f compose.dev.yaml up --build --wait --wait-timeout 180
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/public/health
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8080/auth
+      - name: Verify the migration ledger and source sync
+        run: |
+          expected=$(git ls-files 'drizzle/migrations/*.sql' | wc -l | tr -d ' ')
+          applied=$(docker compose -f compose.dev.yaml exec -T db psql -U bablefy_dev -d bablefy_dev -tAc 'select count(*) from public.schema_migrations')
+          test "$applied" = "$expected"
+          test ! -e src/dev-compose-watch-probe.txt
+          docker compose -f compose.dev.yaml watch --no-up app > "$RUNNER_TEMP/dev-compose-watch.log" 2>&1 &
+          watch_pid=$!
+          trap 'kill "$watch_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            kill -0 "$watch_pid"
+            printf '%s\n' "$attempt" > src/dev-compose-watch-probe.txt
+            if docker compose -f compose.dev.yaml exec -T app test -f /app/src/dev-compose-watch-probe.txt; then
+              echo "Compose Watch synced the probe into the app container."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/dev-compose-watch.log"
+          exit 1
+      - name: Print logs on failure
+        if: failure()
+        run: |
+          docker compose -f compose.dev.yaml logs --no-color
+          if test -f "$RUNNER_TEMP/dev-compose-watch.log"; then
+            cat "$RUNNER_TEMP/dev-compose-watch.log"
+          fi
+      - name: Remove the disposable stack
+        if: always()
+        run: docker compose -f compose.dev.yaml down --volumes

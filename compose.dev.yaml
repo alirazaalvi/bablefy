@@ -1,0 +1,81 @@
+name: bablefy-dev
+
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: bablefy_dev
+      POSTGRES_USER: bablefy_dev
+      POSTGRES_PASSWORD: local-dev-bablefy
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bablefy_dev", "-d", "bablefy_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    init: true
+    environment:
+      DATABASE_URL: postgresql://bablefy_dev:local-dev-bablefy@db:5432/bablefy_dev
+      DATABASE_DRIVER: pg
+      BABLEFY_DEPLOYMENT_MODE: self-hosted
+      BABLEFY_PUBLIC_ORIGIN: "http://localhost:${BABLEFY_DEV_PORT:-8080}"
+      BABLEFY_SELF_HOST_PROJECT_LIMIT: unlimited
+      BABLEFY_SELF_HOST_MEMBER_LIMIT: unlimited
+      BABLEFY_SELF_HOST_AI_CREDIT_LIMIT: unlimited
+      AI_FAKE: "${BABLEFY_DEV_FAKE_AI:-1}"
+    ports:
+      - "127.0.0.1:${BABLEFY_DEV_PORT:-8080}:8080"
+    volumes:
+      - app-state:/dev-state
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/api/public/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 25s
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          ignore:
+            - package.json
+            - bun.lock
+            - Dockerfile.dev
+            - drizzle/
+            - scripts/dev-compose/
+            - scripts/migrate.sh
+            - scripts/self-host/configure-entitlements.sh
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./bun.lock
+        - action: rebuild
+          path: ./Dockerfile.dev
+        - action: rebuild
+          path: ./drizzle
+        - action: rebuild
+          path: ./scripts/dev-compose
+        - action: rebuild
+          path: ./scripts/migrate.sh
+        - action: rebuild
+          path: ./scripts/self-host/configure-entitlements.sh
+
+volumes:
+  database:
+  app-state:
