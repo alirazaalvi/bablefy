@@ -600,7 +600,9 @@ test.describe("connecting your own AI account", () => {
     await signUpVerifiedWithOrg(page, uniqueEmail(), "Own Key Co");
     await page.goto("/settings");
     const section = page.getByRole("region", { name: "Machine translation" });
-    await expect(section.getByText("Using the platform provider")).toBeVisible();
+    await expect(
+      section.getByText(/Platform provider availability depends on a configured platform key/),
+    ).toBeVisible();
 
     await section.getByLabel("Provider").selectOption("github");
     await expect(section.locator("#pk-model")).toHaveAttribute(
@@ -639,7 +641,9 @@ test.describe("connecting your own AI account", () => {
     await expect(page.getByText("github_pat_good_token_5678")).toHaveCount(0);
 
     await section.getByRole("button", { name: "Remove github" }).click();
-    await expect(section.getByText("Using the platform provider")).toBeVisible();
+    await expect(
+      section.getByText(/Platform provider availability depends on a configured platform key/),
+    ).toBeVisible();
   });
 
   test("explains that a Claude.ai plan cannot be used and points to an API key", async ({
