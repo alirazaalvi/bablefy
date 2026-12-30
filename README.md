@@ -36,6 +36,16 @@ Use Docker Engine with Docker Compose on a supported host. The Compose deploymen
 
 ### Develop locally
 
+For a containerized development environment, install Docker Compose 2.22 or later and run this from the checkout.
+
+```sh
+docker compose -f compose.dev.yaml up --build --watch
+```
+
+Open [Bablefy on localhost](http://localhost:8080). This starts a disposable development stack with PostgreSQL, automatic migrations, and hot reload. See the [Docker development guide](docs/development/README.md) for reset instructions and optional settings.
+
+#### Develop without containers
+
 Install Node.js 22, Bun, and PostgreSQL client tools. Use a disposable PostgreSQL database for development and migrations.
 
 ```sh

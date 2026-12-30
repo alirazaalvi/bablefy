@@ -12,9 +12,10 @@ concurrency: hosted-release
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-test-postgres
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
@@ -22,12 +23,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: node --test scripts/hosted/*.test.mjs
       - run: bunx tsc --noEmit
-      - run: bun run test
-        env:
-          PG_BIN: /usr/lib/postgresql/16/bin
       - run: bunx playwright install --with-deps chromium
+      - run: bun run test
       - run: bunx playwright test -c e2e/hosted/playwright.config.ts
-      - run: PG_BIN=/usr/lib/postgresql/16/bin bash scripts/self-host/verify-restore.sh
+      - run: bash scripts/self-host/verify-restore.sh
       - run: bun run build
       - run: tar -cf worker.tar .output
       - uses: actions/upload-artifact@v4

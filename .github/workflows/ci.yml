@@ -1,7 +1,7 @@
 name: CI
 
 # Type check, lint and the unit and database suites on every push to main and every pull request. The database suites
-# start a throwaway PostgreSQL from the runner's install; they fail (rather than skip) when it is missing.
+# start a throwaway PostgreSQL using the explicitly installed server binaries.
 on:
   push:
     branches: [main]
@@ -9,10 +9,11 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-test-postgres
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
@@ -22,6 +23,5 @@ jobs:
       - run: python3 scripts/test-license-audit.py
       - run: bunx tsc --noEmit
       - run: bun run lint --quiet || true # generated shadcn files still have lint errors
+      - run: bunx playwright install --with-deps chromium
       - run: bun run test
-        env:
-          PG_BIN: /usr/lib/postgresql/16/bin
