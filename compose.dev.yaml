@@ -28,6 +28,7 @@ services:
       BABLEFY_SELF_HOST_PROJECT_LIMIT: unlimited
       BABLEFY_SELF_HOST_MEMBER_LIMIT: unlimited
       BABLEFY_SELF_HOST_AI_CREDIT_LIMIT: unlimited
+      BABLEFY_DEV_SEED: "${BABLEFY_DEV_SEED:-1}"
       AI_FAKE: "${BABLEFY_DEV_FAKE_AI:-1}"
     ports:
       - "127.0.0.1:${BABLEFY_DEV_PORT:-8080}:8080"

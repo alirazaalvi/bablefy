@@ -24,4 +24,7 @@ JS
 
 bash scripts/migrate.sh
 bash scripts/self-host/configure-entitlements.sh
+if [[ "${BABLEFY_DEV_SEED:-1}" == 1 ]]; then
+  bun --no-env-file scripts/dev-compose/seed.ts
+fi
 exec node --env-file=/dev-state/secrets.env node_modules/vite/bin/vite.js --host 0.0.0.0 --port 8080 --strictPort
