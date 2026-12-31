@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Bablefy Translation Files</title>
+  <style>
+    body {
+      margin: 16px;
+      font:
+        13px/1.5 system-ui,
+        sans-serif;
+      color: #172033;
+      background: #fff;
+    }
+    button,
+    input {
+      font: inherit;
+      max-width: 100%;
+    }
+    button {
+      padding: 0.35rem 0.65rem;
+    }
+    label {
+      display: block;
+      margin-top: 1rem;
+    }
+    input {
+      display: block;
+      margin: 0.35rem 0 0.75rem;
+    }
+  </style>
+  <h1>Bablefy</h1>
+  <p id="selection">Select text layers or frames in Figma.</p>
+  <button id="export" disabled>Export source JSON</button>
+  <label
+    >Translated JSON from Bablefy
+    <input id="file" type="file" accept=".json,application/json" />
+  </label>
+  <button id="apply" disabled>Apply translations</button>
+  <p id="status" role="status"></p>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const send = (type, details = {}) =>
+      parent.postMessage({ pluginMessage: { type, ...details } }, "*");
+    const file = byId("file");
+    const apply = byId("apply");
+    const status = byId("status");
+    const exportButton = byId("export");
+    let selection = 0;
+    let reading = 0;
+    let applying = false;
+    async function preview() {
+      const request = ++reading;
+      apply.disabled = true;
+      const input = file.files[0];
+      if (!input || !selection) return;
+      if (input.size > 5_000_000) {
+        status.textContent = "Choose a JSON file under 5 MB.";
+        return;
+      }
+      try {
+        const raw = await input.text();
+        if (request === reading && !applying) send("preview", { raw, request });
+      } catch {
+        status.textContent = "Couldn't read the file.";
+      }
+    }
+    exportButton.onclick = () => send("export");
+    file.onchange = () => {
+      status.textContent = "";
+      void preview();
+    };
+    apply.onclick = () => {
+      applying = true;
+      apply.disabled = true;
+      file.disabled = true;
+      exportButton.disabled = true;
+      send("apply", { request: reading });
+    };
+    window.onmessage = ({ data }) => {
+      const message = data.pluginMessage;
+      if (!message) return;
+      switch (message.type) {
+        case "selection":
+          selection = message.count;
+          byId("selection").textContent = `${selection} selected text layers`;
+          exportButton.disabled = applying || !selection;
+          apply.disabled = true;
+          if (!applying) void preview();
+          break;
+        case "download": {
+          const url = URL.createObjectURL(new Blob([message.json], { type: "application/json" }));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "figma-source.json";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          break;
+        }
+        case "preview":
+          if (message.request !== reading) break;
+          status.textContent = `${message.changes} translations ready. ${message.skipped} locked or styled layers skipped.`;
+          apply.disabled = applying || message.changes === 0;
+          break;
+        case "applied":
+        case "error":
+          applying = false;
+          file.disabled = false;
+          exportButton.disabled = !selection;
+          apply.disabled = true;
+          status.textContent =
+            message.type === "error"
+              ? message.message
+              : `${message.applied} applied. ${message.failed} skipped during application.`;
+          break;
+      }
+    };
+    send("ready");
+  </script>
+</html>

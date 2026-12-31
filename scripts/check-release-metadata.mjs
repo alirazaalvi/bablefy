@@ -40,6 +40,7 @@ export function inspect(files, approval, commit) {
   for (const [path, key] of [
     ["LICENSE", "licenseHash"],
     ["NOTICE", "noticeHash"],
+    ["THIRD_PARTY_NOTICES.txt", "thirdPartyNoticesHash"],
     ...clientLicenses.map((path) => [path, "clientLicenseHash"]),
   ]) {
     if (!files[path]?.trim() || hash(files[path]) !== approval[key])
@@ -75,6 +76,7 @@ function main() {
     ...Object.keys(native),
     "LICENSE",
     "NOTICE",
+    "THIRD_PARTY_NOTICES.txt",
     "CONTRIBUTING.md",
     "SECURITY.md",
   ]) {

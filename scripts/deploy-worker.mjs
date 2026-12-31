@@ -1,5 +1,22 @@
+export function screenshotBindings(bucket, jurisdiction) {
+  if (bucket === undefined && jurisdiction === undefined) return [];
+  if (typeof bucket !== "string" || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket))
+    throw new Error("Invalid screenshot bucket");
+  if (jurisdiction !== undefined && jurisdiction !== "eu")
+    throw new Error("Unsupported screenshot bucket jurisdiction");
+  return [
+    { binding: "SCREENSHOTS", bucket_name: bucket, ...(jurisdiction ? { jurisdiction } : {}) },
+  ];
+}
+
 /** Prepare the generated Wrangler configuration without modifying the source config. */
 export function configureWorker(config, env) {
+  const buckets = screenshotBindings(
+    env.BABLEFY_SCREENSHOT_BUCKET,
+    env.BABLEFY_SCREENSHOT_JURISDICTION,
+  );
+  if (buckets.length && config.r2_buckets?.some((entry) => entry.binding === "SCREENSHOTS"))
+    throw new Error("Duplicate SCREENSHOTS bucket");
   const name = env.BABLEFY_WORKER_NAME || config.name;
   if (typeof name !== "string" || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name))
     throw new Error("Worker name must contain lowercase letters, digits and internal hyphens");
@@ -42,6 +59,7 @@ export function configureWorker(config, env) {
   } = config.vars ?? {};
   return {
     ...config,
+    ...(buckets.length ? { r2_buckets: [...(config.r2_buckets ?? []), ...buckets] } : {}),
     name,
     services,
     vars: {

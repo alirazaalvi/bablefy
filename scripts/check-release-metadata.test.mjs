@@ -12,11 +12,13 @@ const approval = {
   rightsReviewed: true,
   licenseHash: hash("fixture license"),
   noticeHash: hash("fixture notice"),
+  thirdPartyNoticesHash: hash("third-party terms"),
   privateReporting: true,
 };
 const files = {
   LICENSE: "fixture license",
   NOTICE: "fixture notice",
+  "THIRD_PARTY_NOTICES.txt": "third-party terms",
   "SECURITY.md": "security/advisories/new",
   "CONTRIBUTING.md": "bun run test",
   "sdk/ruby/bablefy.gemspec": 's.license = "MIT"',
@@ -57,6 +59,7 @@ test("rejects missing review, modified notices and inconsistent metadata", () =>
     { license: "MIT" },
     { clientLicense: "Apache-2.0" },
     { clientLicenseHash: "wrong" },
+    { thirdPartyNoticesHash: "wrong" },
     { privateReporting: false },
   ])
     assert.ok(inspect(files, { ...approval, ...patch }, commit).length);

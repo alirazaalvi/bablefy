@@ -1,5 +1,7 @@
 // Repository providers for PRJ-7 / PRJ-8: GitHub and GitLab over their REST APIs with an injectable fetch.
 
+import { upsertGitHubApprovalPull } from "./github-approval";
+
 export interface RepoRef {
   provider: "github" | "gitlab";
   repo: string;
@@ -12,11 +14,17 @@ export interface PullRequestInput {
   body: string;
   files: { path: string; content: string }[];
 }
+export interface ApprovalPullRequestInput {
+  projectId: string;
+  jobId: string;
+  files: PullRequestInput["files"];
+}
 export interface RepoProvider {
   testConnection(): Promise<void>;
   /** Returns null when the file does not exist. */
   readFile(path: string): Promise<string | null>;
   openPullRequest(input: PullRequestInput): Promise<{ url: string }>;
+  upsertApprovalPullRequest?(input: ApprovalPullRequestInput): Promise<{ url: string | null }>;
   /** Opens an issue in the repository (used to raise a question about a string). */
   createIssue(input: { title: string; body: string }): Promise<{ url: string }>;
 }
@@ -110,6 +118,15 @@ function github(ref: RepoRef, f: F): RepoProvider {
         )
       ).json()) as { html_url: string };
       return { url: pr.html_url };
+    },
+    upsertApprovalPullRequest(input) {
+      const signal = AbortSignal.timeout(90_000);
+      return upsertGitHubApprovalPull(
+        ref,
+        input,
+        (path, init) => call(path, { ...init, signal, redirect: "error" }),
+        ensureOk,
+      );
     },
     async createIssue({ title, body }) {
       const issue = (await (

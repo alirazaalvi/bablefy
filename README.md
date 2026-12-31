@@ -15,6 +15,13 @@ Bablefy is a localization platform for product teams. Import source strings, giv
 
 Supported files include JSON, YAML, XLIFF, PO, Android XML, iOS strings, Java properties, Flutter ARB, CSV, and .NET RESX. Importing a Lokalise export can also bring across keys, context, tags, and translations. Open **Help** in the app for guided setup and common workflows.
 
+### Editor and delivery integrations
+
+- **Layout preview** lets you edit the same draft on a plain background or an attached screenshot. Adjust the available width and lines to check for overflow. Simulated expansion never changes the draft.
+- **Figma translation files** round-trip selected layers through JSON exports and imports. Download the development plugin files from Help. See the [Figma guide](integrations/figma/README.md).
+- **Jira Cloud and Linear** issues can be created and linked from the string editor. See the [tracker setup](docs/integrations/issue-trackers.md).
+- **GitHub approval publishing** can open or update a pull request when translations are approved in the default environment. Enable it per project. See the [approval publishing guide](docs/integrations/github-approval-publishing.md).
+
 ### AI and screenshot context
 
 AI can use string notes, glossary terms, translation memory, style guides, and nearby strings. The editor records how an AI translation was produced. Project review rules can require human review for selected strings and block approval when a quality check fails. See the [AI evaluation guide](docs/ai-evaluation.md) for offline checks and opt-in provider tests.
@@ -88,4 +95,4 @@ The database and browser suites use disposable PostgreSQL databases. Set `PG_BIN
 
 ## License and releases
 
-The [platform](LICENSE) is Apache-2.0. The [CLI](cli/LICENSE) and [SDKs](sdk/LICENSE) are MIT. See [NOTICE](NOTICE), the [dependency license inventory](docs/releasing/dependency-audit.md), and the [release checklist](docs/releasing/README.md) for attribution and publication requirements. Hosted plan settings control entitlements. Paid checkout is unavailable.
+The [platform](LICENSE) is Apache-2.0. The [CLI](cli/LICENSE) and [SDKs](sdk/LICENSE) are MIT. See [NOTICE](NOTICE), the [third-party notices](THIRD_PARTY_NOTICES.txt), the [rights review](docs/releasing/rights-and-notices.md), and the [release checklist](docs/releasing/README.md) for attribution and publication requirements. Hosted plan settings control entitlements. Paid checkout is unavailable.

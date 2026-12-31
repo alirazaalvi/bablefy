@@ -218,6 +218,63 @@ describe.skipIf(!hasDb)("content", () => {
       return { k, id: (await t.tr(k, "es")).id };
     }
 
+    it("queues GitHub PR updates only for opted-in default-environment approvals and serializes claims", async () => {
+      const t = await setup(["es"]);
+      const reviewer = await db.as(t.u.reviewer);
+      await db.admin.q(
+        `insert into public.repo_sync_configs(org_id,project_id,provider,repo,path_pattern,token_ciphertext)
+         values ($1,$2,'github','example/app','locales/{locale}.json','fixture')`,
+        [t.org, t.project],
+      );
+      const approve = async (label: string, environment = "production") => {
+        const key = await t.key(t.mgr, label, "Hello", "", environment);
+        expect(await save(await db.as(t.u.translator), key, "es", "Hola", null, true)).toBeNull();
+        await reviewer.q("select public.review_translation($1, 'approve', null, null)", [
+          (await t.tr(key, "es")).id,
+        ]);
+      };
+      const jobs = () =>
+        db.admin.q<{ id: string; payload: unknown; status: string }>(
+          "select id, payload, status from public.jobs where project_id = $1 and kind = 'repo_sync' order by created_at",
+          [t.project],
+        );
+      await approve("pr.disabled");
+      await t.mgr.q(
+        "update public.repo_sync_configs set auto_approval_pr = true where project_id = $1",
+        [t.project],
+      );
+      await approve("pr.dev", "dev");
+      expect(await jobs()).toEqual([]);
+      await approve("pr.ready");
+      await approve("pr.coalesced");
+      expect(await jobs()).toEqual([
+        expect.objectContaining({
+          status: "queued",
+          payload: {
+            approval: true,
+            direction: "push",
+            environment: "production",
+            destination: ["example/app", "main", "locales/{locale}.json"],
+          },
+        }),
+      ]);
+      const ready = () =>
+        db.admin.q("update public.jobs set run_after = now() where project_id = $1", [t.project]);
+      await ready();
+      const claim = () =>
+        db.admin.q<{ id: string }>(
+          "select id from public.claim_jobs('repo_sync', 5) where project_id = $1",
+          [t.project],
+        );
+      const [first] = await claim();
+      expect(first?.id).toBe((await jobs())[0]?.id);
+      await approve("pr.after-claim");
+      await ready();
+      expect(await claim()).toEqual([]);
+      await db.admin.q("update public.jobs set status = 'succeeded' where id = $1", [first?.id]);
+      expect(await claim()).toHaveLength(1);
+    });
+
     it("approves with reviewer recorded; rejects with required reason and comment", async () => {
       const t = await setup();
       const { k, id } = await inReview(t);

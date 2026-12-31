@@ -459,3 +459,31 @@ describe("key editor panels (CNT-6..CNT-8, TM-2, AIW-2, CNT-13)", () => {
     expect(supabaseMock.storage.upload).not.toHaveBeenCalled();
   });
 });
+
+describe("layout preview", () => {
+  it("edits one shared draft without saving synthetic expansion", async () => {
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Layout preview" }));
+    const field = screen.getByLabelText("Edit in context (es)");
+    expect(field).toHaveValue("Hola {name}");
+    fireEvent.change(field, { target: { value: "Saludos {name}" } });
+    expect(area()).toHaveValue("Saludos {name}");
+    fireEvent.click(screen.getByLabelText("Simulate expansion"));
+    expect(field).toHaveAttribute("readonly");
+    expect(field).not.toHaveValue("Saludos {name}");
+    expect(area()).toHaveValue("Saludos {name}");
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() =>
+      expect(supabaseMock.rpcCalls.find((c) => c.name === "save_translation")?.args).toMatchObject({
+        _value: "Saludos {name}",
+        _expected: 3,
+      }),
+    );
+  });
+  it("keeps the overlay read-only without translation permission", () => {
+    perms.clear();
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Layout preview" }));
+    expect(screen.getByLabelText("Edit in context (es)")).toHaveAttribute("readonly");
+  });
+});

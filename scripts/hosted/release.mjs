@@ -1,3 +1,4 @@
+import { screenshotBindings } from "../deploy-worker.mjs";
 import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -7,8 +8,19 @@ function requireGate(ok, label) {
 }
 export async function release({ sha, targets, environment, database, stage, recovery }, ops) {
   const target = targets[environment];
+  for (const entry of [targets.staging, targets.production]) {
+    screenshotBindings(entry.screenshotBucket, entry.screenshotJurisdiction);
+  }
   requireGate(
-    Object.keys(target).sort().join(",") === "database,origin,worker" &&
+    !targets.production.screenshotBucket ||
+      targets.production.screenshotBucket !== targets.staging.screenshotBucket,
+    "screenshot bucket separation",
+  );
+  requireGate(
+    Object.keys(target)
+      .filter((key) => !["screenshotBucket", "screenshotJurisdiction"].includes(key))
+      .sort()
+      .join(",") === "database,origin,worker" &&
       /^[a-z0-9.-]+(:[0-9]+)?\/[a-zA-Z0-9_-]+$/.test(database),
     "target fields",
   );
@@ -148,6 +160,8 @@ async function run() {
     ...env,
     BASELINE: "",
     LC_ALL: "C",
+    BABLEFY_SCREENSHOT_BUCKET: target.screenshotBucket,
+    BABLEFY_SCREENSHOT_JURISDICTION: target.screenshotJurisdiction,
     BABLEFY_WORKER_NAME: target.worker,
     BABLEFY_PUBLIC_ORIGIN: target.origin,
     BABLEFY_RELEASE_SHA: sha,
@@ -164,10 +178,17 @@ async function run() {
   try {
     requireGate(command("git", ["rev-parse", "HEAD"]).trim() === sha, "checkout");
     command("bash", ["scripts/preflight-deploy.sh"]);
+    const source = JSON.parse(readFileSync(".output/server/wrangler.json", "utf8"));
+    requireGate(!source.r2_buckets?.length, "shared buckets");
     command(process.execPath, ["scripts/deploy-worker.mjs", "prepare"]);
     const config = JSON.parse(readFileSync(".output/server/wrangler.configured.json", "utf8"));
     requireGate(
-      !config.routes?.length && !config.route && !config.r2_buckets?.length,
+      !config.routes?.length &&
+        !config.route &&
+        same(
+          config.r2_buckets ?? [],
+          screenshotBindings(target.screenshotBucket, target.screenshotJurisdiction),
+        ),
       "shared bindings",
     );
     const result = await release(input, {

@@ -1792,6 +1792,7 @@ export type Database = {
       };
       repo_sync_configs: {
         Row: {
+          auto_approval_pr: boolean;
           branch: string;
           direction: string;
           last_error: string | null;
@@ -1807,6 +1808,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          auto_approval_pr?: boolean;
           branch?: string;
           direction?: string;
           last_error?: string | null;
@@ -1821,6 +1823,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          auto_approval_pr?: boolean;
           branch?: string;
           direction?: string;
           last_error?: string | null;

@@ -207,12 +207,16 @@ describe("project detail", () => {
     fireEvent.change(screen.getByLabelText("File path pattern"), {
       target: { value: "i18n/{locale}.json" },
     });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Open or update a pull request on approval" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Save repository settings" }));
     await waitFor(() => expect(supabaseMock.calls.find((c) => c.op === "upsert")).toBeTruthy());
     expect(supabaseMock.calls.find((c) => c.op === "upsert")?.payload).toMatchObject({
       org_id: "org1",
       project_id: "p1",
       path_pattern: "i18n/{locale}.json",
+      auto_approval_pr: true,
     });
     fireEvent.click(screen.getByRole("button", { name: "Pull now" }));
     await waitFor(() =>

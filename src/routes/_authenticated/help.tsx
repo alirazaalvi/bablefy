@@ -10,6 +10,25 @@ import { fetchProjects } from "@/lib/projects/api";
 import { tenantKey, useTenant } from "@/lib/tenant";
 import { errorMessage } from "@/lib/errors";
 
+import manifest from "../../../integrations/figma/manifest.json?raw";
+import plugin from "../../../integrations/figma/main.js?raw";
+import pluginUi from "../../../integrations/figma/ui.html?raw";
+
+const figmaDownloads = [
+  ["manifest.json", manifest],
+  ["main.js", plugin],
+  ["ui.html", pluginUi],
+] as const;
+
+function downloadPluginFile(name: string, source: string) {
+  const url = URL.createObjectURL(new Blob([source], { type: "application/octet-stream" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export const Route = createFileRoute("/_authenticated/help")({
   head: () => ({ meta: [{ title: "Help · Bablefy" }] }),
   component: Help,
@@ -205,6 +224,19 @@ function HelpWorkspace() {
                 </Button>
               )}
             </div>
+            {selected.id === "figma" && (
+              <div role="group" aria-label="Figma plugin files" className="flex flex-wrap gap-2">
+                {figmaDownloads.map(([name, source]) => (
+                  <Button
+                    key={name}
+                    variant="outline"
+                    onClick={() => downloadPluginFile(name, source)}
+                  >
+                    Download {name}
+                  </Button>
+                ))}
+              </div>
+            )}
             {selected.assistantPrompt && (
               <div className="space-y-3 border-t border-border pt-4">
                 <h3 className="font-medium">Let the assistant help</h3>

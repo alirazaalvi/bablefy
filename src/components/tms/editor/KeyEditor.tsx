@@ -1,3 +1,4 @@
+import { LayoutPreview } from "./LayoutPreview";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Pencil, Sparkles, X } from "lucide-react";
@@ -360,6 +361,15 @@ function LocalePane({
           className="w-full resize-none rounded border border-input bg-card px-2.5 py-2 text-sm outline-none focus:border-primary read-only:opacity-70"
         />
       </label>
+      <LayoutPreview
+        keyId={row.key_id}
+        locale={locale}
+        source={row.source_text}
+        sourceLocale={sourceLocale}
+        value={value}
+        onChange={setValue}
+        canEdit={canEdit}
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Pill className={over ? "border-danger/40 text-danger" : ""}>
           {value.length}

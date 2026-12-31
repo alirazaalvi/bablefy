@@ -190,45 +190,99 @@ def review_inputs():
         )
 
 
+TREATMENTS = {
+    "python": ("argparse", "Python-2.0"),
+    "axe": ("axe-core", "MPL-2.0"),
+    "lightning": ("lightningcss", "MPL-2.0"),
+    "data": ("caniuse-lite", "CC-BY-4.0"),
+    "unlicense": ("isbot|postgres", "Unlicense"),
+    "blueoak": ("minimatch", "BlueOak-1.0.0"),
+    "victory": ("victory-vendor", "MIT AND ISC"),
+}
+
+
+def verify_terms(inventory_rows, reviews):
+    expected = [r for r in inventory_rows if "review-terms" in r["review"]]
+    if len(reviews) != len(expected):
+        raise ValueError("Incomplete license terms review")
+    for item, review in zip(expected, reviews):
+        if any(item[k] != review[k] for k in ("package", "declared_license", "sha512")):
+            raise ValueError("Stale terms review for " + item["package"])
+        treatment = review["treatment"]
+        names, license_id = TREATMENTS.get(treatment, ("", ""))
+        name = item["package"].rsplit("@", 1)[0]
+        if treatment == "lightning" and name.startswith("lightningcss-"):
+            name = "lightningcss"
+        if name not in names.split("|") or license_id != item["declared_license"]:
+            raise ValueError("Incorrect treatment for " + item["package"])
+
+
+def notice_bytes(source):
+    if re.fullmatch(r"notices/[a-zA-Z0-9._-]+[.]txt", source):
+        path = REPORT.parent / source
+        if path.is_symlink() or path.resolve().parent != REPORT.parent.resolve() / "notices":
+            raise ValueError("Unsafe notice path")
+        return path.read_bytes()
+    if not re.fullmatch(
+        r"https://raw[.]githubusercontent[.]com/[\w.-]+/[\w.-]+/[a-f0-9]{40}/[\w.-]+",
+        source,
+    ) or ".." in source.split("/"):
+        raise ValueError("Expected a pinned upstream source or reviewed local notice")
+    return subprocess.check_output([
+        "curl", "-qfsS", "--retry", "2", "--max-time", "30",
+        "--max-filesize", "2000000", source,
+    ])
+
+
+def validate_evidence(rows, data):
+    if not data.strip() or len(data) > 2000000:
+        raise ValueError("Empty or oversized notice")
+    for row in rows:
+        if row["sha256"] != hashlib.sha256(data).hexdigest():
+            raise ValueError("Changed upstream evidence: " + row["package"])
+
+
 def upstream_evidence(output):
     with REPORT.with_name("upstream-licenses.csv").open() as stream:
         sources = list(csv.DictReader(stream))
     with REPORT.open() as stream:
-        missing = [
-            r["package"] for r in csv.DictReader(stream) if "locate-text" in r["review"]
-        ]
+        records = list(csv.DictReader(stream))
+    with REPORT.with_name("terms-review.csv").open() as stream:
+        verify_terms(records, list(csv.DictReader(stream)))
+    missing = [r["package"] for r in records if "locate-text" in r["review"]]
     if [r["package"] for r in sources] != missing:
         raise ValueError("Review upstream-licenses.csv against missing archive texts")
+    if any(not r["source"] or not r["sha256"] for r in sources):
+        raise ValueError("Missing supplemental notice or digest")
     with (output / "upstream-evidence.txt").open("w") as evidence:
-        for url in sorted({r["source"] for r in sources if r["source"]}):
-            if not re.fullmatch(
-                r"https://raw[.]githubusercontent[.]com/[\w.-]+/[\w.-]+/[a-f0-9]{40}/[\w.-]+",
-                url,
-            ):
-                raise ValueError("Expected a pinned GitHub source")
-            data = subprocess.check_output(
-                [
-                    "curl",
-                    "-qfsS",
-                    "--retry",
-                    "2",
-                    "--max-time",
-                    "30",
-                    "--max-filesize",
-                    "2000000",
-                    url,
-                ]
-            )
-            for row in sources:
-                if row["source"] == url:
-                    if row["sha256"] != hashlib.sha256(data).hexdigest():
-                        raise ValueError("Changed upstream evidence: " + row["package"])
-                    print(row["package"], file=evidence)
+        for url in sorted({r["source"] for r in sources}):
+            rows = [r for r in sources if r["source"] == url]
+            data = notice_bytes(url)
+            validate_evidence(rows, data)
+            for row in rows:
+                print(row["package"], file=evidence)
             print(url, data.decode("utf8"), sep="\n", file=evidence)
-    print(
-        sum(not row["source"] for row in sources),
-        "archive entries require manual text review",
-    )
+    print(len(sources), "supplemental records verified")
+
+
+def notice_bundle(output):
+    """Include the full inventory, including build tools, without claiming they all ship."""
+    sections = [
+        "Bablefy third-party notices",
+        "This inventory covers locked npm dependencies, including optional and build-only "
+        "packages. Inclusion does not establish that a component is distributed. "
+        "Further attribution and source information is in docs/releasing/rights-and-notices.md.",
+        "Can I use data by Alexis Deveria and contributors, https://caniuse.com/ "
+        "under https://creativecommons.org/licenses/by/4.0/ (packaged by caniuse-lite).",
+        "argparse.js port of Python argparse. Copyright (C) 2010-2020 Python Software "
+        "Foundation. Copyright (C) 2020 argparse.js authors.",
+        "Archive licenses and notices",
+        (output / "license-evidence.txt").read_text(),
+        "Supplemental notices",
+        (output / "upstream-evidence.txt").read_text(),
+    ]
+    text = "\n\n".join(sections)
+    return ("\n".join(line.rstrip() for line in text.splitlines()).rstrip() + "\n").encode()
 
 
 def main():
@@ -237,7 +291,10 @@ def main():
         "--update", action="store_true", help="Refresh the review inventory"
     )
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--write-notices", action="store_true", help="Regenerate reviewed notices")
     args = parser.parse_args()
+    if args.update and args.write_notices:
+        parser.error("Review updated inventory before generating notices")
     if not args.update:
         review_inputs()
     pins = inventory()
@@ -252,9 +309,15 @@ def main():
         )
     if not args.update:
         upstream_evidence(args.output)
+        bundle = notice_bundle(args.output)
+        notices = Path("THIRD_PARTY_NOTICES.txt")
+        if args.write_notices:
+            notices.write_bytes(bundle)
+        elif notices.read_bytes() != bundle:
+            raise SystemExit("Third-party notices changed. Review and regenerate with --write-notices.")
     print(
         len(records),
-        "verified npm archives. Review flagged terms and missing text separately.",
+        "verified npm archives. Check distribution contents before rights approval.",
     )
 
 
