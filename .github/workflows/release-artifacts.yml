@@ -1,0 +1,46 @@
+name: Release artifact evidence
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release-artifacts.yml"
+      - "scripts/record-release-artifacts.sh"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "vite.config.ts"
+      - "bun.lock"
+      - "package.json"
+      - "LICENSE"
+      - "NOTICE"
+      - "THIRD_PARTY_NOTICES.txt"
+      - "docs/releasing/**"
+      - "cli/**"
+      - "sdk/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - name: Build the release outputs without publishing
+        run: |
+          bun run build
+          docker build --tag bablefy:artifact-review .
+      - name: Inspect the source archive, runtime image and npm tarballs
+        run: bash scripts/record-release-artifacts.sh "$RUNNER_TEMP/release-artifact-evidence" bablefy:artifact-review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-artifact-evidence
+          path: ${{ runner.temp }}/release-artifact-evidence
+          if-no-files-found: warn

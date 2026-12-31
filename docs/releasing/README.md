@@ -19,3 +19,17 @@ cmp THIRD_PARTY_NOTICES.txt .output/public/licenses/THIRD_PARTY_NOTICES.txt
 ```
 
 Serve the three files under `/licenses/` with the browser assets. The runtime image also carries the original files and review records under `/app`. Compare the contents of the actual release image separately, including base-image packages.
+
+### Collect artifact evidence without publishing
+
+Run the **Release artifact evidence** workflow on the candidate commit. For a local equivalent, use a checkout with the frozen dependencies installed and a working Docker engine.
+
+```sh
+bun run build
+docker build --tag bablefy:artifact-review .
+bash scripts/record-release-artifacts.sh /tmp/bablefy-artifact-evidence bablefy:artifact-review
+```
+
+The check compares the notice bytes in the source archive, Worker assets and actual runtime image. It also checks the five npm tarballs for their included licenses. The report records the source commit, local image ID, notice hashes, installed Debian packages and where their copyright files were found. A missing copyright file is a review item. The Node distribution license is recorded separately when present.
+
+Review this evidence alongside the dependency inventory and the contents of the exact candidate being distributed. The check does not attest to rights, approve publication, run private reporting verification or publish anything.
